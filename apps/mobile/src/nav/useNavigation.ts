@@ -137,5 +137,5 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
     else t.clear();
   }, [mode]);
 
-  return { ...snapshot, destination, end };
+  return useMemo(() => ({ ...snapshot, destination, end }), [snapshot, destination, end]);
 }

@@ -135,3 +135,15 @@ export function useSettingsHydrated(): boolean {
 export function isSettingsHydrated(): boolean {
   return useHydrationStatus.getState().settled;
 }
+
+/** Resolves once stored settings have been read; for code that starts outside React. */
+export function whenSettingsHydrated(): Promise<void> {
+  if (isSettingsHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useHydrationStatus.subscribe((s) => {
+      if (!s.settled) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}

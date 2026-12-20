@@ -1,12 +1,4 @@
-import {
-  formatDistance,
-  formatDuration,
-  type Camera,
-  type CameraIndex,
-  type CameraType,
-  type Fix,
-  type LatLng,
-} from '@sightroute/core';
+import { formatDistance, formatDuration, type Camera } from '@sightroute/core';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,9 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlertCard } from '../alerts/AlertCard';
-import { createRouteAlertFilter, nearestCameraAhead } from '../alerts/nearest';
-import { prepareAlertAudio, releaseAlertAudio } from '../alerts/sounds';
-import { useCameraAlerts } from '../alerts/useCameraAlerts';
+import { nearestCameraAhead } from '../alerts/nearest';
+import type { ActiveAlert } from '../alerts/useCameraAlerts';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { useCameraIndex } from '../data/useCameraIndex';
@@ -36,19 +27,16 @@ import { ManeuverBanner } from '../nav/ManeuverBanner';
 import { NavMap } from '../nav/NavMap';
 import { formatArrivalTime, TripBar, type TripStat } from '../nav/TripBar';
 import { TurnList } from '../nav/TurnList';
-import type { FixContext } from '../nav/navigationSession';
-import { useNavigation, type Navigation } from '../nav/useNavigation';
+import { useTripHub } from '../nav/tripHub';
+import { useNearbyCameras } from '../nav/useNearbyCameras';
+import type { Navigation } from '../nav/useNavigation';
+import { useTripSession } from '../nav/useTripSession';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
 
 const KEEP_AWAKE_TAG = 'sightroute-trip';
 /** Size of the floating mute and recenter buttons. */
 const CONTROL_SIZE = 56;
-/** Cameras drawn on the trip map: those within this distance of the driver. */
-const MAP_CAMERA_RADIUS_METERS = 3000;
-/** The camera list is rebuilt when the driver has moved about this far (0.005° ≈ 500 m). */
-const MAP_CAMERA_GRID_DEGREES = 0.005;
-const MAX_MAP_CAMERAS = 400;
 /** How long the note about an unfinished Privacy reroute stays up. */
 const DEGRADED_NOTE_MS = 12_000;
 
@@ -62,36 +50,67 @@ function formatSpeed(speedMps: number | undefined, units: 'imperial' | 'metric')
   return String(Math.round(speedMps * (units === 'imperial' ? 2.236936 : 3.6)));
 }
 
-function useNearbyCameras(
-  index: CameraIndex | null,
-  position: LatLng | undefined,
-  types: readonly CameraType[],
-): Camera[] {
-  const cellLat = position ? Math.round(position.lat / MAP_CAMERA_GRID_DEGREES) : null;
-  const cellLon = position ? Math.round(position.lon / MAP_CAMERA_GRID_DEGREES) : null;
-  const typesKey = types.join(',');
-  return useMemo(() => {
-    if (!index || cellLat === null || cellLon === null) return [];
-    const center = {
-      lat: cellLat * MAP_CAMERA_GRID_DEGREES,
-      lon: cellLon * MAP_CAMERA_GRID_DEGREES,
-    };
-    return index
-      .near(center, MAP_CAMERA_RADIUS_METERS)
-      .filter((c) => typesKey.split(',').includes(c.type))
-      .slice(0, MAX_MAP_CAMERAS);
-  }, [index, cellLat, cellLon, typesKey]);
-}
-
-/** Turn-by-turn navigation (`/navigate`) and Drive mode (`/navigate?mode=drive`). */
+/**
+ * Turn-by-turn navigation (`/navigate`), Drive mode (`/navigate?mode=drive`), and the phone's
+ * view of a trip started in the car (`/navigate?mode=carplay`).
+ */
 export default function NavigateScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
+  if (params.mode === 'carplay') return <CarTripScreen />;
   const mode = params.mode === 'drive' ? 'drive' : 'route';
   // A different mode is a different trip: start from scratch.
   return <TripScreen key={mode} mode={mode} />;
 }
 
+/** A trip started on the phone: this screen runs it. */
 function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
+  // The phone is taking over: a trip the car was running ends here. Its location stream is
+  // replaced by this trip's, never left running beside it.
+  useEffect(() => useTripHub.getState().endCarTrip(), []);
+  const trip = useTripSession(mode, 'phone');
+  return (
+    <TripView
+      mode={mode}
+      nav={trip.nav}
+      alert={trip.alerts.alert}
+      onDismissAlert={trip.alerts.dismiss}
+      muted={trip.muted}
+      onMuted={trip.setMuted}
+    />
+  );
+}
+
+/** A trip started in the car: CarPlay runs it and this screen shows it. */
+function CarTripScreen() {
+  const view = useTripHub((s) => (s.view?.host === 'carplay' ? s.view : null));
+  const running = useTripHub((s) => s.carTrip !== null);
+  // Nothing to show (the trip ended in the car, or this screen was opened without one).
+  useEffect(() => {
+    if (!running) leave();
+  }, [running]);
+  if (!view) return <View style={styles.fill} testID="car-trip-waiting" />;
+  return (
+    <TripView
+      mode={view.mode}
+      nav={view.nav}
+      alert={view.alert}
+      onDismissAlert={view.dismissAlert}
+      muted={view.muted}
+      onMuted={view.setMuted}
+    />
+  );
+}
+
+interface TripViewProps {
+  mode: 'route' | 'drive';
+  nav: Navigation;
+  alert: ActiveAlert | null;
+  onDismissAlert: () => void;
+  muted: boolean;
+  onMuted: (muted: boolean) => void;
+}
+
+function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripViewProps) {
   const theme = useTheme();
   const { colors, spacing, typography, radius } = theme;
   const insets = useSafeAreaInsets();
@@ -104,34 +123,12 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
   const alertTypes = useSettings((s) => s.alertTypes);
   // The trip map draws the Map layers choice; alerts and the next-camera readout use alertTypes.
   const mapCameraTypes = useSettings((s) => s.mapCameraTypes);
-  const alertDistanceMeters = useSettings((s) => s.alertDistanceMeters);
-  const alertSound = useSettings((s) => s.alertSound);
-  const alertVoice = useSettings((s) => s.alertVoice);
-  const alertHaptics = useSettings((s) => s.alertHaptics);
   const keepAwake = useSettings((s) => s.keepAwake);
 
   const { index, status: cameraStatus } = useCameraIndex();
-  const [muted, setMuted] = useState(false);
   const [following, setFollowing] = useState(true);
   const [barHeight, setBarHeight] = useState(0);
   const [topHeight, setTopHeight] = useState(0);
-
-  const alertSettings = useMemo(
-    () => ({ alertTypes, alertDistanceMeters, alertSound, alertVoice, alertHaptics, units }),
-    [alertTypes, alertDistanceMeters, alertSound, alertVoice, alertHaptics, units],
-  );
-  const alerts = useCameraAlerts(index, alertSettings, { muted });
-  // Route mode: only cameras on the route alert. Which cameras those are is decided inside the
-  // fix callback, from the route and off-route state the session worked out for that same fix.
-  // Keep it out of React state: state reaches the alerts a render late, and a fix or two then
-  // run with the previous filter (none at all for the first fix of a trip).
-  const [routeAlertFilter] = useState(createRouteAlertFilter);
-  const handleAlertFix = alerts.handleFix;
-  const onFix = useCallback(
-    (fix: Fix, context: FixContext) => handleAlertFix(fix, routeAlertFilter(context, index)),
-    [handleAlertFix, routeAlertFilter, index],
-  );
-  const nav = useNavigation({ mode, index, muted, onFix });
   const navRoute = nav.route;
 
   // The "couldn't finish" note after a reroute is shown briefly, not for the rest of the trip.
@@ -146,12 +143,6 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
     };
   }, [nav.rerouteDegraded, navRoute]);
   const tripRunning = nav.status === 'starting' || nav.status === 'active';
-
-  // Audio session for the trip, released when it ends.
-  useEffect(() => {
-    void prepareAlertAudio();
-    return releaseAlertAudio;
-  }, []);
 
   // Keep the screen on while a trip is running, if the user wants that.
   useEffect(() => {
@@ -239,7 +230,7 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
         heading={nav.heading}
         speedMps={nav.fix?.speed}
         cameras={mapCameras}
-        highlightedCameraId={alerts.alert?.camera.id}
+        highlightedCameraId={alert?.camera.id}
         following={following}
         onUserPan={onUserPan}
         padding={{ top: topHeight + insets.top, bottom: mapBottomCover }}
@@ -312,9 +303,7 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
             </View>
           ) : null}
         </View>
-        {alerts.alert ? (
-          <AlertCard alert={alerts.alert} units={units} onDismiss={alerts.dismiss} />
-        ) : null}
+        {alert ? <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} /> : null}
       </View>
 
       <View
@@ -334,7 +323,7 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
           size={CONTROL_SIZE}
           selected={muted}
           accessibilityLabel={muted ? navStrings.controls.unmute : navStrings.controls.mute}
-          onPress={() => setMuted((m) => !m)}
+          onPress={() => onMuted(!muted)}
           testID="mute-button"
         />
         {!following ? (

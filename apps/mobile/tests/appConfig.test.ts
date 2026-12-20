@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { ExpoConfig } from 'expo/config';
 
-const ENV_KEYS = ['EXPO_PUBLIC_RELAY_URL', 'EXPO_PUBLIC_RELAY_TOKEN'] as const;
+const ENV_KEYS = [
+  'EXPO_PUBLIC_RELAY_URL',
+  'EXPO_PUBLIC_RELAY_TOKEN',
+  'SIGHTROUTE_CARPLAY',
+] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 
 function loadConfig(): ExpoConfig {
@@ -31,5 +35,28 @@ describe('app.config relay URL', () => {
   it('uses the relay URL the build sets', () => {
     process.env.EXPO_PUBLIC_RELAY_URL = 'https://sightroute-relay.example.workers.dev';
     expect(loadConfig().extra?.relayUrl).toBe('https://sightroute-relay.example.workers.dev');
+  });
+});
+
+describe('app.config CarPlay flag', () => {
+  const CARPLAY_PLUGIN = './plugins/withCarPlay.cjs';
+
+  it('leaves CarPlay out unless the build asks for it, so builds sign with a profile that lacks the entitlement', () => {
+    delete process.env.SIGHTROUTE_CARPLAY;
+    expect(loadConfig().plugins).not.toContain(CARPLAY_PLUGIN);
+    process.env.SIGHTROUTE_CARPLAY = '0';
+    expect(loadConfig().plugins).not.toContain(CARPLAY_PLUGIN);
+    process.env.SIGHTROUTE_CARPLAY = 'true';
+    expect(loadConfig().plugins).not.toContain(CARPLAY_PLUGIN);
+  });
+
+  it('adds the CarPlay plugin with SIGHTROUTE_CARPLAY=1', () => {
+    process.env.SIGHTROUTE_CARPLAY = '1';
+    expect(loadConfig().plugins).toContain(CARPLAY_PLUGIN);
+  });
+
+  it('never declares a CarPlay entitlement in the static config', () => {
+    process.env.SIGHTROUTE_CARPLAY = '1';
+    expect(JSON.stringify(loadConfig().ios?.entitlements ?? {})).not.toMatch(/carplay/);
   });
 });
