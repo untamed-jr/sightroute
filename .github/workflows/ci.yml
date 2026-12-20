@@ -148,10 +148,13 @@ jobs:
       - run: npm ci
       # With CarPlay on, so the CarPlay scene delegate (added to the app target by
       # plugins/withCarPlay.cjs) is compiled too. The CarPlay module itself is always built.
+      # With the Live Activity on, so its widget extension target (added by
+      # plugins/withLiveActivity.cjs) is generated and compiled too.
       - run: npx expo prebuild --platform ios
         working-directory: apps/mobile
         env:
           SIGHTROUTE_CARPLAY: '1'
+          SIGHTROUTE_LIVE_ACTIVITY: '1'
       - name: Build for the simulator
         working-directory: apps/mobile/ios
         run: |
@@ -163,9 +166,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || status=$?
           # Every compiler error, then warnings from the app's own Swift, then the end of the log.
           grep -E "error:|\*\* BUILD" "$log" | sort -u | head -n 200 || true
-          grep -E "(modules/(carplay|fold-posture)|CarPlaySceneDelegate).*warning:" "$log" \
+          grep -E "(modules/(carplay|fold-posture|live-activity)|CarPlaySceneDelegate).*warning:" "$log" \
             | sort -u | head -n 100 || true
           tail -n 60 "$log"
+          # A build that skipped the Live Activity extension would prove nothing about it.
+          if [ "$status" -eq 0 ]; then
+            for built in TripLiveActivity.swift LiveActivity.appex; do
+              if ! grep -q "$built" "$log"; then
+                echo "::error::The build log never mentions $built: the Live Activity extension was not built."
+                status=1
+              fi
+            done
+          fi
           exit "$status"
       - name: Fail if swift-format found problems
         if: ${{ steps.swift_format.outputs.failed == 'true' }}
