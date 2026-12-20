@@ -79,6 +79,14 @@ your app")
   location foreground service and `POST_NOTIFICATIONS` (asked once, at trip start on Android 13+,
   so the trip notification is visible). Background location, microphone, overlay and storage
   permissions are blocked in `app.config.ts`.
+- **Reports sent to OpenStreetMap (decision 2026-12-20: no change to the answers above).** The
+  user taps "Send to OpenStreetMap" after an explainer that says the note and its location are
+  public and anonymous. The phone sends it directly to OpenStreetMap; it never reaches us or the
+  relay. Google excludes transfers the user initiates with a reasonable expectation from "sharing"
+  and we collect nothing, so location stays "collected: yes (route points only), shared: no". If
+  Play review disagrees, declare precise location as **shared** with purpose App functionality,
+  optional. The privacy policy and `docs/privacy-data-flows.md` (flow 6) disclose it, including that
+  OpenStreetMap sees the user's IP address.
 - **IP address seen by OpenFreeMap and GitHub Pages:** these are ordinary web requests for
   public files (map tiles and the nationwide camera dataset). We receive nothing, and OpenFreeMap
   says its access logs hold "No IP addresses and no URLs". The privacy policy discloses both.
