@@ -4,6 +4,7 @@
   "displayName": "Sightroute",
   "bundleIdentifier": ".Widgets",
   "deploymentTarget": "16.4",
+  "frameworks": ["ActivityKit"],
   "entitlements": {
     "com.apple.security.application-groups": ["group.app.sightroute"]
   }

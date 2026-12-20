@@ -143,8 +143,10 @@ Where to set it:
 - **Locally**: `SIGHTROUTE_LIVE_ACTIVITY=1 npx expo prebuild -p ios --clean`.
 - **CI** (`ci.yml`) always prebuilds the iOS simulator build with the flag on, and fails if the
   extension was not compiled. Since the widgets were added CI turns their flag on too, so the
-  extension it compiles is `Widgets`: the same two Live Activity files, in the other bundle. The
-  `LiveActivity` target's only file of its own is the three-line `LiveActivityBundle.swift`.
+  extension that build compiles is `Widgets`: the same two Live Activity files, in the other
+  bundle. CI then prebuilds again with only the Live Activity flag and compiles the `LiveActivity`
+  target on its own (no pods, not the app), so the extension a Live Activity build without the
+  widgets ships is compiled too.
 
 Android is not affected by the flag in any way: the module and the plugin are iOS only.
 
@@ -256,21 +258,21 @@ What to check:
 
 ## What is verified
 
-| Checked                                                                                                                                                                                                                             | How                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The module and the Live Activity's views compile against the iOS 27.1 SDK and an extension is embedded (since the widgets were added, inside the `Widgets` extension; the `LiveActivity` target itself is no longer compiled in CI) | `ci.yml` iOS simulator build with the flag on                   |
-| The Swift passes `swift-format` with the repository's rules                                                                                                                                                                         | `ci.yml`                                                        |
-| With the flag off, the generated iOS and Android projects are unchanged                                                                                                                                                             | `expo prebuild` output compared before and after, byte for byte |
-| With the flag on: the extension target, its bundle ID, deployment target, version, no entitlements; the CarPlay plugin still applies beside it                                                                                      | `expo prebuild` output inspected                                |
-| EAS is told about the extension                                                                                                                                                                                                     | `expo config` shows it under `appExtensions`                    |
-| Content, throttling, heartbeat, start/update/end order, arrival, the setting, retry                                                                                                                                                 | Unit tests against a fake native module                         |
-| The two copies of the activity's data type are identical; Swift has every field JavaScript sends                                                                                                                                    | Unit tests                                                      |
+| Checked                                                                                                                                                                                      | How                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The module and the Live Activity's views compile against the iOS 27.1 SDK and an extension is embedded (inside the `Widgets` extension; for the `LiveActivity` target on its own, see below) | `ci.yml` iOS simulator build with the flag on                   |
+| The Swift passes `swift-format` with the repository's rules                                                                                                                                  | `ci.yml`                                                        |
+| With the flag off, the generated iOS and Android projects are unchanged                                                                                                                      | `expo prebuild` output compared before and after, byte for byte |
+| With the flag on: the extension target, its bundle ID, deployment target, version, no entitlements; the CarPlay plugin still applies beside it                                               | `expo prebuild` output inspected                                |
+| EAS is told about the extension                                                                                                                                                              | `expo config` shows it under `appExtensions`                    |
+| Content, throttling, heartbeat, start/update/end order, arrival, the setting, retry                                                                                                          | Unit tests against a fake native module                         |
+| The two copies of the activity's data type are identical; Swift has every field JavaScript sends                                                                                             | Unit tests                                                      |
 
 **Not verified** (needs the Mac, then the iPhone):
 
-- That the `LiveActivity` target still builds on its own (a build with the Live Activity flag and
-  without the widgets flag) since its entry point moved to `LiveActivityBundle.swift`. Its
-  generated project is unchanged, but CI now compiles the `Widgets` extension instead.
+- That the `LiveActivity` target still builds on its own: CI compiles it again (the step "Build
+  the Live Activity extension on its own"), but that step was written without a Mac and has not
+  run yet. Check the first iOS run on `main`.
 - Anything on screen: layout, truncation, colours, the Dynamic Island's sizes.
 - That ActivityKit accepts the request and the updates at this rate while the app is in the
   background during a trip.

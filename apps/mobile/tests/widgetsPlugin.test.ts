@@ -94,6 +94,18 @@ describe('Widgets extension target', () => {
     expect(plist).toContain(`<key>${INFO_PLIST_KEY}</key>\n    <string>${APP_GROUP}</string>`);
   });
 
+  // @bacons/apple-targets 5.0 links ActivityKit into every `widget` target anyway; naming it, as
+  // the Live Activity target does, keeps the extension from depending on that default.
+  it('links the frameworks the Live Activity extension does, since it draws the Live Activity too', () => {
+    const liveActivity = JSON.parse(
+      read(LIVE_ACTIVITY_DIR, 'targets', 'LiveActivity', 'expo-target.config.json'),
+    ) as { frameworks?: string[] };
+    expect(liveActivity.frameworks).toContain('ActivityKit');
+    for (const framework of liveActivity.frameworks ?? []) {
+      expect(config.frameworks).toContain(framework);
+    }
+  });
+
   it('has one entry point', () => {
     const swift = readdirSync(TARGET_DIR).filter((f) => f.endsWith('.swift'));
     const mains = swift.filter((f) => /^@main$/m.test(read(TARGET_DIR, f)));

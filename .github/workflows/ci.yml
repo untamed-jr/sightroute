@@ -153,7 +153,7 @@ jobs:
       # With the widgets and the Live Activity on, so the one widget extension target that draws
       # both (modules/widgets/targets/Widgets, added by plugins/withExtensionTargets.cjs) is
       # generated and compiled too. The Live Activity's own target (used when the widgets are
-      # off) has the same Swift files plus a three-line bundle, and is not built here.
+      # off) is compiled in its own steps below.
       - run: npx expo prebuild --platform ios
         working-directory: apps/mobile
         env:
@@ -181,6 +181,36 @@ jobs:
             for built in TripLiveActivity.swift NearbyWidget.swift Widgets.appex SightrouteAppShortcuts.swift; do
               if ! grep -q "$built" "$log"; then
                 echo "::error::The build log never mentions $built: the widget extension or the App Intents were not built."
+                status=1
+              fi
+            done
+          fi
+          exit "$status"
+      # A build with the Live Activity on and the widgets off has a different extension: the
+      # `LiveActivity` target from modules/live-activity/targets, with its own bundle. Prebuild
+      # again with only that flag and compile just that target. It uses no pods, so CocoaPods is
+      # skipped (--no-install) and the app is not rebuilt: a few minutes on top of the build above.
+      - name: Prebuild with only the Live Activity
+        run: npx expo prebuild --platform ios --clean --no-install
+        working-directory: apps/mobile
+        env:
+          SIGHTROUTE_LIVE_ACTIVITY: '1'
+      - name: Build the Live Activity extension on its own
+        working-directory: apps/mobile/ios
+        run: |
+          log="$RUNNER_TEMP/xcodebuild-live-activity.log"
+          status=0
+          xcodebuild -project Sightroute.xcodeproj -target LiveActivity \
+            -configuration Debug -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" "$log" | sort -u | head -n 200 || true
+          grep -E "LiveActivity.*warning:" "$log" | sort -u | head -n 100 || true
+          tail -n 40 "$log"
+          # A build that skipped the extension's own bundle would prove nothing about it.
+          if [ "$status" -eq 0 ]; then
+            for built in LiveActivityBundle.swift TripLiveActivity.swift LiveActivity.appex; do
+              if ! grep -q "$built" "$log"; then
+                echo "::error::The build log never mentions $built: the Live Activity extension was not built."
                 status=1
               fi
             done
