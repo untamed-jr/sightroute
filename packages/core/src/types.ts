@@ -113,6 +113,21 @@ export interface RouteProvider {
   route(req: RouteRequest, signal?: AbortSignal): Promise<Route[]>;
 }
 
+/**
+ * Categories the search screen offers as quick chips. The relay maps each to the provider's own
+ * category keys (`workers/relay/src/geoapify.ts`).
+ */
+export type PlaceCategory = 'gas' | 'food' | 'coffee' | 'ev_charging' | 'parking' | 'groceries';
+
+export const PLACE_CATEGORIES: readonly PlaceCategory[] = [
+  'gas',
+  'food',
+  'coffee',
+  'ev_charging',
+  'parking',
+  'groceries',
+];
+
 export interface Place {
   id: string;
   name: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/pelias-autocomplete.json';
-import { parsePeliasFeatures, roundForPrivacy } from '../src/pelias';
+import { parsePeliasFeatures, placesByDistance, roundForPrivacy } from '../src/pelias';
 
 describe('parsePeliasFeatures', () => {
   it('maps name, label, id, category and [lon, lat] coordinates', () => {
@@ -100,5 +100,29 @@ describe('roundForPrivacy', () => {
       lat: 45.51,
       lon: -122.65,
     });
+  });
+});
+
+describe('placesByDistance', () => {
+  const at = (id: string, lat: number, lon: number) => ({ id, name: id, label: id, lat, lon });
+
+  it('sorts places nearest first, with the distance from the given point', () => {
+    const from = { lat: 40, lon: -75 };
+    const sorted = placesByDistance(
+      [at('far', 40.02, -75), at('near', 40.001, -75), at('mid', 40, -75.01)],
+      from,
+    );
+    expect(sorted.map((p) => p.place.id)).toEqual(['near', 'mid', 'far']);
+    expect(sorted[0]!.distanceMeters).toBeCloseTo(111, 0);
+    expect(sorted[2]!.distanceMeters).toBeCloseTo(2224, -1);
+  });
+
+  it('keeps the order of places at the same distance, and handles none', () => {
+    const from = { lat: 0, lon: 0 };
+    expect(placesByDistance([at('a', 1, 0), at('b', -1, 0)], from).map((p) => p.place.id)).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(placesByDistance([], from)).toEqual([]);
   });
 });

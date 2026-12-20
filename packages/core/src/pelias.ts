@@ -1,3 +1,4 @@
+import { haversineMeters } from './geo';
 import type { LatLng, Place } from './types';
 
 const INVALID = 'Invalid Pelias response';
@@ -63,4 +64,20 @@ export function roundForPrivacy(p: LatLng, decimals = 2): LatLng {
   const d = Math.min(6, Math.max(0, Math.floor(Number.isFinite(decimals) ? decimals : 2)));
   const f = 10 ** d;
   return { lat: Math.round(p.lat * f) / f, lon: Math.round(p.lon * f) / f };
+}
+
+export interface PlaceDistance {
+  place: Place;
+  /** Straight-line distance from the point given to {@link placesByDistance}. */
+  distanceMeters: number;
+}
+
+/**
+ * Places with their straight-line distance from `from`, nearest first (ties keep their order).
+ * Category search sends only a rounded point, so the phone measures from its precise position.
+ */
+export function placesByDistance(places: readonly Place[], from: LatLng): PlaceDistance[] {
+  return places
+    .map((place) => ({ place, distanceMeters: haversineMeters(from, place) }))
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
