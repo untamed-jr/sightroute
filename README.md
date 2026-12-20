@@ -125,6 +125,9 @@ searches in a national network for immigration-related reasons in 2025.
 - Your trip on the iPhone Lock Screen and in the Dynamic Island (a Live Activity): the next turn,
   arrival time and camera warnings without unlocking the phone. Updated on the phone only, with
   no push server. Also behind a build flag; see [docs/live-activity.md](docs/live-activity.md).
+- Siri and Shortcuts ("Privacy route home with Sightroute") and Home Screen and Lock Screen
+  widgets that count the cameras near you. Nothing new leaves the phone. Behind build flags; see
+  [docs/shortcuts-and-widgets.md](docs/shortcuts-and-widgets.md).
 
 ## Privacy, plainly
 
