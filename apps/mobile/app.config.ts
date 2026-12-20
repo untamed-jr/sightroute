@@ -88,6 +88,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'android.permission.SYSTEM_ALERT_WINDOW',
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.WRITE_EXTERNAL_STORAGE',
+        // expo-notifications declares it to re-schedule notifications after a restart. Camera
+        // alerts are posted at once, never scheduled for later.
+        'android.permission.RECEIVE_BOOT_COMPLETED',
       ],
     },
     web: { favicon: './assets/favicon.png' },
@@ -133,6 +136,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         },
       ],
       '@maplibre/maplibre-react-native',
+      // Camera alerts as local notifications on the Lock Screen and Apple Watch. Local only: no
+      // push, so no APNs entitlement (and no remote registration).
+      ['expo-notifications', { enableRemoteNotifications: false }],
       ['expo-build-properties', { ios: { deploymentTarget: '16.4' } }],
       // Entitlement, CarPlay scene and scene delegate, all or nothing.
       ...(CARPLAY_ENABLED ? ['./plugins/withCarPlay.cjs'] : []),

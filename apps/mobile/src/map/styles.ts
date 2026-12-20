@@ -1,6 +1,7 @@
 import type {
   CircleLayerSpecification,
   FillLayerSpecification,
+  HeatmapLayerSpecification,
   LineLayerSpecification,
   StyleSpecification,
   SymbolLayerSpecification,
@@ -8,6 +9,7 @@ import type {
 import type { CameraType, LatLng } from '@sightroute/core';
 
 import type { ColorScheme, ThemeColors } from '../theme/tokens';
+import { HEAT_FADE } from './cameraFeatures';
 
 /** A MapLibre style expression (the style spec's ExpressionSpecification). */
 export type ExpressionSpecification = Extract<
@@ -164,6 +166,8 @@ export interface CameraLayerStyles {
   /** A halo under the camera being alerted. */
   cameraHighlight: CircleLayerSpecification['paint'];
   cameraGlyph: SymbolLayerSpecification['layout'];
+  /** Set only while the pins fade in over the heat map. */
+  cameraGlyphPaint: SymbolLayerSpecification['paint'];
   wedge: FillLayerSpecification['paint'];
   wedgeOutline: LineLayerSpecification['paint'];
   clusterFilter: ExpressionSpecification;
@@ -188,12 +192,39 @@ function radiusByZoom(scale: number): ExpressionSpecification {
   ] as ExpressionSpecification;
 }
 
+/** A zoom range over which something fades in (or out). */
+export interface ZoomFade {
+  start: number;
+  end: number;
+}
+
+/** An opacity that goes from 0 at `fade.start` to `to` at `fade.end`; `to` without a fade. */
+function fadeIn(
+  fade: ZoomFade | undefined,
+  to: number,
+): ExpressionSpecification | number | undefined {
+  if (!fade) return undefined;
+  return ['interpolate', ['linear'], ['zoom'], fade.start, 0, fade.end, to];
+}
+
+export interface CameraLayerStyleOptions {
+  /** With the heat map on: pins and clusters fade in over these zooms as the heat fades out. */
+  fadeIn?: ZoomFade;
+}
+
 /**
  * Paint and layout for the camera layer: round pins in the look's camera colors with a ring of
  * `pinRing` (white for red-light), a white glyph in Daylight and a dark-ink one in Night drive,
  * glowing in Night drive.
  */
-export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): CameraLayerStyles {
+export function cameraLayerStyles(
+  colors: ThemeColors,
+  scheme: ColorScheme,
+  options: CameraLayerStyleOptions = {},
+): CameraLayerStyles {
+  const fade = options.fadeIn;
+  const shown = (opacity: number) => fadeIn(fade, opacity) ?? opacity;
+  const fadeProps = (key: string) => (fade ? { [key]: fadeIn(fade, 1) } : {});
   const markerStroke = colors.pinRing;
   // The spec's red-light pins wear a white ring in both looks.
   const pinRing: ExpressionSpecification = [
@@ -208,10 +239,11 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
     singleFilter: SINGLE_FILTER,
     clusterCircle: {
       'circle-color': typeColor(colors, CLUSTER_TYPE),
-      'circle-opacity': 0.92,
+      'circle-opacity': shown(0.92),
       'circle-radius': ['step', ['get', 'n'], 15, 10, 18, 100, 22, 1000, 27],
       'circle-stroke-color': markerStroke,
       'circle-stroke-width': 2,
+      ...fadeProps('circle-stroke-opacity'),
     },
     clusterLabel: {
       layout: {
@@ -221,13 +253,18 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': byType(colors.onCamera, colors.onAccent, CLUSTER_TYPE) },
+      paint: {
+        'text-color': byType(colors.onCamera, colors.onAccent, CLUSTER_TYPE),
+        ...fadeProps('text-opacity'),
+      },
     },
     cameraCircle: {
       'circle-color': typeColor(colors, ['get', 'type']),
       'circle-radius': radiusByZoom(1),
       'circle-stroke-color': pinRing,
       'circle-stroke-width': 2.5,
+      ...fadeProps('circle-opacity'),
+      ...fadeProps('circle-stroke-opacity'),
     },
     cameraGlow:
       scheme === 'dark'
@@ -235,7 +272,7 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
             'circle-color': typeColor(colors, ['get', 'type']),
             'circle-radius': radiusByZoom(GLOW_SCALE),
             'circle-blur': 1,
-            'circle-opacity': 0.45,
+            'circle-opacity': shown(0.45),
           }
         : null,
     cameraHighlight: {
@@ -251,6 +288,7 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
     },
+    cameraGlyphPaint: fade ? { 'icon-opacity': fadeIn(fade, 1) } : undefined,
     wedge: {
       'fill-color': typeColor(colors, ['get', 'type']),
       'fill-opacity': 0.22,
@@ -260,6 +298,50 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
       'line-opacity': 0.5,
       'line-width': 1,
     },
+  };
+}
+
+/** `ln(1 + n)` at which a heat point weighs fully: about 150 cameras in one cell. */
+const HEAT_FULL_WEIGHT_LN = 5;
+
+/** `#RRGGBB` as `rgba(r, g, b, 0)`: the color fully transparent, for the ramp's start. */
+function clear(hex: string): string {
+  const v = (i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `rgba(${v(1)}, ${v(3)}, ${v(5)}, 0)`;
+}
+
+/**
+ * Paint for the camera-density heat map: points weighted by their camera count `n` (on a log
+ * scale, so a city doesn't drown out the rest), colored with the look's ramp from clear to its
+ * hottest color, and fading out over `fade` as the pins fade in.
+ */
+export function heatmapLayerStyles(
+  colors: ThemeColors,
+  fade: ZoomFade = HEAT_FADE,
+): NonNullable<HeatmapLayerSpecification['paint']> {
+  const ramp = colors.heatmap;
+  const stops = ramp.flatMap((color, i) => [0.1 + (0.9 * i) / Math.max(1, ramp.length - 1), color]);
+  return {
+    'heatmap-weight': [
+      'interpolate',
+      ['linear'],
+      ['ln', ['+', 1, ['get', 'n']]],
+      0,
+      0,
+      HEAT_FULL_WEIGHT_LN,
+      1,
+    ],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.6, fade.end, 1.4],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 12, 8, 20, fade.end, 28],
+    'heatmap-color': [
+      'interpolate',
+      ['linear'],
+      ['heatmap-density'],
+      0,
+      clear(ramp[0] ?? '#000000'),
+      ...stops,
+    ] as ExpressionSpecification,
+    'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], fade.start, 0.8, fade.end, 0],
   };
 }
 

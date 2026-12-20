@@ -45,6 +45,14 @@ export interface SettingsData {
   speedingThreshold: SpeedingThreshold;
   /** Chime once when going over the limit by the threshold. */
   speedingChime: boolean;
+  /** Map layers: a camera-density heat map when zoomed out. */
+  mapHeatmap: boolean;
+  /**
+   * iOS: post each camera alert as a local notification while the app is in the background or
+   * the phone is locked, which a paired Apple Watch mirrors. Off until the driver turns it on
+   * (and allows notifications).
+   */
+  alertNotifications: boolean;
 }
 
 export interface SettingsState extends SettingsData {
@@ -78,6 +86,8 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   showSpeedLimit: true,
   speedingThreshold: 5,
   speedingChime: false,
+  mapHeatmap: false,
+  alertNotifications: false,
 });
 
 function freshDefaults(): SettingsData {
@@ -127,6 +137,8 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'keepAwake',
     'liveActivity',
     'onboarded',
+    'mapHeatmap',
+    'alertNotifications',
   ] as const;
   for (const key of booleans) {
     const v = s[key];

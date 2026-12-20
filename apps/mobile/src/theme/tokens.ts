@@ -79,6 +79,11 @@ export interface ThemeColors {
   camera: Record<CameraType, string>;
   /** Text and icons on each camera color: whichever of white or ink reads better. */
   onCamera: Record<CameraType, string>;
+  /**
+   * The camera-density heat map, from sparse to dense. Each step stands out more from the map's
+   * land than the one before; below the first the map shows through.
+   */
+  heatmap: readonly string[];
 }
 
 /** Night drive: navy glass. */
@@ -108,6 +113,8 @@ const dark: ThemeColors = {
   pinGlyph: '#1B1300',
   camera: cameraColors.dark,
   onCamera: { alpr: CAMERA_INK_DARK, speed: CAMERA_INK_DARK, red_light: CAMERA_INK_DARK },
+  // Embers on navy: deep amber up to the plate-reader amber and a pale-gold core.
+  heatmap: ['#7A3F0C', '#C7700F', '#FFB020', '#FFE7A1'],
 };
 
 /** Daylight: white rounded cards and a dark navy turn banner. */
@@ -137,6 +144,8 @@ const light: ThemeColors = {
   pinGlyph: palette.white,
   camera: cameraColors.light,
   onCamera: { alpr: CAMERA_INK_LIGHT, speed: palette.white, red_light: palette.white },
+  // Warm on the cream land: pale apricot through the plate-reader orange to a deep red.
+  heatmap: ['#F8C68C', '#F5973A', '#E0561B', '#A3202B'],
 };
 
 export const colors: Record<ColorScheme, ThemeColors> = { dark, light };

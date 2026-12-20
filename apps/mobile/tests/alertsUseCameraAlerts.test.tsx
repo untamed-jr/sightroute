@@ -71,6 +71,8 @@ function harness() {
     }),
     silence: jest.fn(),
     haptic: jest.fn(),
+    notify: jest.fn(),
+    clearNotification: jest.fn(),
     now: () => 1000,
   } satisfies CameraAlertDeps;
   return {
@@ -162,6 +164,82 @@ describe('useCameraAlerts', () => {
     expect(result.current.alert?.distanceMeters).toBeCloseTo(400, 0);
     await act(async () => result.current.handleFix(fixAt(350)));
     expect(result.current.alert?.distanceMeters).toBeCloseTo(150, 0);
+  });
+
+  describe('Lock Screen and Apple Watch notifications', () => {
+    const on = { ...settings, alertNotifications: true };
+
+    it('posts one per camera, on approach only, when turned on', async () => {
+      const h = harness();
+      const { result } = await renderHook(() => useCameraAlerts(h.index, on, { deps: h.deps }));
+      const first = cam('c1', 400);
+      h.emit({ kind: 'approach', camera: first, distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.notify).toHaveBeenCalledTimes(1);
+      expect(h.deps.notify).toHaveBeenCalledWith(first, 400, 'imperial', true);
+
+      // A reminder for the same camera is not a second alert.
+      h.emit({ kind: 'reminder', camera: first, distanceMeters: 150 });
+      await act(async () => result.current.handleFix(fixAt(250)));
+      expect(h.deps.notify).toHaveBeenCalledTimes(1);
+
+      const second = cam('c2', 700, 'speed');
+      h.emit({ kind: 'approach', camera: second, distanceMeters: 450 });
+      await act(async () => result.current.handleFix(fixAt(260)));
+      expect(h.deps.notify).toHaveBeenCalledTimes(2);
+      expect(h.deps.notify).toHaveBeenLastCalledWith(second, 450, 'imperial', true);
+    });
+
+    it('posts nothing while the setting is off', async () => {
+      const h = harness();
+      const { result } = await renderHook(() =>
+        useCameraAlerts(h.index, settings, { deps: h.deps }),
+      );
+      h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.notify).not.toHaveBeenCalled();
+    });
+
+    it('is silent while the trip is muted', async () => {
+      const h = harness();
+      const { result } = await renderHook(() =>
+        useCameraAlerts(h.index, on, { deps: h.deps, muted: true }),
+      );
+      h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.notify).toHaveBeenCalledWith(expect.anything(), 400, 'imperial', false);
+    });
+
+    it('takes a camera’s notification away when the card gives up on it, too', async () => {
+      const h = harness();
+      const { result } = await renderHook(() => useCameraAlerts(h.index, on, { deps: h.deps }));
+      h.emit({ kind: 'approach', camera: cam('c1', 300), distanceMeters: 300 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      // Driving away without the engine ever saying "passed".
+      await act(async () => result.current.handleFix(fixAt(-400)));
+      expect(result.current.alert).toBeNull();
+      expect(h.deps.clearNotification).toHaveBeenCalledWith('c1');
+    });
+
+    it('takes a camera’s notification away once it is passed, and the rest when the trip ends', async () => {
+      const h = harness();
+      const { result, unmount } = await renderHook(() =>
+        useCameraAlerts(h.index, on, { deps: h.deps }),
+      );
+      const first = cam('c1', 300);
+      h.emit({ kind: 'approach', camera: first, distanceMeters: 300 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      h.emit({ kind: 'passed', camera: first, distanceMeters: 20 });
+      await act(async () => result.current.handleFix(fixAt(320)));
+      expect(h.deps.clearNotification).toHaveBeenCalledWith('c1');
+
+      h.emit({ kind: 'approach', camera: cam('c2', 700), distanceMeters: 380 });
+      await act(async () => result.current.handleFix(fixAt(330)));
+      expect(h.deps.clearNotification).toHaveBeenCalledTimes(1);
+      await unmount();
+      expect(h.deps.clearNotification).toHaveBeenCalledTimes(2);
+      expect(h.deps.clearNotification).toHaveBeenLastCalledWith('c2');
+    });
   });
 
   it('reminder: a soft chime and a light vibration, no voice', async () => {

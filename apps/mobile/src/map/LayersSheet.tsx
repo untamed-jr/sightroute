@@ -25,6 +25,7 @@ const THEME_OPTIONS: readonly ThemePreference[] = ['system', 'light', 'dark'];
 export function LayersPanel({ onClose }: { onClose?: () => void }) {
   const { colors, spacing, typography } = useTheme();
   const mapCameraTypes = useSettings((s) => s.mapCameraTypes);
+  const heatmap = useSettings((s) => s.mapHeatmap);
   const theme = useSettings((s) => s.theme);
   const set = useSettings((s) => s.set);
   const l = mapStrings.layersSheet;
@@ -61,6 +62,14 @@ export function LayersPanel({ onClose }: { onClose?: () => void }) {
           divider={i > 0}
         />
       ))}
+      <Toggle
+        label={l.heatmap}
+        description={l.heatmapHint}
+        value={heatmap}
+        onValueChange={(on) => set({ mapHeatmap: on })}
+        divider
+        testID="layers-heatmap"
+      />
       <Text style={[typography.caption, { color: colors.textSecondary }]}>{l.camerasNote}</Text>
       <Segmented
         label={l.theme}

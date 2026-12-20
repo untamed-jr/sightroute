@@ -10,13 +10,23 @@ import { useMemo } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { useTheme } from '../theme/useTheme';
+import type { FeatureCollection, Point } from 'geojson';
+
 import {
   cameraPointFeatures,
   cameraWedgeFeatures,
+  HEAT_FADE,
+  HEAT_MAX_ZOOM,
   WEDGE_MIN_ZOOM,
   type CameraPointFeature,
+  type HeatPointFeature,
 } from './cameraFeatures';
-import { CAMERA_GLYPH_SOURCES, CLUSTER_PROPERTIES, cameraLayerStyles } from './styles';
+import {
+  CAMERA_GLYPH_SOURCES,
+  CLUSTER_PROPERTIES,
+  cameraLayerStyles,
+  heatmapLayerStyles,
+} from './styles';
 
 const SHOWN = { visibility: 'visible' } as const;
 const HIDDEN = { visibility: 'none' } as const;
@@ -45,7 +55,17 @@ export interface CameraLayerProps {
   highlightedId?: string;
   /** Prefix for source and layer ids, when more than one camera layer is on a map. */
   id?: string;
+  /**
+   * Weighted points for the camera-density heat map (see `selectHeat`). Pass it, even empty, on
+   * a map that offers the heat map: the layer is then always mounted under the pins and only
+   * shown while `heatmap` is on.
+   */
+  heat?: readonly HeatPointFeature[];
+  /** Show the heat map, and fade the pins in over it as the map zooms in. */
+  heatmap?: boolean;
 }
+
+const NO_HEAT: readonly HeatPointFeature[] = [];
 
 /**
  * Cameras on the map: a clustered GeoJSON source of colored markers with a white type glyph,
@@ -61,9 +81,19 @@ export function CameraLayer({
   showWedges = true,
   highlightedId,
   id = 'cameras',
+  heat,
+  heatmap = false,
 }: CameraLayerProps) {
   const { colors, scheme } = useTheme();
-  const styles = useMemo(() => cameraLayerStyles(colors, scheme), [colors, scheme]);
+  const styles = useMemo(
+    () => cameraLayerStyles(colors, scheme, heatmap ? { fadeIn: HEAT_FADE } : {}),
+    [colors, scheme, heatmap],
+  );
+  const heatPaint = useMemo(() => heatmapLayerStyles(colors), [colors]);
+  const heatData = useMemo<FeatureCollection<Point, { n: number }>>(
+    () => ({ type: 'FeatureCollection', features: [...(heatmap && heat ? heat : NO_HEAT)] }),
+    [heat, heatmap],
+  );
 
   const byId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras]);
   const points = useMemo(() => {
@@ -95,6 +125,17 @@ export function CameraLayer({
   return (
     <>
       <Images images={CAMERA_GLYPH_SOURCES} />
+      {heat ? (
+        <GeoJSONSource id={`${id}-heat`} data={heatData}>
+          <Layer
+            type="heatmap"
+            id={`${id}-heat`}
+            maxzoom={HEAT_MAX_ZOOM}
+            paint={heatPaint}
+            layout={heatmap ? SHOWN : HIDDEN}
+          />
+        </GeoJSONSource>
+      ) : null}
       <GeoJSONSource id={`${id}-wedges`} data={wedges}>
         <Layer type="fill" id={`${id}-wedge-fill`} minzoom={WEDGE_MIN_ZOOM} paint={styles.wedge} />
         <Layer
@@ -154,6 +195,7 @@ export function CameraLayer({
           id={`${id}-camera-glyph`}
           filter={styles.singleFilter}
           layout={styles.cameraGlyph}
+          paint={styles.cameraGlyphPaint}
         />
       </GeoJSONSource>
     </>

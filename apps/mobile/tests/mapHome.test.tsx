@@ -341,6 +341,42 @@ describe('map home', () => {
     expect(useSettings.getState().theme).toBe('dark');
   });
 
+  it('offers a camera density heat map in Map layers, off by default', async () => {
+    await render(<Home />);
+    await fireEvent.press(screen.getByRole('button', { name: mapStrings.layers }));
+    const toggle = screen.getByRole('switch', { name: mapStrings.layersSheet.heatmap });
+    expect(toggle).not.toBeChecked();
+    expect(useSettings.getState().mapHeatmap).toBe(false);
+    await fireEvent.press(toggle);
+    expect(useSettings.getState().mapHeatmap).toBe(true);
+  });
+
+  it('draws the heat map from the shown cameras, weighted, only while it is on', async () => {
+    await render(<Home />);
+    await moveMap([-125, 24, -66, 50], 4);
+    // Always mounted, so it keeps its place under the pins; hidden while off.
+    expect(screen.getByTestId('layer-cameras-heat').props.layout).toEqual({ visibility: 'none' });
+    expect(
+      (screen.getByTestId('source-cameras-heat').props.data as { features: unknown[] }).features,
+    ).toEqual([]);
+
+    await act(async () =>
+      useSettings.getState().set({ mapHeatmap: true, mapCameraTypes: ['alpr'] }),
+    );
+    expect(screen.getByTestId('layer-cameras-heat').props.layout).toEqual({
+      visibility: 'visible',
+    });
+    const heat = screen.getByTestId('source-cameras-heat').props.data as {
+      features: Array<{ properties: { n: number } }>;
+    };
+    // The three plate readers among the five test cameras.
+    expect(heat.features.reduce((sum, f) => sum + f.properties.n, 0)).toBe(3);
+    // The pins fade in as the heat map fades out.
+    expect(screen.getByTestId('layer-cameras-camera').props.paint['circle-opacity'][2]).toEqual([
+      'zoom',
+    ]);
+  });
+
   it('pins a camera report at the middle of the map, never at the user’s own location', async () => {
     useParking.getState().clear();
     await render(<Home />);
