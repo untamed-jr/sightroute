@@ -86,7 +86,17 @@ searches in a national network for immigration-related reasons in 2025.
 - **Route preview.** Up to three routes side by side: "Fastest: 24 min, 6 cameras" vs "Privacy
   route: 29 min, 0 cameras".
 - **Turn-by-turn navigation.** Voice guidance, maneuver banner, ETA, and automatic rerouting that
-  keeps your Privacy route choice.
+  keeps your Privacy route choice. The map zooms out at highway speed, in as a turn comes up, and
+  back out after it.
+- **Speed limit and your speed.** A speed limit sign for the road you're on, where the limit is
+  known, with your speed beside it. Your speed turns red when you're over by the amount you
+  choose (0, 5 or 10 mph), with an optional chime.
+- **Your vehicle.** Show yourself as the classic dot, an arrow, a car, a sports car, a pickup or a
+  motorbike.
+- **Share your arrival time.** One tap sends "I'm on my way to …, arriving around 5:40 PM" through
+  your phone's share sheet. No link, no live location.
+- **Trip summary.** When you arrive or end a trip: time, distance, and how many plate readers you
+  passed, compared with the fastest route on a Privacy route. Shown once, never saved.
 - **Foldables first.** Adaptive layouts for iPhone Duo and Android foldables: map plus side panel
   when open, map above guidance when half-folded, nothing interactive on the hinge.
 - **Works offline where it matters.** The map's camera layer and alerts keep working without a

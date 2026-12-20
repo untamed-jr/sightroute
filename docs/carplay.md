@@ -39,6 +39,11 @@ Apple granted the **CarPlay Navigation** entitlement (`com.apple.developer.carpl
 | Navigate    | `CPNavigationSession`, `CPManeuver`, estimates    | The phone's navigation session: progress, voice guidance, rerouting, arrival                                                                                                     |
 | Cameras     | `CPNavigationAlert`                               | The phone's alert engine, same wording as the spoken line ("License plate camera ahead, 500 ft"); the chime and voice play as usual                                              |
 
+During a trip the map follows the car with the phone's follow zoom (wider at speed, closer as a
+turn comes up; whole steps only with Reduce Motion), plus the zoom buttons, and draws the vehicle
+marker chosen on the phone. The speed limit sign, Share and the trip summary are phone-only: the
+CarPlay window may only draw a map.
+
 During a trip the bar buttons are **End** and **Mute**. If the app was never set up on the phone,
 CarPlay shows a note to finish setup on the iPhone. The car never triggers a permission prompt: if
 location is off, planning says so and points to the phone.

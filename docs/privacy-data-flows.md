@@ -25,6 +25,11 @@ We still talk to servers, like any map app. The table below lists every network 
 | 4   | A request for the nationwide camera dataset and its manifest. The file is the same for everyone and covers the whole US, so it reveals nothing about where you are.                    | Each time the app starts, and when you tap Refresh in Settings | GitHub Pages (`untamed-jr.github.io`), directly                  | Your IP address and standard request headers.                                                                                                                                                                                                                                                                                                                                       | No           |
 | 5   | Nothing, unless you choose to open a link (website, privacy policy, OpenStreetMap editor to report a missing camera, donation page)                                                    | When you tap the link                                          | Your browser, then that site                                     | Whatever that site normally collects, under its own policy.                                                                                                                                                                                                                                                                                                                         | No           |
 
+Two driving features add no flow:
+
+- With the speed limit sign on (Settings → Driving), flow 1 also carries a yes/no flag asking for speed limits along the route. It says nothing about you; Geoapify answers with road attributes for the same route.
+- **Share arrival time** builds one line of text on the phone ("I'm on my way to …, arriving around …") and hands it to the system share sheet. The app sends nothing; the text goes only where you choose to send it, with no link and no live location.
+
 ### The relay
 
 - Runs on Cloudflare Workers as the Worker `sightroute-relay` (`sightroute-relay.<account>.workers.dev`; `TODO(owner)`: the final URL depends on the Cloudflare account subdomain or a custom domain; until then the app's built-in address is a placeholder and `EXPO_PUBLIC_RELAY_URL` must be set).
