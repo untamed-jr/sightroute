@@ -291,7 +291,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
             nav.route,
             nav.progress,
             useSettings.getState().units,
-            nav.stops[0]?.name,
+            nav.tripStops,
           );
           const nextKey = JSON.stringify(guidance);
           if (guidanceKey !== nextKey) {

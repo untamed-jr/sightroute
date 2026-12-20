@@ -9,7 +9,7 @@ import {
   QUIET_UPDATE_INTERVAL_MS,
   STALE_AFTER_SECONDS,
 } from '../src/liveActivity/throttle';
-import { eastRoute } from './navFixtures';
+import { eastRoute, eastRouteWithStops } from './navFixtures';
 
 const NOON = Date.UTC(2026, 0, 1, 12, 0, 0);
 
@@ -64,6 +64,23 @@ describe('Live Activity content', () => {
       arrivalEpochSeconds: NOON / 1000 + 720,
       remaining: '12 min',
     });
+  });
+
+  it('names the stop when the next maneuver is the arrival at one', () => {
+    const state = liveActivityStateFor(
+      {
+        mode: 'route',
+        status: 'active',
+        route: eastRouteWithStops([1000]),
+        progress: progress(),
+        rerouting: false,
+        tripStops: [{ name: 'Corner Gas' }],
+      },
+      null,
+      'imperial',
+      NOON,
+    );
+    expect(state.instruction).toBe('Stop: Corner Gas');
   });
 
   it('uses the driver’s units', () => {

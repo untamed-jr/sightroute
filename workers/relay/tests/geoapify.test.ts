@@ -34,6 +34,7 @@ import autocompleteFixture from './fixtures/geoapify-autocomplete.json';
 import placesFixture from './fixtures/geoapify-places.json';
 import reverseFixture from './fixtures/geoapify-reverse.json';
 import routeFixture from './fixtures/geoapify-route.json';
+import twoLegFixture from './fixtures/geoapify-route-two-legs.json';
 
 const TOKEN = 'test-app-token';
 const KEY = 'secret-geoapify-key';
@@ -959,5 +960,23 @@ describe('trips with stops', () => {
     const [r] = parseValhallaResponse(json);
     expect(r!.legs).toHaveLength(2);
     expect(r!.legs![1]!.endShapeIndex).toBe(r!.shape.length - 1);
+  });
+  it('translates Geoapify’s own two-leg example (OpenAPI spec 1.2.2) into one trip with two legs', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(twoLegFixture));
+    const res = await worker.fetch(route(withStops(1)), makeEnv());
+    expect(res.status).toBe(200);
+    const [r] = parseValhallaResponse(await res.json());
+    const geometry = twoLegFixture.results[0]!.geometry;
+    // Geometry comes per leg, and step indexes restart in each leg.
+    expect(r!.shape).toHaveLength(geometry[0]!.length + geometry[1]!.length - 1);
+    expect(r!.legs!.map((l) => l.endShapeIndex)).toEqual([
+      geometry[0]!.length - 1,
+      r!.shape.length - 1,
+    ]);
+    // The first leg ends in an arrival at the stop, and the second starts there.
+    const atStop = r!.maneuvers.findIndex((m) => m.type === 'arrive');
+    expect(r!.maneuvers[atStop]!.beginShapeIndex).toBe(geometry[0]!.length - 1);
+    expect(atStop).toBeLessThan(r!.maneuvers.length - 1);
+    expect(r!.maneuvers.at(-1)!.type).toBe('arrive');
   });
 });

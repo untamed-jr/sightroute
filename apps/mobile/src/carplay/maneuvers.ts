@@ -63,13 +63,13 @@ export function guidanceFor(
   route: Route,
   progress: RouteProgress,
   units: Units,
-  /** The next stop of a trip with stops: its arrival is titled with it, as on the phone. */
-  stopName?: string,
+  /** A trip's stops (see `bannerManeuver`): each stop's arrival is titled with it, as on the phone. */
+  tripStops: readonly { name: string }[] = [],
 ): CarPlayGuidance {
   const maneuvers: CarPlayManeuver[] = upcomingManeuvers(route, progress, 2).map((u) => ({
     key: `${route.id}:${u.index}`,
     instructionVariants: instructionVariants(
-      bannerManeuver(route, u.index, stopName) ?? u.maneuver,
+      bannerManeuver(route, u.index, tripStops) ?? u.maneuver,
     ),
     symbol: maneuverSymbol(u.maneuver.type),
     distance: displayDistance(u.distanceMeters, units),

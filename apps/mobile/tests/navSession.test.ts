@@ -359,15 +359,41 @@ describe('navigation session', () => {
       expect(t.texts()).toContain(navStrings.arrivedSpoken);
     });
 
-    it('does not end the trip at the destination while a stop is still ahead', async () => {
+    it('counts a stop driven past (no fix near it) as reached, so the trip can still end', async () => {
       const t = twoStops();
       t.session.start();
       await flush();
-      // A jump past both stops (a GPS glitch, or a stop the driver didn't make).
+      // A jump past both stops: a GPS gap, or a stop made without a fix close to it.
       t.fix(fixAt(1980));
-      expect(t.session.getSnapshot()).toMatchObject({ status: 'active', stopsAhead: 2 });
+      expect(t.session.getSnapshot()).toMatchObject({ status: 'active', stopsReached: 1 });
+      t.fix(fixAt(1983));
+      expect(t.session.getSnapshot()).toMatchObject({ status: 'active', stopsReached: 2 });
       expect(t.config.onArrive).not.toHaveBeenCalled();
-      expect(t.config.onArriveAtStop).not.toHaveBeenCalled();
+      t.fix(fixAt(1986));
+      expect(t.session.getSnapshot().status).toBe('arrived');
+      expect(t.config.onArriveAtStop).toHaveBeenCalledTimes(2);
+      // Driven past, not reached: nothing is said about it.
+      expect(t.texts()).not.toContain(navStrings.stopReachedSpoken);
+    });
+
+    it('reaches a stop just before the destination, then arrives at the destination', async () => {
+      const t = setup({
+        config: {
+          route: eastRouteWithStops([1900]),
+          stops: [pointAt(1900)],
+          onArriveAtStop: jest.fn(),
+        },
+      });
+      t.session.start();
+      await flush();
+      t.fix(fixAt(1880));
+      expect(t.session.getSnapshot()).toMatchObject({ status: 'active', stopsReached: 1 });
+      expect(t.texts()).toContain(navStrings.stopReachedSpoken);
+      t.fix(fixAt(1920));
+      expect(t.session.getSnapshot().status).toBe('active');
+      t.fix(fixAt(1975));
+      expect(t.session.getSnapshot().status).toBe('arrived');
+      expect(t.config.onArrive).toHaveBeenCalledTimes(1);
     });
 
     it('reroutes through every stop still ahead, and none already reached', async () => {

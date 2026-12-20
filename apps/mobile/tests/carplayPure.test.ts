@@ -98,7 +98,9 @@ describe('maneuvers', () => {
 
   it('titles the arrival at a stop with the stop, and the final one as the router does', () => {
     const route = eastRouteWithStops([1000]);
-    const atStop = guidanceFor(route, progressAt(1, 300, 1300, 130), 'imperial', 'Corner Gas');
+    const atStop = guidanceFor(route, progressAt(1, 300, 1300, 130), 'imperial', [
+      { name: 'Corner Gas' },
+    ]);
     expect(atStop.maneuvers[0]!.instructionVariants).toEqual(['Stop: Corner Gas']);
     const atEnd = guidanceFor(route, progressAt(3, 300, 300, 30), 'imperial');
     expect(atEnd.maneuvers[0]!.instructionVariants).toEqual([

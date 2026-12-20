@@ -89,6 +89,7 @@ function navOf(partial: Partial<Navigation> = {}): Navigation {
     stopsReached: 0,
     stopsAhead: 0,
     stops: [],
+    tripStops: [],
     end: jest.fn(),
     ...partial,
   };
@@ -572,6 +573,7 @@ describe('a running trip', () => {
       route,
       destination: LIBRARY,
       stops: [gas],
+      tripStops: [gas],
       stopsAhead: 1,
       progress: progress(200, 1200),
     });

@@ -238,11 +238,11 @@ function TripView({
   const nextStop = nav.stops[0];
   const maneuver =
     nav.route && nav.progress && nav.progress.maneuverIndex >= 0
-      ? bannerManeuver(nav.route, nav.progress.maneuverIndex, nextStop?.name)
+      ? bannerManeuver(nav.route, nav.progress.maneuverIndex, nav.tripStops)
       : undefined;
   const nextManeuver =
     nav.route && nav.progress && nav.progress.maneuverIndex >= 0
-      ? bannerManeuver(nav.route, nav.progress.maneuverIndex + 1, nextStop?.name)
+      ? bannerManeuver(nav.route, nav.progress.maneuverIndex + 1, nav.tripStops)
       : undefined;
 
   const reachedNote =
@@ -472,7 +472,12 @@ function TripView({
       testID="trip-panel"
     >
       {nav.route ? (
-        <TurnList route={nav.route} progress={nav.progress} units={units} />
+        <TurnList
+          route={nav.route}
+          progress={nav.progress}
+          units={units}
+          tripStops={nav.tripStops}
+        />
       ) : (
         <View style={[styles.fill, { padding: spacing.sm, gap: spacing.xs }]}>
           <Text style={[typography.heading, { color: colors.text }]}>{navStrings.drive.title}</Text>

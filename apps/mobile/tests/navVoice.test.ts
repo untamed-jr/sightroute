@@ -1,7 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { Maneuver, Route, RouteProgress } from '@sightroute/core';
 
-import { createGuidanceAnnouncer } from '../src/nav/guidance';
+import { navStrings } from '../src/i18n/nav';
+import { bannerManeuver, createGuidanceAnnouncer } from '../src/nav/guidance';
+import { eastRouteWithStops } from './navFixtures';
 import { cameraVoiceLine } from '../src/nav/voice';
 
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(async () => undefined) }));
@@ -142,5 +144,32 @@ describe('guidance announcer', () => {
     a.reset();
     expect(a.next(route, progress(1, 3000, 0), 10, 'imperial')?.maneuverIndex).toBe(0);
     expect(a.next(route, progress(1, 400), 10, 'imperial')).not.toBeNull();
+  });
+});
+
+describe('bannerManeuver', () => {
+  const route = eastRouteWithStops([500, 1000, 1500]);
+  const stops = [{ name: 'Gas' }, { name: 'Cafe' }, { name: 'Park' }];
+  const title = (index: number, tripStops = stops) =>
+    bannerManeuver(route, index, tripStops)?.instruction;
+
+  it('titles each arrival before the last with its own stop, counted from the destination', () => {
+    // Maneuvers: depart, arrive (Gas), depart, arrive (Cafe), depart, arrive (Park), depart, arrive.
+    expect(title(1)).toBe('Stop: Gas');
+    expect(title(3)).toBe('Stop: Cafe');
+    expect(title(5)).toBe('Stop: Park');
+    expect(title(7)).toBe('You have arrived at your destination.');
+    expect(title(0)).toBe('Drive east on First Street.');
+  });
+
+  it('keeps the right names after a reroute planned through the stops still ahead', () => {
+    // Rerouted after Gas: the new route has Cafe and Park left, and the trip still lists all 3.
+    const rerouted = eastRouteWithStops([500, 1000]);
+    expect(bannerManeuver(rerouted, 1, stops)?.instruction).toBe('Stop: Cafe');
+    expect(bannerManeuver(rerouted, 3, stops)?.instruction).toBe('Stop: Park');
+  });
+
+  it('says "Your stop" when the stop is not known', () => {
+    expect(title(1, [])).toBe(navStrings.banner.arrivingAtStop());
   });
 });

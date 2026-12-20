@@ -1,10 +1,12 @@
 import { formatDistance, type Route, type RouteProgress, type Units } from '@sightroute/core';
+
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { navStrings } from '../i18n/nav';
 import { useTheme } from '../theme/useTheme';
 import { ManeuverIcon } from './ManeuverIcon';
+import { bannerManeuver } from './guidance';
 
 export interface TurnListProps {
   route: Route;
@@ -12,6 +14,8 @@ export interface TurnListProps {
   units: Units;
   /** How many upcoming turns to list. Default 12. */
   limit?: number;
+  /** The trip's stops, so an arrival at one is listed as that stop (see `bannerManeuver`). */
+  tripStops?: readonly { name: string }[];
 }
 
 export interface UpcomingTurn {
@@ -39,7 +43,7 @@ export function upcomingTurns(
 }
 
 /** The list of upcoming turns shown in the side panel on wide and unfolded screens. */
-export function TurnList({ route, progress, units, limit = 12 }: TurnListProps) {
+export function TurnList({ route, progress, units, limit = 12, tripStops }: TurnListProps) {
   const { colors, spacing, typography } = useTheme();
   const turns = useMemo(() => upcomingTurns(route, progress, limit), [route, progress, limit]);
 
@@ -63,7 +67,7 @@ export function TurnList({ route, progress, units, limit = 12 }: TurnListProps) 
           </Text>
         ) : null}
         {turns.map(({ index, distanceMeters }, row) => {
-          const maneuver = route.maneuvers[index]!;
+          const maneuver = bannerManeuver(route, index, tripStops)!;
           const distance = formatDistance(distanceMeters, units);
           return (
             <View

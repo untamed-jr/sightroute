@@ -275,6 +275,11 @@ describe('legProgress', () => {
     expect(leg?.metersToLegEnd).toBeCloseTo(800, 0);
   });
 
+  it('goes negative past the end of the leg', () => {
+    const p = snapToRoute(legged, at(1100));
+    expect(legProgress(legged, p, 0)?.metersToLegEnd).toBeCloseTo(-100, 0);
+  });
+
   it('is null for a route without legs or a leg it does not have', () => {
     const p = snapToRoute(route, at(750));
     expect(legProgress(route, p, 0)).toBeNull();

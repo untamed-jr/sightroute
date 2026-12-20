@@ -32,6 +32,8 @@ export interface Navigation extends NavSnapshot {
   destination?: Place;
   /** The stops still ahead, in order (route mode). */
   stops: Place[];
+  /** All the trip's stops as it started, reached or not: names the arrivals on the route. */
+  tripStops: Place[];
   /** The stop reached most recently, if any: what the "arrived at stop" note names. */
   lastStop?: Place;
   /** Ends the trip: stops location tracking and speech, and clears the trip. */
@@ -156,7 +158,7 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
   const stops = useMemo(() => tripStops.slice(stopsReached), [tripStops, stopsReached]);
   const lastStop = stopsReached > 0 ? tripStops[stopsReached - 1] : undefined;
   return useMemo(
-    () => ({ ...snapshot, destination, stops, lastStop, end }),
-    [snapshot, destination, stops, lastStop, end],
+    () => ({ ...snapshot, destination, stops, tripStops, lastStop, end }),
+    [snapshot, destination, stops, tripStops, lastStop, end],
   );
 }

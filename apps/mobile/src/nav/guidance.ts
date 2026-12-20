@@ -121,17 +121,28 @@ export function createGuidanceAnnouncer(): GuidanceAnnouncer {
 }
 
 /**
- * Maneuver `index` of `route` as the turn banner shows it: an arrival before the last one is a
- * stop on the way, titled with the stop's name instead of the router's "Your destination is…".
+ * Maneuver `index` of `route` as the turn banner (and CarPlay, the turn list and the Live
+ * Activity) shows it: an arrival before the last one is a stop on the way, titled with the stop's
+ * name instead of the router's "Your destination is…".
+ *
+ * `tripStops` are all the trip's stops, reached or not. A route always runs through the stops
+ * still ahead when it was planned and ends at the destination, so its arrivals are matched to
+ * stops counting back from the destination: right after a stop is reached, and after a reroute,
+ * each arrival still gets its own stop's name.
  */
 export function bannerManeuver(
   route: Route,
   index: number,
-  stopName?: string,
+  tripStops: readonly { name: string }[] = [],
 ): Maneuver | undefined {
   const maneuver = route.maneuvers[index];
   if (!maneuver || maneuver.type !== 'arrive' || index >= route.maneuvers.length - 1) {
     return maneuver;
   }
-  return { ...maneuver, instruction: navStrings.banner.arrivingAtStop(stopName) };
+  let arrivalsAfter = 0;
+  for (let k = index + 1; k < route.maneuvers.length; k++) {
+    if (route.maneuvers[k]!.type === 'arrive') arrivalsAfter++;
+  }
+  const stop = tripStops[tripStops.length - arrivalsAfter];
+  return { ...maneuver, instruction: navStrings.banner.arrivingAtStop(stop?.name) };
 }

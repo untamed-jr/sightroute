@@ -298,12 +298,19 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
   };
 
   /**
-   * Whether this fix reaches the next stop: within `ARRIVAL_RADIUS_METERS` of it (or of the end
-   * of the leg that goes to it), and on that leg's last stretch when the route has legs.
+   * Whether this fix reaches the next stop: `'reached'` within `ARRIVAL_RADIUS_METERS` of it (or
+   * of the end of the leg that goes to it) on that leg's last stretch; `'passed'` on the route and
+   * more than that radius past the leg's end, when no fix came close enough (a GPS gap, a quick
+   * stop). Without the second, a missed stop would hold the trip on its leg and it could never
+   * arrive.
    */
-  const reachesStop = (fix: Fix, progress: RouteProgress): boolean => {
+  const reachesStop = (
+    fix: Fix,
+    progress: RouteProgress,
+    offRoute: boolean,
+  ): 'reached' | 'passed' | null => {
     const stop = stopsAhead[0];
-    if (!stop || !route) return false;
+    if (!stop || !route) return null;
     // The route's legs line up with the stops ahead only if it has one leg per stop left plus
     // one to the destination; otherwise go by the stop's own position.
     const aligned =
@@ -313,10 +320,12 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     const near =
       haversineMeters(fix, stop) <= ARRIVAL_RADIUS_METERS ||
       (legEnd !== undefined && haversineMeters(fix, legEnd) <= ARRIVAL_RADIUS_METERS);
-    return near && (!leg || leg.metersToLegEnd <= ARRIVAL_MAX_REMAINING_METERS);
+    if (near && (!leg || leg.metersToLegEnd <= ARRIVAL_MAX_REMAINING_METERS)) return 'reached';
+    if (leg && !offRoute && leg.metersToLegEnd < -ARRIVAL_RADIUS_METERS) return 'passed';
+    return null;
   };
 
-  const arriveAtStop = (): void => {
+  const arriveAtStop = (spoken: boolean): void => {
     // A reroute in flight was planned through this stop: it would send the driver back to it.
     if (rerouteAbort) {
       rerouteAbort.abort();
@@ -327,7 +336,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     stopsAhead = stopsAhead.slice(1);
     stopsReached += 1;
     legIndex += 1;
-    if (!config.isMuted()) {
+    if (spoken && !config.isMuted()) {
       deps.say({
         priority: 'navigation',
         key: 'arrived',
@@ -374,8 +383,9 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     const nearEnd =
       (routeEnd !== undefined && haversineMeters(fix, routeEnd) <= ARRIVAL_RADIUS_METERS) ||
       (destination !== undefined && haversineMeters(fix, destination) <= ARRIVAL_RADIUS_METERS);
-    if (reachesStop(fix, progress)) {
-      arriveAtStop();
+    const atStop = reachesStop(fix, progress, isOff);
+    if (atStop) {
+      arriveAtStop(atStop === 'reached');
       update({
         fix,
         heading,

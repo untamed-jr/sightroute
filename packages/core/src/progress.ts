@@ -186,7 +186,10 @@ export function snapToRoute(route: Route, p: LatLng, hintIndex?: number): RouteP
 export interface LegProgress {
   /** Index into `route.legs`. */
   legIndex: number;
-  /** Along the shape from the snapped position to the end of the leg, in meters (0 once past). */
+  /**
+   * Along the shape from the snapped position to the end of the leg, in meters: negative once
+   * the driver is past it (a stop driven by).
+   */
   metersToLegEnd: number;
 }
 
@@ -204,7 +207,7 @@ export function legProgress(
   if (!leg || route.shape.length === 0) return null;
   const cum = cumulative(route.shape);
   const end = cum[Math.min(Math.max(0, leg.endShapeIndex), cum.length - 1)]!;
-  return { legIndex, metersToLegEnd: Math.max(0, end - progress.distanceAlongMeters) };
+  return { legIndex, metersToLegEnd: end - progress.distanceAlongMeters };
 }
 
 /**

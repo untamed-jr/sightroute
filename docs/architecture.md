@@ -207,7 +207,9 @@ flowchart TD
   keeps the leg boundaries in `Route.legs`. Stops live in memory with the trip and are never
   stored. Each stop adds Geoapify credits to every request (see `workers/relay/README.md`).
 - **Through the stops** the navigation session tracks the leg being driven. Within 30 m of the
-  next stop on that leg's last 200 m it says "You have reached your stop.", drops the stop from
+  next stop on that leg's last 200 m it says "You have reached your stop." (a stop driven past
+  with no fix that close, on the route and over 30 m beyond it, counts as reached without a
+  word, so a GPS gap can't keep the trip from ending), drops the stop from
   the trip (`reachStop`), shows "Arrived at <stop> · on to <next>" for 15 s and carries on; the
   trip only ends (arrival sheet, summary) at the destination once every stop is behind. Voice
   says "Your stop is … ahead" for an arrival before the last, and the banner titles it "Stop:
