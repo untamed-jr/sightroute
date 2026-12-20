@@ -123,6 +123,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
     },
     web: { favicon: './assets/favicon.png' },
+    // The Spanish text of the permission prompt (Info.plist's InfoPlist.strings for es). The
+    // English one stays in `ios.infoPlist` and in the expo-location plugin below.
+    locales: { es: './locales/es.json' },
     plugins: [
       'expo-router',
       [
@@ -135,7 +138,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           enableBackgroundPlayback: false,
         },
       ],
-      'expo-localization',
+      // English and Spanish: tells iOS (CFBundleLocalizations) and Android which languages the app
+      // is translated into, so the phone's per-app language setting offers both.
+      ['expo-localization', { supportedLocales: ['en', 'es'] }],
       'expo-asset',
       [
         'expo-splash-screen',
