@@ -289,7 +289,8 @@ public final class CarPlayCoordinator: NSObject {
       choiceIds[ObjectIdentifier(choice)] = Self.string(item["id"])
       return choice
     }
-    let destination = Self.mapItem(config["destination"], name: config["destinationName"] as? String)
+    let destination = Self.mapItem(
+      config["destination"], name: config["destinationName"] as? String)
     let origin = Self.mapItem(config["origin"], name: nil)
     return CPTrip(origin: origin, destination: destination, routeChoices: choices)
   }
@@ -561,7 +562,9 @@ extension CarPlayCoordinator: CPMapTemplateDelegate {
     emit("onPanning", ["active": false])
   }
 
-  public func mapTemplate(_ mapTemplate: CPMapTemplate, panWith direction: CPMapTemplate.PanDirection) {
+  public func mapTemplate(
+    _ mapTemplate: CPMapTemplate, panWith direction: CPMapTemplate.PanDirection
+  ) {
     var dx = 0.0
     var dy = 0.0
     if direction.contains(.left) { dx -= 1 }

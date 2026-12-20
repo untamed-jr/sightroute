@@ -28,7 +28,7 @@ public final class CarPlayModule: Module {
 
     Events(eventNames)
 
-    OnCreate {
+    OnCreate { [weak self] in
       // Weak, so a module left over from a reload can't keep sending.
       DispatchQueue.main.async { [weak self] in
         guard let module = self else { return }

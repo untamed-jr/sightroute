@@ -1,12 +1,12 @@
 import CarPlay
 internal import Expo
 import React
-import SightrouteCarPlay
+internal import SightrouteCarPlay
 import UIKit
 
 /// The CarPlay scene. Named in Info.plist under `CPTemplateApplicationSceneSessionRoleApplication`.
 ///
-/// This file is copied into the app target by `plugins/withCarPlay.ts` (only the app target can
+/// This file is copied into the app target by `plugins/withCarPlay.cjs` (only the app target can
 /// reach the React Native factory the app delegate owns). Everything else lives in the
 /// `SightrouteCarPlay` pod.
 @objc(CarPlaySceneDelegate)
