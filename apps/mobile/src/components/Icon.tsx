@@ -111,6 +111,13 @@ const glyphs = {
     </>
   ),
   check: <Polyline points="5,12.5 10,17.5 19,7" />,
+  share: (
+    <>
+      <Polyline points="8,7 12,3 16,7" />
+      <Line x1={12} y1={3} x2={12} y2={15} />
+      <Path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" />
+    </>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof glyphs;

@@ -19,6 +19,7 @@ import type { ActiveAlert } from '../alerts/useCameraAlerts';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { useCameraIndex } from '../data/useCameraIndex';
+import { drivingStrings } from '../i18n/driving';
 import { navStrings } from '../i18n/nav';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
@@ -27,6 +28,7 @@ import { ManeuverBanner } from '../nav/ManeuverBanner';
 import { SpeedLimitSign } from '../nav/SpeedLimitSign';
 import type { SpeedReadout } from '../nav/speedReadout';
 import { NavMap } from '../nav/NavMap';
+import { shareEta } from '../nav/shareEta';
 import { formatArrivalTime, TripBar, type TripStat } from '../nav/TripBar';
 import { TurnList } from '../nav/TurnList';
 import { useTripHub } from '../nav/tripHub';
@@ -351,6 +353,24 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted, speed }: T
           onPress={() => onMuted(!muted)}
           testID="mute-button"
         />
+        {mode === 'route' && nav.destination && tripRunning ? (
+          <IconButton
+            icon="share"
+            variant="floating"
+            size={CONTROL_SIZE}
+            accessibilityLabel={drivingStrings.share.button}
+            accessibilityHint={drivingStrings.share.buttonHint}
+            onPress={() => {
+              const destination = nav.destination;
+              if (!destination) return;
+              shareEta(
+                destination,
+                nav.progress?.remainingSeconds ?? nav.route?.durationSeconds ?? 0,
+              );
+            }}
+            testID="share-eta-button"
+          />
+        ) : null}
         {!following ? (
           <IconButton
             icon="locate"
