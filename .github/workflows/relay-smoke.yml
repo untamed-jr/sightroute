@@ -179,9 +179,10 @@ jobs:
           echo "== speed limits on a rural freeway (I-5, posted 70 mph)"
           # Geoapify doesn't document the unit of speed_limit. Ask for the same stretch in miles and
           # in kilometers: mph values near 70 and km/h values near 113 mean the relay reads it right.
+          # Kettleman City to Buttonwillow, both towns beside I-5; then the San Francisco route above.
           for u in miles kilometers; do
-            body="$(jq -nc --arg u "$u" '{locations: [{lat: 35.5435, lon: -119.6406, type: "break"},
-              {lat: 35.8226, lon: -120.0300, type: "break"}], costing: "auto", units: $u,
+            body="$(jq -nc --arg u "$u" '{locations: [{lat: 36.0086, lon: -119.9618, type: "break"},
+              {lat: 35.4005, lon: -119.4697, type: "break"}], costing: "auto", units: $u,
               directions_options: {units: $u, language: "en-US"}, id: "sightroute", speed_limits: true}')"
             if call "limits_$u" POST /v1/route "$body"; then
               jq -r '[.trip.legs[0].speed_limits[]? | "\(.speed_limit) \(.unit)"] | unique
@@ -190,6 +191,10 @@ jobs:
                 || echo "::warning::limits_$u: no speed limits came back"
             fi
           done
+          if call limits_city POST /v1/route "$(route_body '[]' | jq -c '. + {speed_limits: true}')"; then
+            jq -r '[.trip.legs[0].speed_limits[]? | "\(.speed_limit) \(.unit)"] | unique
+              | "  San Francisco limits: " + join(", ")' "$work/limits_city.json"
+          fi
           if [ -s "$work/limits_miles.json" ] && jq -e '[.trip.legs[0].speed_limits[]?.speed_limit] | max > 85' \
               "$work/limits_miles.json" >/dev/null; then
             fail "limits_miles: a limit over 85 mph on I-5 means Geoapify answered in km/h"
