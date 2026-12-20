@@ -980,3 +980,66 @@ describe('trips with stops', () => {
     expect(r!.maneuvers.at(-1)!.type).toBe('arrive');
   });
 });
+
+describe('Spanish', () => {
+  const V021 = { ...ROUTE_BODY, units: 'miles', directions_options: { units: 'miles' } };
+  const V030 = { ...V021, directions_options: { units: 'miles', language: 'en-US' } };
+  const ES = {
+    ...ROUTE_BODY,
+    units: 'miles',
+    language: 'es-US',
+    directions_options: { units: 'miles', language: 'es-US' },
+  };
+
+  beforeEach(() => {
+    fetchMock.mockImplementation(async () => jsonResponse(routeFixture));
+  });
+
+  it('asks Geoapify for Spanish directions only when the app sends a Spanish language tag', async () => {
+    await worker.fetch(route(V021), makeEnv());
+    await worker.fetch(route(V030), makeEnv());
+    await worker.fetch(route(ES), makeEnv());
+    expect(upstreamCall(0).url.searchParams.get('lang')).toBe('en');
+    expect(upstreamCall(1).url.searchParams.get('lang')).toBe('en');
+    expect(upstreamCall(2).url.searchParams.get('lang')).toBe('es');
+    // Spanish changes nothing else about the URL.
+    const swap = (u: URL) => u.toString().replace('lang=es', 'lang=en');
+    expect(swap(upstreamCall(2).url)).toBe(upstreamCall(1).url.toString());
+  });
+
+  it('keeps the upstream URL of every geocoding and places request without lang the same', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(autocompleteFixture));
+    for (const path of [
+      '/v1/autocomplete?text=cafe&lat=37.77&lon=-122.42',
+      '/v1/search?text=cafe',
+      '/v1/reverse?lat=42.3653&lon=-71.0527',
+      '/v1/places?category=gas&lat=37.77&lon=-122.42',
+      // Not Spanish: ignored, as any other parameter is.
+      '/v1/autocomplete?text=cafe&lat=37.77&lon=-122.42&lang=en',
+      '/v1/autocomplete?text=cafe&lat=37.77&lon=-122.42&lang=fr',
+    ]) {
+      await worker.fetch(req(path), makeEnv());
+    }
+    const urls = fetchMock.mock.calls.map((_, i) => upstreamCall(i).url);
+    for (const u of urls) expect(u.searchParams.get('lang')).toBe('en');
+    expect(urls[4]!.toString()).toBe(urls[0]!.toString());
+    expect(urls[5]!.toString()).toBe(urls[0]!.toString());
+  });
+
+  it('passes lang=es to autocomplete, search, reverse and places, and nothing else changes', async () => {
+    const paths = [
+      '/v1/autocomplete?text=cafe&lat=37.77&lon=-122.42',
+      '/v1/search?text=cafe',
+      '/v1/reverse?lat=42.3653&lon=-71.0527',
+      '/v1/places?category=gas&lat=37.77&lon=-122.42',
+    ];
+    for (const path of paths) await worker.fetch(req(path), makeEnv());
+    for (const path of paths) await worker.fetch(req(`${path}&lang=es`), makeEnv());
+    for (let i = 0; i < paths.length; i++) {
+      const en = upstreamCall(i).url;
+      const es = upstreamCall(i + paths.length).url;
+      expect(es.searchParams.get('lang')).toBe('es');
+      expect(es.toString().replace('lang=es', 'lang=en')).toBe(en.toString());
+    }
+  });
+});

@@ -64,6 +64,15 @@ The speed-limit sign (on by default) adds 1 to every one of those requests: `2 +
 
 **Search.** `text`, `bias=proximity:lon,lat` (the rounded bias), `filter=countrycode:us`, `lang=en`, `limit=10` and `format=geojson`. **Reverse:** `lat`, `lon`, `countrycodes=us`, `lang=en`, `limit=1`, `format=geojson`. Each result becomes a Point feature with `name` (Geoapify's `address_line1`), `label` (`formatted`, without the trailing country), `gid` (`place_id`), `layer` (from `result_type`) and `category`. Everything else in Geoapify's answer is dropped.
 
+### Languages
+
+The app speaks English and Spanish. Everything stays backward compatible: a request that does not ask for Spanish produces exactly the upstream URL it always did (`lang=en`).
+
+- **Routes.** The app sends `language` (top level and in `directions_options`) as `en-US`, or `es-US` when the driver uses Spanish. The relay maps the tag as in the table above, so `es-US` becomes `lang=es` and every other value stays as before. The turn instructions, spoken lines and street-name wording then come back from Geoapify in Spanish. Released apps (0.2.1 sends none, 0.3.0 sends `en-US`) still get `lang=en`.
+- **Search, reverse and Places.** An optional `lang=es` query parameter on `/v1/autocomplete`, `/v1/search`, `/v1/reverse` and `/v1/places` swaps `lang=en` for `lang=es` in the Geoapify call. Any other value, or none, is ignored: nothing but `es` is forwarded, so the upstream URL for an English or older app is unchanged. In `valhalla` (Pelias) mode `lang=es` is passed on to Pelias only when asked for.
+
+Spanish search results and instructions need this version of the relay to be deployed; until then a Spanish app gets English results from the older relay (the extra parameter is ignored there).
+
 ## Errors
 
 Errors are JSON `{"error": "<code>"}`:

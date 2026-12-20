@@ -548,8 +548,8 @@ const NO_ROUTE_PATTERN =
  * The Geoapify geocoding URL for an endpoint, from the parameters `forwardGeocodeParams` or
  * `reverseGeocodeParams` already checked and rounded:
  * - autocomplete and search: `text`, `bias=proximity:lon,lat` when there is a bias,
- *   `filter=countrycode:us`, `lang=en`, `limit` and `format=geojson`;
- * - reverse: `lat`, `lon`, `countrycodes=us`, `lang=en`, `limit=1` and `format=geojson`
+ *   `filter=countrycode:us`, `lang` (`en`, or `es` when the client asked for it), `limit` and `format=geojson`;
+ * - reverse: `lat`, `lon`, `countrycodes=us`, `lang` (as above), `limit=1` and `format=geojson`
  *   (reverse takes no `filter` or `bias`).
  */
 export function geoapifyGeocodeUrl(
@@ -563,7 +563,7 @@ export function geoapifyGeocodeUrl(
     out.set('lat', checked.get('point.lat') ?? '');
     out.set('lon', checked.get('point.lon') ?? '');
     out.set('countrycodes', COUNTRY_CODE);
-    out.set('lang', 'en');
+    out.set('lang', checked.get('lang') === 'es' ? 'es' : 'en');
     out.set('limit', '1');
   } else {
     out.set('text', checked.get('text') ?? '');
@@ -571,7 +571,7 @@ export function geoapifyGeocodeUrl(
     const lon = checked.get('focus.point.lon');
     if (lat !== null && lon !== null) out.set('bias', `proximity:${lon},${lat}`);
     out.set('filter', `countrycode:${COUNTRY_CODE}`);
-    out.set('lang', 'en');
+    out.set('lang', checked.get('lang') === 'es' ? 'es' : 'en');
     out.set('limit', String(GEOCODE_LIMIT));
   }
   out.set('format', 'geojson');
@@ -688,7 +688,7 @@ export function geoapifyPlacesUrl(cfg: UpstreamConfig, checked: URLSearchParams)
   out.set('filter', `circle:${lon},${lat},${PLACES_RADIUS_METERS}`);
   out.set('bias', `proximity:${lon},${lat}`);
   out.set('limit', String(PLACES_LIMIT));
-  out.set('lang', 'en');
+  out.set('lang', checked.get('lang') === 'es' ? 'es' : 'en');
   return withKey(url, cfg);
 }
 

@@ -77,6 +77,15 @@ function readText(params: URLSearchParams): string {
 }
 
 /**
+ * The result language a client asked for with `lang`. Only Spanish is accepted; anything else
+ * (including `en` and a missing `lang`) is English, which is what the relay has always sent, so it
+ * returns nothing and the upstream URL stays exactly as it was.
+ */
+function resultLanguage(params: URLSearchParams): 'es' | undefined {
+  return params.get('lang') === 'es' ? 'es' : undefined;
+}
+
+/**
  * Builds the Pelias query for autocomplete and search: `text`, an optional focus point rounded to
  * {@link BIAS_DECIMALS}, and `boundary.country=US`. Any other client parameter is dropped.
  */
@@ -89,6 +98,8 @@ export function forwardGeocodeParams(params: URLSearchParams): URLSearchParams {
     out.set('focus.point.lon', String(roundTo(bias.lon, BIAS_DECIMALS)));
   }
   out.set('boundary.country', COUNTRY);
+  const lang = resultLanguage(params);
+  if (lang) out.set('lang', lang);
   return out;
 }
 
@@ -100,6 +111,8 @@ export function reverseGeocodeParams(params: URLSearchParams): URLSearchParams {
   out.set('point.lat', String(roundTo(point.lat, REVERSE_DECIMALS)));
   out.set('point.lon', String(roundTo(point.lon, REVERSE_DECIMALS)));
   out.set('boundary.country', COUNTRY);
+  const lang = resultLanguage(params);
+  if (lang) out.set('lang', lang);
   return out;
 }
 
@@ -135,6 +148,8 @@ export function placesParams(params: URLSearchParams): URLSearchParams {
   out.set('category', category);
   out.set('lat', String(roundTo(point.lat, BIAS_DECIMALS)));
   out.set('lon', String(roundTo(point.lon, BIAS_DECIMALS)));
+  const lang = resultLanguage(params);
+  if (lang) out.set('lang', lang);
   return out;
 }
 
