@@ -176,6 +176,30 @@ describe('relay client', () => {
     expect(await client.reverse({ lat: 1, lon: 2 })).toBeNull();
   });
 
+  it('asks for a category around the point rounded to 2 decimals, and nothing else', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(PELIAS_OK));
+    const client = createRelayClient(BASE, TOKEN);
+    const places = await client.places('ev_charging', { lat: 37.774929, lon: -122.419416 });
+    expect(places.map((p) => p.name)).toEqual(['City Hall']);
+    const { url, init } = lastCall();
+    expect(url).toBe('https://relay.example/v1/places?category=ev_charging&lat=37.77&lon=-122.42');
+    expect(init.method).toBe('GET');
+    expect(headerNames(init)).toEqual(['accept', 'x-sightroute-client']);
+
+    fetchMock.mockClear();
+    expect(await client.places('gas', { lat: Number.NaN, lon: 0 })).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('treats a rejected or failed category search as unavailable, not as nothing nearby', async () => {
+    const client = createRelayClient(BASE, TOKEN);
+    const near = { lat: 37.77, lon: -122.42 };
+    fetchMock.mockImplementation(async () => jsonResponse({ error: 'upstream_rejected' }, 400));
+    await expect(client.places('gas', near)).rejects.toBeInstanceOf(RelayUnavailableError);
+    fetchMock.mockImplementation(async () => jsonResponse({ error: 'rate_limited' }, 429));
+    await expect(client.places('gas', near)).rejects.toMatchObject({ status: 429 });
+  });
+
   it('maps network failure to RelayUnavailableError', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
     const client = createRelayClient(BASE, TOKEN);

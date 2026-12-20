@@ -1,9 +1,17 @@
-import type { LatLng, Place } from '@sightroute/core';
+import {
+  formatDistance,
+  PLACE_CATEGORIES,
+  type LatLng,
+  type Place,
+  type PlaceCategory,
+} from '@sightroute/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,12 +31,14 @@ import { routingStrings } from '../i18n/routing';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
-import { getSearchBias } from '../routing/location';
+import { getSearchBias, requestForegroundLocation } from '../routing/location';
+import { useCategoryPlaces } from '../routing/useCategoryPlaces';
 import { PoweredByGeoapify } from '../map/overlays';
 import { SearchMap } from '../routing/SearchMap';
 import { PlaceRow } from '../components/PlaceRow';
 import { MIN_QUERY_LENGTH, usePlaceSearch } from '../routing/usePlaceSearch';
 import { usePlaces } from '../state/places';
+import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
 
@@ -106,6 +116,55 @@ export default function SearchScreen() {
 
   const { results, status, retry, submit } = usePlaceSearch(text, { near });
   const searching = text.trim().length >= MIN_QUERY_LENGTH;
+  const units = useSettings((s) => s.units);
+  const [category, setCategory] = useState<PlaceCategory | null>(null);
+  const nearby = useCategoryPlaces(searching ? null : category);
+
+  const chips = (
+    <View
+      accessibilityRole="toolbar"
+      accessibilityLabel={t.categoriesLabel}
+      style={[styles.chips, { gap: spacing.xs }]}
+      testID="search-categories"
+    >
+      {PLACE_CATEGORIES.map((key) => {
+        const selected = category === key;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => setCategory(selected ? null : key)}
+            accessibilityRole="button"
+            accessibilityLabel={t.categories[key]}
+            accessibilityHint={t.categoryHint}
+            accessibilityState={{ selected }}
+            testID={`search-category-${key}`}
+            style={({ pressed }) => [
+              styles.chip,
+              {
+                minHeight: minTouchTarget,
+                paddingHorizontal: spacing.sm,
+                borderRadius: radius.pill,
+                borderColor: selected ? colors.accent : colors.border,
+                backgroundColor: selected
+                  ? colors.accent
+                  : pressed
+                    ? colors.surfaceRaised
+                    : colors.surface,
+              },
+            ]}
+          >
+            <Text style={[typography.body, { color: selected ? colors.onAccent : colors.text }]}>
+              {t.categories[key]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const turnOnLocation = async () => {
+    if (await requestForegroundLocation(() => Linking.openSettings())) nearby.retry();
+  };
 
   const savedRow = (which: 'home' | 'work', place: Place | undefined, divider: boolean) => {
     const title = which === 'home' ? t.home : t.work;
@@ -154,9 +213,102 @@ export default function SearchScreen() {
     ));
 
   let content;
-  if (!searching) {
+  if (!searching && category !== null) {
+    let body;
+    if (nearby.status === 'error') {
+      body = (
+        <View style={{ gap: spacing.sm }} testID="category-unavailable">
+          <View accessible accessibilityRole="alert" style={{ gap: spacing.xxs }}>
+            <Text style={[typography.heading, { color: colors.text }]}>{t.unavailableTitle}</Text>
+            <Text style={[typography.body, { color: colors.textSecondary }]}>
+              {t.unavailableBody}
+            </Text>
+          </View>
+          <Button
+            label={t.retry}
+            variant="secondary"
+            onPress={nearby.retry}
+            testID="category-retry"
+          />
+        </View>
+      );
+    } else if (nearby.status === 'no_location') {
+      body = (
+        <View style={{ gap: spacing.sm }} testID="category-no-location">
+          <View accessible style={{ gap: spacing.xxs }}>
+            <Text style={[typography.heading, { color: colors.text }]}>
+              {t.categoryNoLocationTitle}
+            </Text>
+            <Text style={[typography.body, { color: colors.textSecondary }]}>
+              {t.categoryNoLocationBody}
+            </Text>
+          </View>
+          <Button
+            label={t.turnOnLocation}
+            variant="secondary"
+            onPress={() => void turnOnLocation()}
+            testID="category-location"
+          />
+        </View>
+      );
+    } else if (nearby.status === 'ready' && nearby.results.length > 0) {
+      body = (
+        <View style={{ gap: spacing.xs }}>
+          <Card flush>
+            {nearby.results.map(({ place, distanceMeters }, i) => (
+              <PlaceRow
+                key={place.id}
+                title={place.name}
+                subtitle={t.categoryResultLabel(
+                  formatDistance(distanceMeters, units),
+                  place.label !== place.name ? place.label : undefined,
+                )}
+                glyph="place"
+                onPress={() => choose(place, true)}
+                onLongPress={() => offerSave(place)}
+                longPressLabel={t.saveTitle(place.name)}
+                accessibilityHint={t.resultHint}
+                divider={i > 0}
+                testID={`category-result-${i}`}
+              />
+            ))}
+          </Card>
+          <PoweredByGeoapify />
+        </View>
+      );
+    } else if (nearby.status === 'ready') {
+      body = (
+        <Text style={[typography.body, { color: colors.textSecondary }]} testID="category-empty">
+          {t.categoryEmpty}
+        </Text>
+      );
+    } else {
+      body = (
+        <View
+          style={[styles.row, { gap: spacing.xs }]}
+          accessible
+          accessibilityLabel={t.categoryLoading}
+        >
+          <ActivityIndicator color={colors.accentText} />
+          <Text style={[typography.body, { color: colors.textSecondary }]}>
+            {t.categoryLoading}
+          </Text>
+        </View>
+      );
+    }
     content = (
       <>
+        {chips}
+        {body}
+        <Text style={[typography.caption, styles.center, { color: colors.textSecondary }]}>
+          {t.categoryPrivacyNote}
+        </Text>
+      </>
+    );
+  } else if (!searching) {
+    content = (
+      <>
+        {chips}
         <Card flush>
           {savedRow('home', home, false)}
           {savedRow('work', work, true)}
@@ -303,4 +455,6 @@ const styles = StyleSheet.create({
   field: { borderWidth: StyleSheet.hairlineWidth },
   input: { paddingVertical: 12 },
   center: { textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  chip: { justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
 });

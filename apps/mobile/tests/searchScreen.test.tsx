@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { LatLng, Place } from '@sightroute/core';
+import type { LatLng, Place, PlaceCategory } from '@sightroute/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert, Dimensions, type AlertButton } from 'react-native';
@@ -43,13 +43,19 @@ jest.mock('@maplibre/maplibre-react-native', () => {
 });
 
 type SearchFn = (text: string, near?: LatLng, signal?: AbortSignal) => Promise<Place[]>;
+type PlacesFn = (category: PlaceCategory, near: LatLng, signal?: AbortSignal) => Promise<Place[]>;
 const mockAutocomplete = jest.fn<SearchFn>();
 const mockSearch = jest.fn<SearchFn>();
+const mockPlaces = jest.fn<PlacesFn>();
 jest.mock('../src/api/relay', () => {
   const actual = jest.requireActual<typeof import('../src/api/relay')>('../src/api/relay');
   return {
     ...actual,
-    getRelayClient: () => ({ autocomplete: mockAutocomplete, search: mockSearch }),
+    getRelayClient: () => ({
+      autocomplete: mockAutocomplete,
+      search: mockSearch,
+      places: mockPlaces,
+    }),
   };
 });
 
@@ -73,6 +79,7 @@ describe('search screen', () => {
   beforeEach(() => {
     mockAutocomplete.mockReset();
     mockSearch.mockReset();
+    mockPlaces.mockReset();
     usePlaces.getState().clearAll();
     useTrip.getState().clear();
     jest.mocked(router.push).mockClear();
@@ -120,6 +127,61 @@ describe('search screen', () => {
     await act(async () => buttons.find((b) => b.text === t.setAsWork)?.onPress?.());
     expect(usePlaces.getState().work).toEqual(CAFE);
     alert.mockRestore();
+  });
+
+  it('lists nearby places of a category with their distance, and opens one as a route', async () => {
+    const STATION: Place = {
+      id: 'gas-1',
+      name: 'Shell',
+      label: 'Shell, 1298 Mission St, San Francisco, CA',
+      lat: 37.7765,
+      lon: -122.4155,
+      category: 'gas',
+    };
+    mockPlaces.mockImplementation(async () => [STATION]);
+    await render(<SearchScreen />);
+    const chip = screen.getByRole('button', { name: t.categories.gas });
+    expect(screen.getByRole('button', { name: t.categories.ev_charging })).toBeOnTheScreen();
+    await fireEvent.press(chip);
+    await waitFor(() => expect(screen.getByText(STATION.name)).toBeOnTheScreen());
+    expect(mockPlaces).toHaveBeenCalledWith(
+      'gas',
+      { lat: 37.774929, lon: -122.419416 },
+      expect.anything(),
+    );
+    expect(
+      screen.getByRole('button', { name: t.categories.gas, selected: true }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(`0.2 mi · ${STATION.label}`)).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: mapStrings.poweredBy })).toBeOnTheScreen();
+    // Home and Work give way to the list.
+    expect(screen.queryByText(t.home)).toBeNull();
+
+    await fireEvent.press(screen.getByText(STATION.name));
+    expect(useTrip.getState().destination).toEqual(STATION);
+    expect(router.push).toHaveBeenCalledWith('/route');
+  });
+
+  it('says when no places of a category are nearby, and the chip toggles back', async () => {
+    mockPlaces.mockImplementation(async () => []);
+    await render(<SearchScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: t.categories.coffee }));
+    await waitFor(() => expect(screen.getByText(t.categoryEmpty)).toBeOnTheScreen());
+    await fireEvent.press(screen.getByRole('button', { name: t.categories.coffee }));
+    expect(screen.getByText(t.home)).toBeOnTheScreen();
+  });
+
+  it('offers a retry when category search is unavailable', async () => {
+    mockPlaces.mockImplementationOnce(async () => {
+      throw new RelayUnavailableError(undefined, 502);
+    });
+    mockPlaces.mockImplementation(async () => [CAFE]);
+    await render(<SearchScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: t.categories.food }));
+    await waitFor(() => expect(screen.getByTestId('category-unavailable')).toBeOnTheScreen());
+    await fireEvent.press(screen.getByTestId('category-retry'));
+    await waitFor(() => expect(screen.getByText(CAFE.name)).toBeOnTheScreen());
+    expect(mockPlaces).toHaveBeenCalledTimes(2);
   });
 
   it('shows "Search is temporarily unavailable" with a retry', async () => {

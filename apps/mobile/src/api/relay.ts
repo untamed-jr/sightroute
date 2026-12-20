@@ -8,6 +8,7 @@ import {
   ValhallaError,
   type LatLng,
   type Place,
+  type PlaceCategory,
   type Route,
   type RouteProvider,
   type RouteRequest,
@@ -23,6 +24,11 @@ export interface RelayClient extends RouteProvider {
   autocomplete(text: string, near?: LatLng, signal?: AbortSignal): Promise<Place[]>;
   search(text: string, near?: LatLng, signal?: AbortSignal): Promise<Place[]>;
   reverse(point: LatLng, signal?: AbortSignal): Promise<Place | null>;
+  /**
+   * Places of a category (the search screen's chips) around `near`, which is rounded to 0.01°
+   * (about 1 km) before it is sent, like the search bias. Up to 20, in the relay's order.
+   */
+  places(category: PlaceCategory, near: LatLng, signal?: AbortSignal): Promise<Place[]>;
 }
 
 /** Network failure, timeout, 5xx/502/503, 401 or 429 from the relay. */
@@ -45,7 +51,7 @@ const MAX_TEXT = 200;
 /** The relay caps reverse points at 4 decimals (about 11 m); match it. */
 const REVERSE_DECIMALS = 4;
 
-type Endpoint = 'route' | 'autocomplete' | 'search' | 'reverse';
+type Endpoint = 'route' | 'autocomplete' | 'search' | 'reverse' | 'places';
 
 /** What came back from the relay, after transport errors were mapped. */
 type RelayResult =
@@ -95,7 +101,9 @@ function validPoint(p: LatLng | undefined): p is LatLng {
  *   unreadable body: `RelayUnavailableError` with the HTTP status when there was one;
  * - routes, `400 upstream_rejected`: `NoRouteError` for Valhalla's no-route codes (and when no code
  *   is given, which the relay documents as usually meaning no route), otherwise `ValhallaError`;
- * - search and reverse, `400 upstream_rejected`: no results.
+ * - search and reverse, `400 upstream_rejected`: no results;
+ * - places, `400 upstream_rejected`: `RelayUnavailableError`, since the app's own fixed category
+ *   request was refused, which is not the same as nothing nearby.
  */
 export function createRelayClient(baseUrl: string, token: string): RelayClient {
   const base = baseUrl.replace(/\/+$/, '');
@@ -224,6 +232,21 @@ export function createRelayClient(baseUrl: string, token: string): RelayClient {
       if (result.kind === 'rejected') return null;
       if (result.kind === 'unavailable') throw unavailable(result.status);
       return parse(result.body, parsePeliasFeatures)[0] ?? null;
+    },
+
+    async places(category: PlaceCategory, near: LatLng, signal?: AbortSignal): Promise<Place[]> {
+      if (!validPoint(near)) {
+        if (signal?.aborted) throw abortError();
+        return [];
+      }
+      const p = roundForPrivacy(near, 2);
+      const result = await call(
+        'places',
+        { method: 'GET', query: query({ category, lat: p.lat, lon: p.lon }) },
+        signal,
+      );
+      if (result.kind === 'ok') return parse(result.body, parsePeliasFeatures);
+      throw unavailable(result.kind === 'unavailable' ? result.status : 400);
     },
   };
 }
