@@ -14,10 +14,12 @@ const TILE_ICON = 40;
 
 /** The marker a tile shows: the vehicle image, or the dot drawn as on the map. */
 function PuckPreview({ style }: { style: PuckStyle }) {
+  // The look's accent, as on the map: blue in Daylight, teal in Night drive.
+  const { accent } = useTheme().colors;
   if (style === 'dot') {
     return (
-      <View style={styles.dotHalo}>
-        <View style={styles.dot} />
+      <View style={[styles.dotHalo, { backgroundColor: `${accent}40` }]}>
+        <View style={[styles.dot, { backgroundColor: accent }]} />
       </View>
     );
   }
@@ -133,7 +135,6 @@ const styles = StyleSheet.create({
     width: TILE_ICON,
     height: TILE_ICON,
     borderRadius: TILE_ICON / 2,
-    backgroundColor: 'rgba(47, 123, 246, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -141,7 +142,6 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: palette.accent,
     borderColor: palette.white,
     borderWidth: 3,
   },

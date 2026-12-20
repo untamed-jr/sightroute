@@ -100,7 +100,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           image: './assets/splash-icon.png',
           imageWidth: 200,
           resizeMode: 'contain',
-          backgroundColor: '#0B0F14',
+          // The looks' backgrounds: Daylight white, Night drive navy.
+          backgroundColor: '#FFFFFF',
+          dark: { backgroundColor: '#0E1520' },
         },
       ],
       [

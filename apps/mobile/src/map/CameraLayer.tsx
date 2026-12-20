@@ -16,7 +16,7 @@ import {
   WEDGE_MIN_ZOOM,
   type CameraPointFeature,
 } from './cameraFeatures';
-import { CAMERA_GLYPHS, CLUSTER_PROPERTIES, cameraLayerStyles } from './styles';
+import { CAMERA_GLYPH_SOURCES, CLUSTER_PROPERTIES, cameraLayerStyles } from './styles';
 
 const SHOWN = { visibility: 'visible' } as const;
 const HIDDEN = { visibility: 'none' } as const;
@@ -94,7 +94,7 @@ export function CameraLayer({
 
   return (
     <>
-      <Images images={CAMERA_GLYPHS} />
+      <Images images={CAMERA_GLYPH_SOURCES} />
       <GeoJSONSource id={`${id}-wedges`} data={wedges}>
         <Layer type="fill" id={`${id}-wedge-fill`} minzoom={WEDGE_MIN_ZOOM} paint={styles.wedge} />
         <Layer

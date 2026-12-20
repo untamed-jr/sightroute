@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import type { PuckStyle } from '../state/settings';
 import { palette } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import { PUCK_IMAGE_NAMES, PUCK_IMAGES } from './puckImages';
 
 export interface PuckLayerProps {
@@ -21,6 +22,8 @@ export interface PuckLayerProps {
  * moving yet, or CarPlay's map outside a trip) the dot is drawn instead.
  */
 export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) {
+  // Blue in Daylight, teal in Night drive.
+  const accent = useTheme().colors.accent;
   const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: 'FeatureCollection',
@@ -46,7 +49,7 @@ export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) 
           id={`${id}-halo`}
           type="circle"
           paint={{
-            'circle-color': palette.accent,
+            'circle-color': accent,
             'circle-opacity': 0.25,
             'circle-radius': 20,
             'circle-pitch-alignment': 'map',
@@ -56,7 +59,7 @@ export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) 
           id={`${id}-dot`}
           type="circle"
           paint={{
-            'circle-color': palette.accent,
+            'circle-color': accent,
             'circle-radius': 9,
             'circle-stroke-color': palette.white,
             'circle-stroke-width': 3,
@@ -75,7 +78,7 @@ export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) 
           id={`${id}-halo`}
           type="circle"
           paint={{
-            'circle-color': palette.accent,
+            'circle-color': accent,
             'circle-opacity': 0.18,
             'circle-radius': 24,
             'circle-pitch-alignment': 'map',

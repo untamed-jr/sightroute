@@ -60,3 +60,16 @@ describe('app.config CarPlay flag', () => {
     expect(JSON.stringify(loadConfig().ios?.entitlements ?? {})).not.toMatch(/carplay/);
   });
 });
+
+describe('app.config splash screen', () => {
+  it('matches the looks: white in light mode, Night drive navy in dark mode', () => {
+    const splash = loadConfig().plugins?.find(
+      (p): p is [string, Record<string, unknown>] =>
+        Array.isArray(p) && p[0] === 'expo-splash-screen',
+    );
+    expect(splash?.[1]).toMatchObject({
+      backgroundColor: '#FFFFFF',
+      dark: { backgroundColor: '#0E1520' },
+    });
+  });
+});

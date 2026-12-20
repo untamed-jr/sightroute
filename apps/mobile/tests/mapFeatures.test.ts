@@ -14,7 +14,8 @@ import {
   osmEditUrl,
   selectViewport,
 } from '../src/map/cameraFeatures';
-import { cameraLayerStyles } from '../src/map/styles';
+import { CAMERA_GLYPH_IMAGES, cameraLayerStyles } from '../src/map/styles';
+import { contrast, evaluate } from './colorHelpers';
 import { colors } from '../src/theme/tokens';
 
 const HOME: LatLng = { lat: 37.7749, lon: -122.4194 };
@@ -153,11 +154,34 @@ describe('camera detail helpers', () => {
 });
 
 describe('camera pin styles', () => {
-  it.each(['light', 'dark'] as const)('%s: pins are ringed in the pin ring color', (scheme) => {
-    const styles = cameraLayerStyles(colors[scheme], scheme);
-    expect(styles.cameraCircle?.['circle-stroke-color']).toBe(colors[scheme].pinRing);
-    expect(styles.cameraCircle?.['circle-stroke-width']).toBe(2.5);
-  });
+  it.each(['light', 'dark'] as const)(
+    '%s: pins are ringed in the pin ring color, red-light pins in white',
+    (scheme) => {
+      const styles = cameraLayerStyles(colors[scheme], scheme);
+      const ring = styles.cameraCircle?.['circle-stroke-color'];
+      expect(evaluate(ring, { type: 'alpr' })).toBe(colors[scheme].pinRing);
+      expect(evaluate(ring, { type: 'speed' })).toBe(colors[scheme].pinRing);
+      expect(evaluate(ring, { type: 'red_light' })).toBe('#FFFFFF');
+      expect(styles.cameraCircle?.['circle-stroke-width']).toBe(2.5);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    '%s: each pin draws a registered glyph whose color stands out on the pin (3:1)',
+    (scheme) => {
+      const styles = cameraLayerStyles(colors[scheme], scheme);
+      for (const type of ['alpr', 'speed', 'red_light'] as const) {
+        const image = evaluate(styles.cameraGlyph?.['icon-image'], { type }) as string;
+        const glyph = CAMERA_GLYPH_IMAGES[image];
+        expect(glyph).toBeDefined();
+        expect(glyph!.scheme).toBe(scheme);
+        expect(glyph!.type).toBe(type);
+        expect(
+          contrast(colors[scheme].pinGlyph, colors[scheme].camera[type]),
+        ).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 
   it('glows only in Night drive', () => {
     expect(cameraLayerStyles(colors.light, 'light').cameraGlow).toBeNull();

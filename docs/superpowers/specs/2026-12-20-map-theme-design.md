@@ -36,9 +36,9 @@ options" canvas), the owner picked **Daylight** for light mode and **Night drive
 - **Look switching.** The look follows the phone's light/dark setting, as today. iOS "Automatic"
   already flips it at sunset.
 - **Camera type colors.** They must differ in lightness, not hue alone:
-  - plate readers: orange/amber;
-  - speed: violet;
-  - red-light: red with a white ring.
+  - plate readers: orange/amber (`#F2641F` in Daylight, `#FFB020` in Night drive);
+  - speed: violet (`#6D4AFF` in Daylight, `#A78BFA` in Night drive);
+  - red-light: red with a white ring (`#D92D2D` in Daylight, `#FF5C6C` in Night drive).
 - **Accessibility.** Dynamic Type, VoiceOver and Reduce Motion all keep working.
 
 ## Approaches

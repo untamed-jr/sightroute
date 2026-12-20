@@ -6,6 +6,11 @@
 // With --pucks, renders only the trip map's driver markers from brand/puck/ into
 // apps/mobile/assets/puck/ at @1x, @2x and @3x.
 //
+// With --glyphs, writes only the camera pin glyphs' dark-ink twins for Night drive: each white
+// glyph in apps/mobile/assets/icons/ (alpr.png, alpr@2x.png, ...) recolored to GLYPH_INK with the
+// same alpha, as alpr-ink.png and so on. Keep GLYPH_INK in step with `pinGlyph` in
+// apps/mobile/src/theme/tokens.ts.
+//
 // Outputs exact sizes with @resvg/resvg-js (no system fonts, no network) and
 // checks each result: the iOS icon must be opaque RGB with no alpha channel,
 // the Android foreground must keep the mark inside the 66/108 safe circle.
@@ -13,7 +18,7 @@ import { Resvg } from '@resvg/resvg-js';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (name) => join(root, 'brand', 'icon', name);
@@ -80,6 +85,50 @@ function encodePng({ pixels, width, height }, { rgb = false } = {}) {
   ]);
 }
 
+/** Decode an 8-bit RGBA, non-interlaced PNG (the kind encodePng writes) to pixels. */
+function decodePng(buf) {
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  const idat = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('ascii', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[9] !== 6 || data[12] !== 0) throw new Error('expected RGBA8 PNG');
+    } else if (type === 'IDAT') idat.push(data);
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * 4;
+  const pixels = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (stride + 1) + 1 + x];
+      const a = x >= 4 ? pixels[y * stride + x - 4] : 0;
+      const b = y > 0 ? pixels[(y - 1) * stride + x] : 0;
+      const c = x >= 4 && y > 0 ? pixels[(y - 1) * stride + x - 4] : 0;
+      let pred = 0;
+      if (filter === 1) pred = a;
+      else if (filter === 2) pred = b;
+      else if (filter === 3) pred = (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      pixels[y * stride + x] = (v + pred) & 0xff;
+    }
+  }
+  return { pixels, width, height };
+}
+
 // ---- Rendering -----------------------------------------------------------------
 /** @returns {Image} */
 function render(svgPath, size) {
@@ -140,6 +189,27 @@ const puckJobs = PUCKS.flatMap((name) =>
   })),
 );
 const onlyPucks = process.argv.includes('--pucks');
+
+/** Night drive's glyph ink: dark on the amber, violet and red pins. */
+const GLYPH_INK = [0x1b, 0x13, 0x00];
+
+if (process.argv.includes('--glyphs')) {
+  for (const type of ['alpr', 'speed', 'red_light']) {
+    for (const scale of ['', '@2x', '@3x']) {
+      const from = app(join('icons', `${type}${scale}.png`));
+      const to = app(join('icons', `${type}-ink${scale}.png`));
+      const img = decodePng(readFileSync(from));
+      for (let i = 0; i < img.pixels.length; i += 4) {
+        if (img.pixels[i + 3] === 0) img.pixels.fill(0, i, i + 3);
+        else GLYPH_INK.forEach((v, c) => (img.pixels[i + c] = v));
+      }
+      const png = encodePng(img);
+      writeFileSync(to, png);
+      process.stdout.write(`ok   ${relative(root, to)} ${img.width}x${img.height} RGBA\n`);
+    }
+  }
+  process.exit(0);
+}
 
 /** @type {Job[]} */
 const appJobs = [

@@ -83,7 +83,8 @@ hides (`src/theme/fonts.ts`).
   `tests/mapStyles.test.tsx` validates both styles against MapLibre's style spec and checks the tile
   host; `tools/map-style/README.md` covers updating the pinned Liberty copy.
 - **The app's own layers** (route line, camera pins, the Night drive pin glow, the puck) read the
-  theme colors, so they switch with the map style.
+  theme colors, so they switch with the map style. Pin glyphs are PNGs: white in Daylight and a
+  dark-ink twin in Night drive, made by `node scripts/render-icons.mjs --glyphs`.
 - **Store screenshots** show the looks, so retake them whenever the looks change.
 
 ## Data flows

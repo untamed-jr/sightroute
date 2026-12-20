@@ -3,7 +3,7 @@ import type { CameraType } from '@sightroute/core';
 export type ColorScheme = 'light' | 'dark';
 
 /**
- * Fixed colors used outside the theme: the location puck, the Android trip notification and
+ * Fixed colors used outside the theme: the Android trip notification and
  * the alert red. The Daylight blue is the brand accent; Night drive's teal is `colors.dark.accent`.
  */
 export const palette = {
@@ -17,7 +17,7 @@ export const palette = {
  * lightness, not only hue: plate readers orange (amber at night), speed violet, red-light red.
  */
 export const cameraColors: Record<ColorScheme, Record<CameraType, string>> = {
-  light: { alpr: '#F2641F', speed: '#7C5CFF', red_light: '#D92D2D' },
+  light: { alpr: '#F2641F', speed: '#6D4AFF', red_light: '#D92D2D' },
   dark: { alpr: '#FFB020', speed: '#A78BFA', red_light: '#FF5C6C' },
 };
 
@@ -50,7 +50,12 @@ export interface ThemeColors {
   alert: string;
   /** Alert color used as text on `background`/`surface` (tuned for WCAG AA contrast). */
   alertText: string;
-  /** Text and icons on an `alert` fill. */
+  /**
+   * Alert fill for small text in `onAlert`, such as the speed readout's unit when speeding.
+   * `alert` itself only carries large text and icons.
+   */
+  alertStrong: string;
+  /** Text and icons on an `alert` or `alertStrong` fill. */
   onAlert: string;
   /** Scrim behind sheets. */
   overlay: string;
@@ -64,8 +69,13 @@ export interface ThemeColors {
   banner: string;
   bannerText: string;
   bannerSubtext: string;
-  /** The ring around camera pins on the map. */
+  /** The ring around camera pins on the map. Red-light pins always get a white ring. */
   pinRing: string;
+  /**
+   * The camera glyph drawn on map pins. It is a PNG, so it only comes in white and in this
+   * Night drive ink (`node scripts/render-icons.mjs --glyphs` makes the ink PNGs).
+   */
+  pinGlyph: string;
   camera: Record<CameraType, string>;
   /** Text and icons on each camera color: whichever of white or ink reads better. */
   onCamera: Record<CameraType, string>;
@@ -85,6 +95,7 @@ const dark: ThemeColors = {
   onAccent: '#06201B',
   alert: palette.alert,
   alertText: '#FF7A7E',
+  alertStrong: '#C4252B',
   onAlert: palette.white,
   overlay: 'rgba(0, 0, 0, 0.6)',
   route: '#3BE3C3',
@@ -94,6 +105,7 @@ const dark: ThemeColors = {
   bannerText: '#EAF0F7',
   bannerSubtext: '#A3B1C4',
   pinRing: '#1B2230',
+  pinGlyph: '#1B1300',
   camera: cameraColors.dark,
   onCamera: { alpr: CAMERA_INK_DARK, speed: CAMERA_INK_DARK, red_light: CAMERA_INK_DARK },
 };
@@ -112,6 +124,7 @@ const light: ThemeColors = {
   onAccent: palette.white,
   alert: palette.alert,
   alertText: '#C4252B',
+  alertStrong: '#C4252B',
   onAlert: palette.white,
   overlay: 'rgba(11, 15, 20, 0.4)',
   route: palette.accent,
@@ -121,6 +134,7 @@ const light: ThemeColors = {
   bannerText: '#FFFFFF',
   bannerSubtext: '#C9D3E6',
   pinRing: '#FFFFFF',
+  pinGlyph: palette.white,
   camera: cameraColors.light,
   onCamera: { alpr: CAMERA_INK_LIGHT, speed: palette.white, red_light: palette.white },
 };

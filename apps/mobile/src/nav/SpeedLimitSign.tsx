@@ -53,8 +53,9 @@ export function SpeedLimitSign({ readout, units }: SpeedLimitSignProps) {
           style={[
             styles.speed,
             {
-              backgroundColor: over ? colors.alert : colors.surface,
-              borderColor: over ? colors.alert : colors.border,
+              // The strong red: the unit under the number is small text.
+              backgroundColor: over ? colors.alertStrong : colors.surface,
+              borderColor: over ? colors.alertStrong : colors.border,
               borderRadius: radius.md,
               paddingHorizontal: spacing.xs,
             },

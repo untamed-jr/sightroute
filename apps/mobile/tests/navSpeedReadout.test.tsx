@@ -2,9 +2,13 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { Fix, RouteProgress } from '@sightroute/core';
 import { render, screen } from '@testing-library/react-native';
 
+import { StyleSheet } from 'react-native';
+
 import { drivingStrings } from '../src/i18n/driving';
 import { SpeedLimitSign } from '../src/nav/SpeedLimitSign';
 import { NO_SPEED_READOUT, speedReadout } from '../src/nav/speedReadout';
+import { useSettings } from '../src/state/settings';
+import { contrast } from './colorHelpers';
 import { eastRoute } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -96,6 +100,21 @@ describe('SpeedLimitSign', () => {
     ).toBeOnTheScreen();
     expect(drivingStrings.speed.label(35, 41, 'mph', true)).toContain('over the limit');
   });
+
+  it.each(['light', 'dark'] as const)(
+    '%s: the speed and its unit are readable on the red when over (4.5:1)',
+    async (scheme) => {
+      useSettings.setState({ theme: scheme });
+      await render(
+        <SpeedLimitSign readout={{ limit: 35, speed: 41, over: true }} units="imperial" />,
+      );
+      const box = StyleSheet.flatten(screen.getByTestId('current-speed-over').props.style);
+      for (const text of [screen.getByText('41'), screen.getByText('mph')]) {
+        const color = StyleSheet.flatten(text.props.style).color as string;
+        expect(contrast(color, box.backgroundColor as string)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 
   it('hides the sign when the limit is unknown, and draws nothing with no numbers', async () => {
     await render(

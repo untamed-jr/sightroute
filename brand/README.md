@@ -39,7 +39,7 @@ Teal is a brand colour, not a text colour. It has 4.5:1 contrast on Ink and 4.3:
 | Teal text   | `#17705B` | 6.0:1 on White | Links, buttons and accents on light backgrounds. |
 | Teal bright | `#3CC79E` | 9.0:1 on Ink   | Links, buttons and accents on dark backgrounds.  |
 
-The app's alert colours (ALPR `#7C5CFF`, speed `#F5A524`, red-light `#E5484D`) belong to the map and alerts, not the brand. Keep them out of logos.
+The app's camera colours (plate readers `#F2641F`/`#FFB020`, speed `#6D4AFF`/`#A78BFA`, red-light `#D92D2D`/`#FF5C6C`, Daylight/Night drive) belong to the map and alerts, not the brand. Keep them out of logos.
 
 ## Clear space and size
 

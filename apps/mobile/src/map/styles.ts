@@ -36,14 +36,49 @@ export const USER_ZOOM = 14;
 /** A font every OpenFreeMap style's glyph server provides. */
 const LABEL_FONT = ['Noto Sans Bold'];
 
-/** Marker images (white glyphs) by camera type, drawn on the type's color. */
-export const CAMERA_GLYPHS: Record<CameraType, number> = {
+/**
+ * Pin glyph images by name: white glyphs for Daylight, named by camera type, and dark-ink twins
+ * for Night drive (`colors.pinGlyph`), named `<type>-ink`. Both sets are always registered, so a
+ * switch of look never asks for a missing image.
+ */
+export const CAMERA_GLYPH_IMAGES: Record<
+  string,
+  { source: number; type: CameraType; scheme: ColorScheme }
+> = {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  alpr: require('../../assets/icons/alpr.png') as number,
-  speed: require('../../assets/icons/speed.png') as number,
-  red_light: require('../../assets/icons/red_light.png') as number,
+  alpr: { source: require('../../assets/icons/alpr.png') as number, type: 'alpr', scheme: 'light' },
+  speed: {
+    source: require('../../assets/icons/speed.png') as number,
+    type: 'speed',
+    scheme: 'light',
+  },
+  red_light: {
+    source: require('../../assets/icons/red_light.png') as number,
+    type: 'red_light',
+    scheme: 'light',
+  },
+  'alpr-ink': {
+    source: require('../../assets/icons/alpr-ink.png') as number,
+    type: 'alpr',
+    scheme: 'dark',
+  },
+  'speed-ink': {
+    source: require('../../assets/icons/speed-ink.png') as number,
+    type: 'speed',
+    scheme: 'dark',
+  },
+  'red_light-ink': {
+    source: require('../../assets/icons/red_light-ink.png') as number,
+    type: 'red_light',
+    scheme: 'dark',
+  },
   /* eslint-enable @typescript-eslint/no-require-imports */
 };
+
+/** The glyph images for MapLibre's `Images`. */
+export const CAMERA_GLYPH_SOURCES: Record<string, number> = Object.fromEntries(
+  Object.entries(CAMERA_GLYPH_IMAGES).map(([name, glyph]) => [name, glyph.source]),
+);
 
 function byType(
   values: Record<CameraType, string>,
@@ -155,10 +190,19 @@ function radiusByZoom(scale: number): ExpressionSpecification {
 
 /**
  * Paint and layout for the camera layer: round pins in the look's camera colors with a ring of
- * `pinRing`, glowing in Night drive.
+ * `pinRing` (white for red-light), a white glyph in Daylight and a dark-ink one in Night drive,
+ * glowing in Night drive.
  */
 export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): CameraLayerStyles {
   const markerStroke = colors.pinRing;
+  // The spec's red-light pins wear a white ring in both looks.
+  const pinRing: ExpressionSpecification = [
+    'match',
+    ['get', 'type'],
+    'red_light',
+    '#FFFFFF',
+    markerStroke,
+  ];
   return {
     clusterFilter: CLUSTER_FILTER,
     singleFilter: SINGLE_FILTER,
@@ -182,7 +226,7 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
     cameraCircle: {
       'circle-color': typeColor(colors, ['get', 'type']),
       'circle-radius': radiusByZoom(1),
-      'circle-stroke-color': markerStroke,
+      'circle-stroke-color': pinRing,
       'circle-stroke-width': 2.5,
     },
     cameraGlow:
@@ -202,7 +246,7 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
       'circle-stroke-width': 2,
     },
     cameraGlyph: {
-      'icon-image': ['get', 'type'],
+      'icon-image': scheme === 'dark' ? ['concat', ['get', 'type'], '-ink'] : ['get', 'type'],
       'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.38, 13, 0.6, 17, 0.78],
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
