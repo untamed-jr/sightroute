@@ -162,8 +162,19 @@ function TripView({
         mapHeight: shell.map.height,
         barWidth: wide ? panelWidth : shell.map.width,
         fontScale: window.fontScale,
+        topInset: arrangement === 'stacked' ? 0 : insets.top,
+        barCovers: !wide,
       }),
-    [largeGuidance, shell.map.width, shell.map.height, wide, panelWidth, window.fontScale],
+    [
+      largeGuidance,
+      shell.map.width,
+      shell.map.height,
+      wide,
+      panelWidth,
+      window.fontScale,
+      arrangement,
+      insets.top,
+    ],
   );
 
   const { index, status: cameraStatus } = useCameraIndex();
@@ -354,7 +365,7 @@ function TripView({
         ) : null}
       </View>
 
-      {speed ? (
+      {speed && !(alert && sizes.speed.hideWithAlert) ? (
         <View
           pointerEvents="none"
           style={[

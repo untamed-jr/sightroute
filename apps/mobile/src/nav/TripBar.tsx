@@ -71,7 +71,7 @@ export function TripBar({
         style={[styles.stats, stacked ? styles.statsStacked : styles.statsRow, { gap: spacing.sm }]}
         testID="trip-bar-stats"
       >
-        {stats.map((stat, i) => (
+        {stats.slice(0, sizes.maxStats).map((stat, i) => (
           <View
             key={stat.label}
             style={stacked ? styles.statStacked : styles.stat}
@@ -88,9 +88,9 @@ export function TripBar({
                 (i === 0 ? sizes.primary : sizes.secondary).maxFontSizeMultiplier
               }
               numberOfLines={1}
-              // A last resort for a very long value: never below 70% of its size.
               adjustsFontSizeToFit
-              minimumFontScale={0.7}
+              // Stacked, a value has the full width: shrink a very long one no further than 70%.
+              minimumFontScale={stacked ? 0.7 : undefined}
               testID={stat.testID}
             >
               {stat.value}
@@ -98,7 +98,7 @@ export function TripBar({
             <Text
               style={[styles.caption, textStyle(sizes.caption), { color: colors.textSecondary }]}
               maxFontSizeMultiplier={sizes.caption.maxFontSizeMultiplier}
-              numberOfLines={2}
+              numberOfLines={1}
             >
               {stat.label}
             </Text>

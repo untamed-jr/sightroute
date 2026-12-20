@@ -99,7 +99,7 @@ export function AlertCard({
           <Text
             style={[styles.name, textStyle(sizes.name), { color: ink }]}
             maxFontSizeMultiplier={sizes.name.maxFontSizeMultiplier}
-            numberOfLines={2}
+            numberOfLines={sizes.nameLines}
             testID="alert-name"
           >
             {name} {navStrings.alertCard.ahead}

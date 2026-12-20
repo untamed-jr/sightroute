@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { CameraIndex, type Camera, type Place } from '@sightroute/core';
 import { act, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import NavigateScreen from '../src/app/navigate';
 import { useSettings } from '../src/state/settings';
@@ -236,5 +237,47 @@ describe('navigate screen: camera alerts on a route', () => {
     await deliver(fixAt(250));
     expect(chimes()).toEqual(['chime']);
     expect(cardName()).toHaveTextContent('Speed camera ahead');
+  });
+});
+
+describe('navigate screen: extra-large guidance with an alert on a small phone', () => {
+  const original = Dimensions.get('window');
+  async function setWindow(width: number, height: number) {
+    await act(async () => {
+      Dimensions.set({
+        window: { width, height, scale: 2, fontScale: 1 },
+        screen: { width, height, scale: 2, fontScale: 1 },
+      });
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockLocation.started = false;
+    delete mockParams.mode;
+    useSettings.getState().resetAll();
+    const trip = useTrip.getState();
+    trip.setDriving(false);
+    trip.clear();
+  });
+
+  it('hides the speed readout while the alert shows, keeping some map', async () => {
+    await setWindow(375, 667);
+    try {
+      useSettings.setState({ largeGuidance: true });
+      await startTrip([at('far', 1500)]);
+      await deliver(fixAt(0));
+      expect(screen.getByTestId('speed-readout')).toBeOnTheScreen();
+      await deliver(fixAt(1100));
+      expect(cardName()).toBeOnTheScreen();
+      expect(screen.getByTestId('alert-name').props.numberOfLines).toBe(1);
+      expect(screen.queryByTestId('speed-readout')).toBeNull();
+
+      // Normal text keeps both.
+      await act(async () => useSettings.setState({ largeGuidance: false }));
+      expect(screen.getByTestId('speed-readout')).toBeOnTheScreen();
+    } finally {
+      await setWindow(original.width, original.height);
+    }
   });
 });

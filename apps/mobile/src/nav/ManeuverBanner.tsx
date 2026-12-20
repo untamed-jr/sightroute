@@ -94,7 +94,7 @@ export function ManeuverBanner({
           <Text
             style={[styles.title, textStyle(sizes.title), { color: colors.bannerText }]}
             maxFontSizeMultiplier={sizes.title.maxFontSizeMultiplier}
-            numberOfLines={2}
+            numberOfLines={sizes.titleLines}
             testID="maneuver-title"
           >
             {title}
