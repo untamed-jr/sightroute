@@ -172,24 +172,3 @@ jobs:
         run: |
           echo "::error::swift-format lint failed; the diff is in the lint step's log."
           exit 1
-
-  # TEMPORARY: prints the CarPlay SDK headers, to write Swift against the real declarations.
-  carplay-headers:
-    name: CarPlay SDK headers (temporary)
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: xcode-27
-    timeout-minutes: 10
-    steps:
-      - name: Print headers
-        run: |
-          sudo xcode-select -s /Applications/Xcode_27.1.app
-          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-          dir="$sdk/System/Library/Frameworks/CarPlay.framework/Headers"
-          ls "$dir"
-          for h in CPMapTemplate CPNavigationSession CPManeuver CPNavigationAlert CPTrip \
-            CPTravelEstimates CPSearchTemplate CPListTemplate CPListItem CPListSection \
-            CPInterfaceController CPAlertTemplate CPAlertAction CPBarButton CPMapButton \
-            CPTemplateApplicationScene CPTemplate CPRouteInformation; do
-            echo "===== $h.h"
-            grep -vE '^\s*(/\*|\*|//)' "$dir/$h.h" | grep -v '^\s*$' || true
-          done

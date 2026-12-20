@@ -23,6 +23,10 @@ on:
         description: Submit to TestFlight / the Play internal track (production profile only)
         type: boolean
         default: false
+      carplay:
+        description: Build iOS with CarPlay (needs a provisioning profile with the CarPlay entitlement, see docs/carplay.md)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -148,6 +152,9 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
           RELAY_TOKEN: ${{ secrets.EXPO_PUBLIC_RELAY_TOKEN }}
+          # CarPlay is in the build when this run asks for it, or always once the repository
+          # variable SIGHTROUTE_CARPLAY is set to 1 (docs/carplay.md).
+          CARPLAY: ${{ (inputs.carplay || vars.SIGHTROUTE_CARPLAY == '1') && '1' || '0' }}
           EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ runner.temp }}/eas-artifacts
         run: |
           # The app has no default relay address: without one, search and routing are off.
@@ -157,6 +164,10 @@ jobs:
             exit 1
           fi
           export EXPO_PUBLIC_RELAY_URL="$RELAY_URL" EXPO_PUBLIC_RELAY_TOKEN="$RELAY_TOKEN"
+          if [ "$CARPLAY" = "1" ]; then
+            export SIGHTROUTE_CARPLAY=1
+            echo "Building with CarPlay"
+          fi
           mkdir -p "$EAS_LOCAL_BUILD_ARTIFACTS_DIR"
           eas build --local --platform ios --profile "$PROFILE" --non-interactive \
             --output "$EAS_LOCAL_BUILD_ARTIFACTS_DIR/sightroute-ios-$PROFILE.ipa"
