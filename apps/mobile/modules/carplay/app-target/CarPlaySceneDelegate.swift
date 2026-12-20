@@ -16,9 +16,17 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     didConnect interfaceController: CPInterfaceController,
     to window: CPWindow
   ) {
-    CarPlayCoordinator.shared.connect(interfaceController: interfaceController, window: window) {
+    CarPlayCoordinator.shared.connect(
+      interfaceController: interfaceController,
+      window: window,
+      contentStyle: templateApplicationScene.contentStyle
+    ) {
       Self.makeMapRootView()
     }
+  }
+
+  func contentStyleDidChange(_ contentStyle: UIUserInterfaceStyle) {
+    CarPlayCoordinator.shared.contentStyleDidChange(contentStyle)
   }
 
   func templateApplicationScene(

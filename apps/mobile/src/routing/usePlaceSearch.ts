@@ -1,12 +1,13 @@
 import type { LatLng, Place } from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getRelayClient, type RelayClient } from '../api/relay';
+import type { RelayClient } from '../api/relay';
+import { MIN_QUERY_LENGTH, searchPlaces } from './searchPlaces';
+
+export { MIN_QUERY_LENGTH } from './searchPlaces';
 
 /** Wait this long after the last keystroke before asking the relay. */
 export const SEARCH_DEBOUNCE_MS = 300;
-/** Shorter text isn't sent at all. */
-export const MIN_QUERY_LENGTH = 3;
 
 export type SearchStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -57,11 +58,8 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
     const delay = full ? 0 : SEARCH_DEBOUNCE_MS;
 
     const timer = setTimeout(() => {
-      const { client = getRelayClient(), near } = opts.current;
-      const request = full
-        ? client.search(query, near, controller.signal)
-        : client.autocomplete(query, near, controller.signal);
-      request.then(
+      const { client, near } = opts.current;
+      searchPlaces(query, { full, near, client, signal: controller.signal }).then(
         (places) => {
           if (controller.signal.aborted) return;
           setResults(places);

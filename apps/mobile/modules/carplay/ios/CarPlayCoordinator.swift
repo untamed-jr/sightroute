@@ -53,6 +53,7 @@ public final class CarPlayCoordinator: NSObject {
   public func connect(
     interfaceController: CPInterfaceController,
     window: CPWindow,
+    contentStyle: UIUserInterfaceStyle,
     makeRootView: () -> UIView?
   ) {
     self.interfaceController = interfaceController
@@ -62,7 +63,7 @@ public final class CarPlayCoordinator: NSObject {
     }
     let viewController = CarPlayMapViewController(contentView: rootView)
     window.rootViewController = viewController
-    colorScheme = Self.schemeName(viewController.traitCollection.userInterfaceStyle)
+    colorScheme = Self.schemeName(contentStyle)
 
     let template = CPMapTemplate()
     template.mapDelegate = self
@@ -119,7 +120,9 @@ public final class CarPlayCoordinator: NSObject {
     }
   }
 
-  func mapViewDidChangeStyle(_ style: UIUserInterfaceStyle) {
+  /// The light or dark style CarPlay wants map content drawn in (it follows the car's setting,
+  /// not the phone's).
+  public func contentStyleDidChange(_ style: UIUserInterfaceStyle) {
     let next = Self.schemeName(style)
     guard next != colorScheme else { return }
     colorScheme = next
@@ -643,10 +646,4 @@ final class CarPlayMapViewController: UIViewController {
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     CarPlayCoordinator.shared.mapViewDidLayout(size: view.bounds.size, insets: view.safeAreaInsets)
-  }
-
-  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-    super.traitCollectionDidChange(previousTraitCollection)
-    CarPlayCoordinator.shared.mapViewDidChangeStyle(traitCollection.userInterfaceStyle)
-  }
-}
+  }}

@@ -1,22 +1,11 @@
-import {
-  CameraIndex,
-  NoRouteError,
-  planRoutes,
-  ValhallaError,
-  type LatLng,
-  type Place,
-  type PlannedRoutes,
-  type RouteProvider,
-} from '@sightroute/core';
+import type { CameraIndex, LatLng, Place, PlannedRoutes, RouteProvider } from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getRelayClient } from '../api/relay';
 import { useCameraIndex } from '../data/useCameraIndex';
 import { useSettings } from '../state/settings';
-import { avoidTypesFor } from './cameraSummary';
-import { getRouteOrigin } from './location';
+import { planTrip, type PlanError } from './planTrip';
 
-export type PlanError = 'unavailable' | 'no_route' | 'no_location';
+export { classifyPlanError, type PlanError } from './planTrip';
 
 export interface PlannedRoutesState {
   data?: PlannedRoutes;
@@ -33,15 +22,6 @@ export interface PlannerDeps {
   index?: CameraIndex | null;
   getOrigin?: () => Promise<LatLng | null>;
 }
-
-/** Maps a planning failure to what the route preview shows. */
-export function classifyPlanError(err: unknown): PlanError {
-  if (err instanceof NoRouteError) return 'no_route';
-  if (err instanceof ValhallaError && err.noRoute) return 'no_route';
-  return 'unavailable';
-}
-
-const EMPTY_INDEX = new CameraIndex([]);
 
 interface PlanState {
   data?: PlannedRoutes;
@@ -109,27 +89,23 @@ export function usePlannedRoutes(
     setState({ loading: true });
 
     const run = async (): Promise<void> => {
-      const { provider = getRelayClient(), getOrigin = getRouteOrigin } = parts.current;
-      try {
-        const origin = await getOrigin();
-        if (!active) return;
-        if (!origin) {
-          setState({ error: 'no_location', loading: false });
-          return;
-        }
-        const plan = await planRoutes(
-          provider,
-          { origin, destination: { lat: destLat, lon: destLon }, units },
-          index ?? EMPTY_INDEX,
-          { privacy, avoidTypes: avoidTypesFor(avoidEnforcement), signal: controller.signal },
-        );
-        if (!active) return;
-        cache.current.set(key, plan);
-        setState({ data: plan, loading: false });
-      } catch (err) {
-        if (!active || controller.signal.aborted) return;
-        setState({ error: classifyPlanError(err), loading: false });
+      const result = await planTrip({
+        destination: { lat: destLat, lon: destLon },
+        privacy,
+        index,
+        units,
+        avoidEnforcement,
+        signal: controller.signal,
+        provider: parts.current.provider,
+        getOrigin: parts.current.getOrigin,
+      });
+      if (!active || controller.signal.aborted) return;
+      if (result.error) {
+        setState({ error: result.error, loading: false });
+        return;
       }
+      cache.current.set(key, result.data);
+      setState({ data: result.data, loading: false });
     };
     void run();
 
