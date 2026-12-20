@@ -7,7 +7,7 @@ import { useNavigation } from '../src/nav/useNavigation';
 import { avoidTypesFor } from '../src/routing/cameraSummary';
 import { useSettings } from '../src/state/settings';
 import { selectedRoute, useTrip } from '../src/state/trip';
-import { eastRoute, fixAt, planOf } from './navFixtures';
+import { eastRoute, eastRouteWithStops, fixAt, planOf, pointAt } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -241,6 +241,40 @@ describe('useNavigation', () => {
     expect(useTrip.getState().destination).toBeUndefined();
     expect(useTrip.getState().planned).toBeUndefined();
     expect(said).toContain('You have arrived.');
+    await unmount();
+  });
+
+  it('moves through the stops: each one reached leaves the trip, and the plan stays', async () => {
+    const trip = useTrip.getState();
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas, First Street', ...pointAt(700) };
+    const cafe: Place = { id: 'cafe', name: 'Cafe', label: 'Cafe, First Street', ...pointAt(1400) };
+    trip.addStop(gas);
+    trip.addStop(cafe);
+    trip.setPlanned(planOf(eastRouteWithStops([700, 1400])), true);
+    const deps = makeDeps(jest.fn(async () => planOf(eastRoute('x'))));
+    const { result, unmount } = await renderHook(() =>
+      useNavigation({ mode: 'route', index, deps }),
+    );
+    await settle();
+    expect(result.current.stops.map((s) => s.id)).toEqual(['gas', 'cafe']);
+    expect(result.current.lastStop).toBeUndefined();
+
+    await deliver(fixAt(695));
+    await settle();
+    expect(result.current.status).toBe('active');
+    expect(result.current.lastStop?.id).toBe('gas');
+    expect(result.current.stops.map((s) => s.id)).toEqual(['cafe']);
+    expect(useTrip.getState().stops.map((s) => s.id)).toEqual(['cafe']);
+    expect(useTrip.getState().planned).toBeDefined();
+    expect(mockLocation.started).toBe(true);
+    expect(said).toContain('You have reached your stop.');
+
+    await deliver(fixAt(1395));
+    await deliver(fixAt(1985));
+    await settle();
+    expect(result.current.status).toBe('arrived');
+    expect(result.current.lastStop?.id).toBe('cafe');
+    expect(result.current.destination?.name).toBe('Library');
     await unmount();
   });
 

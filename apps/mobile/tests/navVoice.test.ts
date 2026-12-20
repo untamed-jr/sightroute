@@ -114,6 +114,27 @@ describe('guidance announcer', () => {
     expect(a.next(route, progress(2, 90), 10, 'imperial')).toBeNull();
   });
 
+  it('calls an arrival before the last one a stop', () => {
+    const withStop: Route = {
+      ...route,
+      maneuvers: [
+        maneuver({ type: 'depart', instruction: 'Drive east on First Street.' }),
+        maneuver({ type: 'arrive', instruction: 'Your destination is on the right.' }),
+        maneuver({ type: 'depart', instruction: 'Drive east on First Street.' }),
+        maneuver({ type: 'arrive', instruction: 'You have arrived at your destination.' }),
+      ],
+    };
+    const a = createGuidanceAnnouncer();
+    a.next(withStop, progress(1, 3000, 0), 10, 'imperial');
+    expect(a.next(withStop, progress(1, 390), 10, 'imperial')?.text).toBe(
+      'Your stop is a quarter mile ahead.',
+    );
+    expect(a.next(withStop, progress(1, 90), 10, 'imperial')).toBeNull();
+    expect(a.next(withStop, progress(3, 390), 10, 'imperial')?.text).toBe(
+      'Your destination is a quarter mile ahead.',
+    );
+  });
+
   it('starts over after reset', () => {
     const a = createGuidanceAnnouncer();
     a.next(route, progress(1, 3000, 0), 10, 'imperial');

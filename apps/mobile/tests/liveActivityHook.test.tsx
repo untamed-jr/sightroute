@@ -58,6 +58,8 @@ function snapshot(partial: Partial<NavSnapshot> = {}): NavSnapshot {
     rerouteUnavailable: false,
     rerouteDegraded: false,
     offRoute: false,
+    stopsReached: 0,
+    stopsAhead: 0,
     ...partial,
   };
 }

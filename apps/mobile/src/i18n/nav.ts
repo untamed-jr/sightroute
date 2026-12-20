@@ -19,6 +19,10 @@ export const navStrings = {
   /** Spoken ahead of the end of the trip: "Your destination is a quarter mile ahead." */
   destinationAhead: (distance: string) => `Your destination is ${distance} ahead.`,
   arrivedSpoken: 'You have arrived.',
+  /** Spoken at a stop on the way; guidance to the next stop or the destination follows. */
+  stopReachedSpoken: 'You have reached your stop.',
+  /** Spoken ahead of a stop: "Your stop is a quarter mile ahead." */
+  stopAhead: (distance: string) => `Your stop is ${distance} ahead.`,
 
   alertCard: {
     ahead: 'ahead',

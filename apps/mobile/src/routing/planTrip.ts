@@ -25,6 +25,8 @@ export function classifyPlanError(err: unknown): PlanError {
 
 export interface PlanTripInput {
   destination: LatLng;
+  /** Stops before the destination, in order. The plan covers the whole trip through them. */
+  stops?: readonly LatLng[];
   /** Plan around cameras (Privacy route) or take the fastest route. */
   privacy: boolean;
   /** `null` when camera data isn't available: the plan is then made without cameras. */
@@ -50,7 +52,7 @@ export type PlanTripResult =
 const EMPTY_INDEX = new CameraIndex([]);
 
 /**
- * Plans routes from where the phone is to `destination`, through the relay, with core's
+ * Plans routes from where the phone is to `destination` (through `stops`, if any), through the relay, with core's
  * `planRoutes`. The one planning path for the phone's route preview and for CarPlay.
  *
  * Never rejects: a failure comes back as `error`. After `signal` aborts the result means nothing
@@ -65,6 +67,9 @@ export async function planTrip(input: PlanTripInput): Promise<PlanTripResult> {
       {
         origin,
         destination: { lat: input.destination.lat, lon: input.destination.lon },
+        ...(input.stops && input.stops.length > 0
+          ? { stops: input.stops.map((s) => ({ lat: s.lat, lon: s.lon })) }
+          : {}),
         units: input.units,
         ...(input.speedLimits ? { speedLimits: true } : {}),
         ...(input.roadAvoids && input.roadAvoids.length > 0 ? { avoid: input.roadAvoids } : {}),

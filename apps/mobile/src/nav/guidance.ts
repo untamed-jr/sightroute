@@ -42,7 +42,8 @@ function withoutFinalStop(text: string): string {
  *   mile, turn right onto Main Street."); the near cue is the instruction alone.
  * - Each cue is spoken once. If a maneuver first appears inside a cue distance (short blocks),
  *   only the nearest matching cue is spoken.
- * - The final "arrive" maneuver gets only the far cue; arrival itself is announced separately.
+ * - An "arrive" maneuver gets only the far cue ("Your destination is…", or "Your stop is…" for an
+ *   arrival before the last one); arrival itself is announced separately.
  */
 export function createGuidanceAnnouncer(): GuidanceAnnouncer {
   let departed = false;
@@ -87,8 +88,11 @@ export function createGuidanceAnnouncer(): GuidanceAnnouncer {
       const isNearCue = cue === cues[cues.length - 1];
       if (upcoming.type === 'arrive') {
         if (isNearCue) return null;
+        // An arrival before the last one is a stop on the way.
+        const ahead =
+          index < route.maneuvers.length - 1 ? navStrings.stopAhead : navStrings.destinationAhead;
         return {
-          text: navStrings.destinationAhead(spokenDistance(distance, units)),
+          text: ahead(spokenDistance(distance, units)),
           maneuverIndex: index,
         };
       }

@@ -9,7 +9,8 @@ import {
   type NavDeps,
 } from '../src/nav/navigationSession';
 import type { SpeechLine } from '../src/nav/speechQueue';
-import { eastRoute, fixAt, planOf } from './navFixtures';
+import { navStrings } from '../src/i18n/nav';
+import { eastRoute, eastRouteWithStops, fixAt, planOf, pointAt } from './navFixtures';
 
 jest.mock('expo-location', () => ({}));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
@@ -313,6 +314,138 @@ describe('navigation session', () => {
     t.fix(fixAt(1990));
     expect(t.config.onArrive).toHaveBeenCalledTimes(1);
     expect(t.config.onFix).toHaveBeenCalledTimes(3);
+  });
+
+  describe('trips with stops', () => {
+    const twoStops = () =>
+      setup({
+        config: {
+          route: eastRouteWithStops([700, 1400]),
+          stops: [pointAt(700), pointAt(1400)],
+          onArriveAtStop: jest.fn(),
+        },
+      });
+
+    it('arrives at each stop and carries on to the next leg, without ending the trip', async () => {
+      const t = twoStops();
+      t.session.start();
+      await flush();
+      t.fix(fixAt(600));
+      expect(t.session.getSnapshot()).toMatchObject({ stopsReached: 0, stopsAhead: 2 });
+      t.fix(fixAt(690));
+      expect(t.session.getSnapshot()).toMatchObject({
+        status: 'active',
+        stopsReached: 1,
+        stopsAhead: 1,
+      });
+      expect(t.config.onArriveAtStop).toHaveBeenCalledTimes(1);
+      expect(t.config.onArriveAtStop).toHaveBeenLastCalledWith(0);
+      expect(t.texts()).toContain(navStrings.stopReachedSpoken);
+      expect(t.texts()).not.toContain(navStrings.arrivedSpoken);
+      expect(t.stopTracking).not.toHaveBeenCalled();
+
+      // Still parked at the stop: it is not reached twice.
+      t.fix(fixAt(705));
+      expect(t.config.onArriveAtStop).toHaveBeenCalledTimes(1);
+
+      t.fix(fixAt(1395));
+      expect(t.config.onArriveAtStop).toHaveBeenLastCalledWith(1);
+      expect(t.session.getSnapshot()).toMatchObject({ stopsReached: 2, stopsAhead: 0 });
+      expect(t.config.onArrive).not.toHaveBeenCalled();
+
+      t.fix(fixAt(1980));
+      expect(t.session.getSnapshot().status).toBe('arrived');
+      expect(t.config.onArrive).toHaveBeenCalledTimes(1);
+      expect(t.texts()).toContain(navStrings.arrivedSpoken);
+    });
+
+    it('does not end the trip at the destination while a stop is still ahead', async () => {
+      const t = twoStops();
+      t.session.start();
+      await flush();
+      // A jump past both stops (a GPS glitch, or a stop the driver didn't make).
+      t.fix(fixAt(1980));
+      expect(t.session.getSnapshot()).toMatchObject({ status: 'active', stopsAhead: 2 });
+      expect(t.config.onArrive).not.toHaveBeenCalled();
+      expect(t.config.onArriveAtStop).not.toHaveBeenCalled();
+    });
+
+    it('reroutes through every stop still ahead, and none already reached', async () => {
+      const next = eastRouteWithStops([700], 'rerouted', 1400, 0.003);
+      const planRoutes = jest.fn<NavDeps['planRoutes']>(async () => planOf(next));
+      const t = setup({
+        deps: { planRoutes },
+        config: {
+          route: eastRouteWithStops([700, 1400]),
+          stops: [pointAt(700), pointAt(1400)],
+          destination: pointAt(2000),
+          onArriveAtStop: jest.fn(),
+        },
+      });
+      t.session.start();
+      await flush();
+      t.fix(fixAt(695));
+      expect(t.session.getSnapshot().stopsReached).toBe(1);
+      t.fix(fixAt(900, 300));
+      t.fix(fixAt(1000, 300));
+      await flush();
+      expect(planRoutes).toHaveBeenCalledTimes(1);
+      expect(planRoutes.mock.calls[0]![1]).toMatchObject({
+        destination: pointAt(2000),
+        stops: [pointAt(1400)],
+      });
+      expect(t.session.getSnapshot().route?.id).toBe('rerouted');
+      expect(t.session.getSnapshot()).toMatchObject({ stopsReached: 1, stopsAhead: 1 });
+    });
+
+    it('drops a reroute still planning through a stop once that stop is reached', async () => {
+      let resolve: (plan: PlannedRoutes) => void = () => {};
+      const planRoutes = jest.fn<NavDeps['planRoutes']>(
+        () => new Promise<PlannedRoutes>((r) => (resolve = r)),
+      );
+      const t = setup({
+        deps: { planRoutes },
+        config: { route: eastRouteWithStops([700]), stops: [pointAt(700)] },
+      });
+      t.session.start();
+      await flush();
+      t.fix(fixAt(600, 300));
+      t.fix(fixAt(650, 300));
+      expect(t.session.getSnapshot().rerouting).toBe(true);
+      t.fix(fixAt(700, 10)); // back on the road, at the stop
+      expect(t.session.getSnapshot()).toMatchObject({ rerouting: false, stopsReached: 1 });
+      resolve(planOf(eastRouteWithStops([700], 'stale')));
+      await flush();
+      expect(t.session.getSnapshot().route?.id).toBe('east-stops');
+    });
+
+    it('reroutes with all the stops when none has been reached yet', async () => {
+      const planRoutes = jest.fn<NavDeps['planRoutes']>(async () =>
+        planOf(eastRouteWithStops([700, 1400], 'rerouted')),
+      );
+      const t = setup({
+        deps: { planRoutes },
+        config: { route: eastRouteWithStops([700, 1400]), stops: [pointAt(700), pointAt(1400)] },
+      });
+      t.session.start();
+      await flush();
+      t.fix(fixAt(100, 300));
+      t.fix(fixAt(200, 300));
+      await flush();
+      expect(planRoutes.mock.calls[0]![1].stops).toEqual([pointAt(700), pointAt(1400)]);
+    });
+
+    it('a trip without stops sends no stops on a reroute', async () => {
+      const planRoutes = jest.fn<NavDeps['planRoutes']>(async () => planOf(eastRoute('next')));
+      const t = setup({ deps: { planRoutes } });
+      t.session.start();
+      await flush();
+      t.fix(fixAt(100, 300));
+      t.fix(fixAt(200, 300));
+      await flush();
+      expect(planRoutes.mock.calls[0]![1]).not.toHaveProperty('stops');
+      expect(t.session.getSnapshot()).toMatchObject({ stopsReached: 0, stopsAhead: 0 });
+    });
   });
 
   it('does not arrive when passing near the destination early in the route', async () => {

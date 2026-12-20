@@ -86,6 +86,9 @@ function navOf(partial: Partial<Navigation> = {}): Navigation {
     rerouteUnavailable: false,
     rerouteDegraded: false,
     offRoute: false,
+    stopsReached: 0,
+    stopsAhead: 0,
+    stops: [],
     end: jest.fn(),
     ...partial,
   };

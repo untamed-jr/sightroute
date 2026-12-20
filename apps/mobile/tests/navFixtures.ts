@@ -69,3 +69,54 @@ export function fixAt(eastMeters: number, northMeters = 0, extra: Partial<Fix> =
     ...extra,
   };
 }
+
+/**
+ * `eastRoute` with stops `stopsAt` meters along it: one leg per stop and one to the end, each
+ * ending with an "arrive" and the next starting with a "depart".
+ */
+export function eastRouteWithStops(
+  stopsAt: number[],
+  id = 'east-stops',
+  lengthMeters = 2000,
+  lat = 0,
+): ScoredRoute {
+  const marks = [0, ...stopsAt, lengthMeters];
+  const shape = marks.map((m) => ({ lat, lon: m * DEG_PER_METER }));
+  const maneuvers: Maneuver[] = [];
+  const legs = marks.slice(1).map((end, i) => {
+    const length = end - marks[i]!;
+    maneuvers.push(
+      maneuver({
+        type: 'depart',
+        instruction: 'Drive east on First Street.',
+        streetNames: ['First Street'],
+        beginShapeIndex: i,
+        endShapeIndex: i + 1,
+        lengthMeters: length,
+        timeSeconds: length / 10,
+      }),
+      maneuver({
+        type: 'arrive',
+        instruction: 'You have arrived at your destination.',
+        beginShapeIndex: i + 1,
+        endShapeIndex: i + 1,
+      }),
+    );
+    return { endShapeIndex: i + 1, distanceMeters: length, durationSeconds: length / 10 };
+  });
+  const route: Route = {
+    id,
+    shape,
+    distanceMeters: lengthMeters,
+    durationSeconds: lengthMeters / 10,
+    summary: 'First Street',
+    maneuvers,
+    legs,
+  };
+  return { ...route, hits: [], cameraCount: 0 };
+}
+
+/** The point `eastMeters` along the equator. */
+export function pointAt(eastMeters: number): { lat: number; lon: number } {
+  return { lat: 0, lon: eastMeters * DEG_PER_METER };
+}
