@@ -9,6 +9,7 @@ import {
   type Fix,
   type LatLng,
   type PlannedRoutes,
+  type RoadAvoid,
   type Route,
   type RouteProgress,
   type RouteProvider,
@@ -98,6 +99,8 @@ export interface NavConfig {
   privacy: boolean;
   getIndex(): CameraIndex | null;
   getAvoidTypes(): CameraType[];
+  /** Road features to avoid on reroutes (Settings → Route options). None when left out. */
+  getRoadAvoids?(): RoadAvoid[];
   getUnits(): Units;
   /** Whether reroutes ask for speed limits (the speed limit sign is on). */
   getSpeedLimits?(): boolean;
@@ -195,6 +198,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
         ? { originHeading: from.heading % 360 }
         : {};
 
+    const roadAvoids = config.getRoadAvoids?.() ?? [];
     const plan = (withCourse: boolean) =>
       deps.planRoutes(
         deps.getRelayClient(),
@@ -204,6 +208,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
           destination: { lat: destination.lat, lon: destination.lon },
           units: config.getUnits(),
           ...(config.getSpeedLimits?.() ? { speedLimits: true } : {}),
+          ...(roadAvoids.length > 0 ? { avoid: roadAvoids } : {}),
         },
         index,
         { privacy: config.privacy, avoidTypes: config.getAvoidTypes(), signal: abort.signal },

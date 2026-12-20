@@ -27,7 +27,7 @@ import { EMPTY_SUMMARY, summarizeRouteCameras } from '../routing/cameraSummary';
 import { requestForegroundLocation } from '../routing/location';
 import { RoutePreviewMap } from '../routing/RoutePreviewMap';
 import { usePlannedRoutes, type PlanError } from '../routing/usePlannedRoutes';
-import { useSettings } from '../state/settings';
+import { roadAvoidsOf, useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
 
@@ -147,6 +147,13 @@ function RoutePreview({ destination }: { destination: Place }) {
   const units = useSettings((s) => s.units);
   const alertTypes = useSettings((s) => s.alertTypes);
   const avoidEnforcement = useSettings((s) => s.avoidEnforcementCameras);
+  const avoidTolls = useSettings((s) => s.avoidTolls);
+  const avoidHighways = useSettings((s) => s.avoidHighways);
+  const avoidFerries = useSettings((s) => s.avoidFerries);
+  const roadAvoids = useMemo(
+    () => roadAvoidsOf({ avoidTolls, avoidHighways, avoidFerries }),
+    [avoidTolls, avoidHighways, avoidFerries],
+  );
   // Starts from the last choice made here (or in Settings), and remembers a new one.
   const [privacy, setPrivacy] = useState(() => useSettings.getState().privacyRouteDefault);
   const onPrivacyChange = (value: boolean) => {
@@ -220,6 +227,7 @@ function RoutePreview({ destination }: { destination: Place }) {
               plan={data}
               cameras={index ? (summaries.get(route.id) ?? EMPTY_SUMMARY) : null}
               units={units}
+              roadAvoids={roadAvoids}
               selected={route.id === selectedId}
               onPress={() => select(route.id)}
               testID={`route-card-${route.id}`}

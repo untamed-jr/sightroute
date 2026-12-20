@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_SETTINGS,
   SETTINGS_STORAGE_KEY,
+  roadAvoidsOf,
   sanitizeSettings,
   useSettings,
 } from '../src/state/settings';
@@ -36,6 +37,9 @@ describe('settings store', () => {
       alertDistanceMeters: 500,
       privacyRouteDefault: true,
       avoidEnforcementCameras: false,
+      avoidTolls: false,
+      avoidHighways: false,
+      avoidFerries: false,
       keepAwake: true,
       onboarded: false,
       puckStyle: 'dot',
@@ -52,6 +56,29 @@ describe('settings store', () => {
     expect(state.alertTypes).toEqual(['alpr']);
     expect(state.keepAwake).toBe(false);
     expect(state).not.toHaveProperty('set');
+  });
+
+  it('keeps the Route options across a restart', async () => {
+    useSettings.getState().set({ avoidTolls: true, avoidHighways: false, avoidFerries: true });
+    const state = await storedState();
+    expect(state).toMatchObject({ avoidTolls: true, avoidHighways: false, avoidFerries: true });
+
+    useSettings.getState().resetAll();
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state, version: 1 }));
+    await useSettings.persist.rehydrate();
+    expect(roadAvoidsOf(useSettings.getState())).toEqual(['tolls', 'ferries']);
+    expect(sanitizeSettings({ avoidTolls: 'yes', avoidHighways: 1 })).toEqual({});
+  });
+
+  it('lists the avoided road features in a fixed order', () => {
+    expect(roadAvoidsOf({ avoidTolls: false, avoidHighways: false, avoidFerries: false })).toEqual(
+      [],
+    );
+    expect(roadAvoidsOf({ avoidTolls: true, avoidHighways: true, avoidFerries: true })).toEqual([
+      'tolls',
+      'highways',
+      'ferries',
+    ]);
   });
 
   it('rehydrates stored settings', async () => {

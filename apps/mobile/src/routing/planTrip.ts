@@ -5,6 +5,7 @@ import {
   ValhallaError,
   type LatLng,
   type PlannedRoutes,
+  type RoadAvoid,
   type RouteProvider,
   type Units,
 } from '@sightroute/core';
@@ -33,6 +34,8 @@ export interface PlanTripInput {
   avoidEnforcement: boolean;
   /** Ask for speed limits along the routes (one more relay credit per request). */
   speedLimits?: boolean;
+  /** Road features to avoid (Settings → Route options); every planner round keeps them. */
+  roadAvoids?: RoadAvoid[];
   signal?: AbortSignal;
   /** Defaults to the app's relay client. */
   provider?: RouteProvider;
@@ -64,6 +67,7 @@ export async function planTrip(input: PlanTripInput): Promise<PlanTripResult> {
         destination: { lat: input.destination.lat, lon: input.destination.lon },
         units: input.units,
         ...(input.speedLimits ? { speedLimits: true } : {}),
+        ...(input.roadAvoids && input.roadAvoids.length > 0 ? { avoid: input.roadAvoids } : {}),
       },
       input.index ?? EMPTY_INDEX,
       {

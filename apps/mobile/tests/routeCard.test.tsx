@@ -62,6 +62,37 @@ describe('RouteCard', () => {
     expect(screen.getByRole('radio', { checked: true })).toBeOnTheScreen();
   });
 
+  it('notes the Route options the plan avoided, for VoiceOver too', async () => {
+    await render(
+      <RouteCard
+        route={FASTEST}
+        plan={PRIVACY_PLAN}
+        cameras={SIX}
+        units="imperial"
+        roadAvoids={['tolls', 'highways', 'ferries']}
+        selected={false}
+        now={NOW}
+      />,
+    );
+    const note = 'Avoiding tolls, highways and ferries';
+    expect(screen.getByText(note)).toBeOnTheScreen();
+    expect(screen.getByRole('radio').props.accessibilityLabel).toContain(note);
+  });
+
+  it('words one or two avoided road features', () => {
+    expect(routingStrings.route.avoiding(['tolls'])).toBe('Avoiding tolls');
+    expect(routingStrings.route.avoiding(['highways', 'ferries'])).toBe(
+      'Avoiding highways and ferries',
+    );
+  });
+
+  it('notes no Route options when none are on', async () => {
+    await render(
+      <RouteCard route={FASTEST} plan={PRIVACY_PLAN} cameras={SIX} units="imperial" selected />,
+    );
+    expect(screen.queryByText(/^Avoiding/)).toBeNull();
+  });
+
   it('says a single camera can’t be avoided', async () => {
     await render(
       <RouteCard

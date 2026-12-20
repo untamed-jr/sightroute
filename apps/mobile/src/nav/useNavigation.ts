@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getRelayClient } from '../api/relay';
 import { avoidTypesFor } from '../routing/cameraSummary';
-import { useSettings } from '../state/settings';
+import { roadAvoidsOf, useSettings } from '../state/settings';
 import { selectedRoute, useTrip } from '../state/trip';
 import { startTripTracking } from './locationTask';
 import {
@@ -87,6 +87,7 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
     // Reroutes plan the way the route being driven was planned: the trip's Privacy route choice
     // and the camera types avoided when it started, even if Settings change on the way.
     const avoidTypes = avoidTypesFor(useSettings.getState().avoidEnforcementCameras);
+    const roadAvoids = roadAvoidsOf(useSettings.getState());
     const session = createNavigationSession(
       {
         mode,
@@ -95,6 +96,7 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
         privacy: trip.privacy,
         getIndex: () => live.current.index,
         getAvoidTypes: () => avoidTypes,
+        getRoadAvoids: () => roadAvoids,
         getUnits: () => useSettings.getState().units,
         getSpeedLimits: () => useSettings.getState().showSpeedLimit,
         isMuted: () => live.current.muted,

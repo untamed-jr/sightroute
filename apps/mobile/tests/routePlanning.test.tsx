@@ -138,6 +138,31 @@ describe('usePlannedRoutes', () => {
     expect(result.current.data?.unavoidableCount).toBe(2);
   });
 
+  it('sends the Route options on every request and re-plans when they change', async () => {
+    useSettings.getState().set({ avoidTolls: true, avoidFerries: true });
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, true, d));
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+    // Core's planner keeps `avoid` on every avoidance round (packages/core planner tests).
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route.mock.calls[0]![0].avoid).toEqual(['tolls', 'ferries']);
+
+    route.mockClear();
+    await act(async () => useSettings.getState().set({ avoidHighways: true }));
+    await waitFor(() => expect(route).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(route.mock.calls[0]![0].avoid).toEqual(['tolls', 'highways', 'ferries']);
+  });
+
+  it('sends no avoid list when every Route option is off', async () => {
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, false, d));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(route.mock.calls[0]![0]).not.toHaveProperty('avoid');
+  });
+
   it.each([
     ['unavailable', new RelayUnavailableError(undefined, 502)],
     ['no_route', new NoRouteError()],

@@ -2,7 +2,7 @@ import type { CameraIndex, LatLng, Place, PlannedRoutes, RouteProvider } from '@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useCameraIndex } from '../data/useCameraIndex';
-import { useSettings } from '../state/settings';
+import { roadAvoidsOf, useSettings } from '../state/settings';
 import { planTrip, type PlanError } from './planTrip';
 
 export { classifyPlanError, type PlanError } from './planTrip';
@@ -46,6 +46,9 @@ export function usePlannedRoutes(
   const camera = useCameraIndex();
   const units = useSettings((s) => s.units);
   const avoidEnforcement = useSettings((s) => s.avoidEnforcementCameras);
+  const avoidTolls = useSettings((s) => s.avoidTolls);
+  const avoidHighways = useSettings((s) => s.avoidHighways);
+  const avoidFerries = useSettings((s) => s.avoidFerries);
 
   const injectedIndex = 'index' in deps;
   const index = injectedIndex ? (deps.index ?? null) : camera.index;
@@ -77,7 +80,8 @@ export function usePlannedRoutes(
       cache.current.clear();
       cacheIndex.current = index;
     }
-    const key = `${destId}|${destLat},${destLon}|${privacy}|${avoidEnforcement}|${units}`;
+    const roadAvoids = roadAvoidsOf({ avoidTolls, avoidHighways, avoidFerries });
+    const key = `${destId}|${destLat},${destLon}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}`;
     const cached = cache.current.get(key);
     if (cached) {
       setState({ data: cached, loading: false });
@@ -96,6 +100,7 @@ export function usePlannedRoutes(
         units,
         avoidEnforcement,
         speedLimits: useSettings.getState().showSpeedLimit,
+        roadAvoids,
         signal: controller.signal,
         provider: parts.current.provider,
         getOrigin: parts.current.getOrigin,
@@ -114,7 +119,20 @@ export function usePlannedRoutes(
       active = false;
       controller.abort();
     };
-  }, [destId, destLat, destLon, privacy, avoidEnforcement, units, index, indexLoading, attempt]);
+  }, [
+    destId,
+    destLat,
+    destLon,
+    privacy,
+    avoidEnforcement,
+    avoidTolls,
+    avoidHighways,
+    avoidFerries,
+    units,
+    index,
+    indexLoading,
+    attempt,
+  ]);
 
   const retry = useCallback(() => {
     cache.current.clear();

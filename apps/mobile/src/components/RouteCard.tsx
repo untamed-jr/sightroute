@@ -4,6 +4,7 @@ import {
   type CameraType,
   type DegradedReason,
   type PlannedRoutes,
+  type RoadAvoid,
   type ScoredRoute,
   type Units,
 } from '@sightroute/core';
@@ -24,6 +25,8 @@ export interface RouteCardProps {
    */
   cameras: RouteCameraSummary | null;
   units: Units;
+  /** Road features the plan avoided (Settings → Route options); noted on the card. */
+  roadAvoids?: readonly RoadAvoid[];
   selected: boolean;
   onPress?: () => void;
   /** Departure time for the arrival clock. Defaults to now. */
@@ -50,6 +53,7 @@ export function routeCardCopy(
   cameras: RouteCameraSummary | null,
   units: Units,
   now: Date,
+  roadAvoids: readonly RoadAvoid[] = [],
 ) {
   const fastest = fastestRoute(plan);
   const recommended = route.id === plan.recommendedId;
@@ -76,6 +80,7 @@ export function routeCardCopy(
     degraded: degraded
       ? { title: t.degradedTitle, body: degradedBody(plan.degradedReason) }
       : undefined,
+    avoiding: roadAvoids.length > 0 ? t.avoiding(roadAvoids) : undefined,
   };
 }
 
@@ -101,19 +106,21 @@ export function RouteCard({
   plan,
   cameras,
   units,
+  roadAvoids,
   selected,
   onPress,
   now,
   testID,
 }: RouteCardProps) {
   const { colors, radius, spacing, typography, minTouchTarget } = useTheme();
-  const copy = routeCardCopy(route, plan, cameras, units, now ?? new Date());
+  const copy = routeCardCopy(route, plan, cameras, units, now ?? new Date(), roadAvoids);
   const label = t.cardLabel([
     copy.privacyBadge ?? '',
     copy.fastestBadge ?? '',
     copy.duration,
     copy.distance,
     copy.arrive,
+    copy.avoiding ?? '',
     copy.cameras,
     copy.avoids ?? '',
     copy.unavoidable ?? '',
@@ -182,6 +189,9 @@ export function RouteCard({
       <Text style={[typography.body, { color: colors.textSecondary }]}>
         {copy.distance} · {copy.arrive}
       </Text>
+      {copy.avoiding ? (
+        <Text style={[typography.caption, { color: colors.textSecondary }]}>{copy.avoiding}</Text>
+      ) : null}
 
       {copy.avoids ? (
         <Text style={[typography.bodyStrong, { color: colors.accentText }]}>{copy.avoids}</Text>

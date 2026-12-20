@@ -323,7 +323,11 @@ describe('route preview', () => {
   }
 
   it('plans with the Privacy route and avoid settings of the shared store', async () => {
-    useSettings.setState({ privacyRouteDefault: false, avoidEnforcementCameras: true });
+    useSettings.setState({
+      privacyRouteDefault: false,
+      avoidEnforcementCameras: true,
+      avoidHighways: true,
+    });
     const s = setup();
     stop = s.stop;
     await flush();
@@ -333,6 +337,7 @@ describe('route preview', () => {
         destination: LIBRARY,
         privacy: false,
         avoidEnforcement: true,
+        roadAvoids: ['highways'],
         units: 'imperial',
         index: null,
       }),

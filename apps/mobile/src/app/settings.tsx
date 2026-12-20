@@ -140,6 +140,31 @@ export default function SettingsScreen() {
       </Card>
 
       <DrivingSettings />
+      <Card title={s.sections.routeOptions} flush>
+        <Toggle
+          label={s.avoidTolls}
+          value={settings.avoidTolls}
+          onValueChange={(v) => set({ avoidTolls: v })}
+          testID="settings-avoid-tolls"
+        />
+        <Toggle
+          label={s.avoidHighways}
+          value={settings.avoidHighways}
+          onValueChange={(v) => set({ avoidHighways: v })}
+          divider
+          testID="settings-avoid-highways"
+        />
+        <Toggle
+          label={s.avoidFerries}
+          value={settings.avoidFerries}
+          onValueChange={(v) => set({ avoidFerries: v })}
+          divider
+          testID="settings-avoid-ferries"
+        />
+      </Card>
+      <Text style={[typography.caption, { color: colors.textSecondary }]}>
+        {s.routeOptionsNote}
+      </Text>
 
       <Card title={s.sections.display} flush>
         <Segmented

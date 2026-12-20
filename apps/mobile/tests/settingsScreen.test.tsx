@@ -44,6 +44,22 @@ describe('settings screen', () => {
     expect(useSettings.getState().alertTypes).toEqual(['alpr', 'speed', 'red_light']);
   });
 
+  it('turns the Route options on and off, all off by default', async () => {
+    await render(<SettingsScreen />);
+    expect(screen.getByText(s.sections.routeOptions)).toBeOnTheScreen();
+    for (const name of [s.avoidTolls, s.avoidHighways, s.avoidFerries]) {
+      expect(screen.getByRole('switch', { name, checked: false })).toBeOnTheScreen();
+    }
+    await fireEvent.press(screen.getByRole('switch', { name: s.avoidTolls }));
+    await fireEvent.press(screen.getByRole('switch', { name: s.avoidFerries }));
+    expect(useSettings.getState()).toMatchObject({
+      avoidTolls: true,
+      avoidHighways: false,
+      avoidFerries: true,
+    });
+    expect(screen.getByText(s.routeOptionsNote)).toBeOnTheScreen();
+  });
+
   it('switches units, theme and alert distance', async () => {
     await render(<SettingsScreen />);
     await fireEvent.press(screen.getByRole('radio', { name: `${s.units}: Kilometers` }));

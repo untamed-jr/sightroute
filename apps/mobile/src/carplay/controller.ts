@@ -17,7 +17,7 @@ import { getSearchBias } from '../routing/location';
 import { planTrip, type PlanError } from '../routing/planTrip';
 import { MIN_QUERY_LENGTH, searchPlaces } from '../routing/searchPlaces';
 import { usePlaces } from '../state/places';
-import { useSettings, whenSettingsHydrated } from '../state/settings';
+import { roadAvoidsOf, useSettings, whenSettingsHydrated } from '../state/settings';
 import { useTrip } from '../state/trip';
 import { cameraAlertFor } from './alerts';
 import { guidanceFor } from './maneuvers';
@@ -457,6 +457,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
       units: settings.units,
       avoidEnforcement: settings.avoidEnforcementCameras,
       speedLimits: settings.showSpeedLimit,
+      roadAvoids: roadAvoidsOf(settings),
       signal: abort.signal,
     });
     if (abort.signal.aborted || mode !== 'browse') return;

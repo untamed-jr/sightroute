@@ -3,6 +3,7 @@ import {
   CAMERA_TYPES,
   SPEEDING_THRESHOLDS,
   type CameraType,
+  type RoadAvoid,
   type SpeedingThreshold,
   type Units,
 } from '@sightroute/core';
@@ -28,6 +29,10 @@ export interface SettingsData {
   alertDistanceMeters: number;
   privacyRouteDefault: boolean;
   avoidEnforcementCameras: boolean;
+  /** Route options: steer every route (Privacy route and reroutes included) off these roads. */
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  avoidFerries: boolean;
   keepAwake: boolean;
   onboarded: boolean;
   /** Driver marker on the trip maps. */
@@ -61,6 +66,9 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   alertDistanceMeters: 500,
   privacyRouteDefault: true,
   avoidEnforcementCameras: false,
+  avoidTolls: false,
+  avoidHighways: false,
+  avoidFerries: false,
   keepAwake: true,
   onboarded: false,
   puckStyle: 'dot',
@@ -110,6 +118,9 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'alertHaptics',
     'privacyRouteDefault',
     'avoidEnforcementCameras',
+    'avoidTolls',
+    'avoidHighways',
+    'avoidFerries',
     'keepAwake',
     'onboarded',
   ] as const;
@@ -125,6 +136,17 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
   if (typeof s.showSpeedLimit === 'boolean') out.showSpeedLimit = s.showSpeedLimit;
   if (typeof s.speedingChime === 'boolean') out.speedingChime = s.speedingChime;
   return out;
+}
+
+/** The road features the Route options settings avoid, in a fixed order. */
+export function roadAvoidsOf(
+  settings: Pick<SettingsData, 'avoidTolls' | 'avoidHighways' | 'avoidFerries'>,
+): RoadAvoid[] {
+  const avoid: RoadAvoid[] = [];
+  if (settings.avoidTolls) avoid.push('tolls');
+  if (settings.avoidHighways) avoid.push('highways');
+  if (settings.avoidFerries) avoid.push('ferries');
+  return avoid;
 }
 
 /**

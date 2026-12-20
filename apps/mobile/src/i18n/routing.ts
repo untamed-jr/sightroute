@@ -1,7 +1,15 @@
+import type { RoadAvoid } from '@sightroute/core';
+
 /**
  * Strings for search and route preview. Kept out of `en.ts` so parallel work on other screens
  * doesn't conflict. Same rules as `en.ts`: privacy and awareness framing only.
  */
+const ROAD_AVOID_NAMES: Record<RoadAvoid, string> = {
+  tolls: 'tolls',
+  highways: 'highways',
+  ferries: 'ferries',
+};
+
 export const routingStrings = {
   search: {
     placeholder: 'Search for a place or address',
@@ -60,6 +68,15 @@ export const routingStrings = {
     degradedBody: 'Showing the best route found so far.',
     degradedBodyRateLimited: 'Sightroute is busy right now. Showing the best route found so far.',
     degradedBodyNetwork: 'The connection dropped. Showing the best route found so far.',
+    /** "Avoiding tolls and ferries": the Route options this plan was made with. */
+    avoiding: (features: readonly RoadAvoid[]) => {
+      const names = features.map((f) => ROAD_AVOID_NAMES[f]);
+      const list =
+        names.length <= 1
+          ? (names[0] ?? '')
+          : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      return `Avoiding ${list}`;
+    },
     cardLabel: (parts: string[]) => parts.filter(Boolean).join(', '),
     selectHint: 'Selects this route',
     mapLabel: 'Map of the routes',

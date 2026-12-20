@@ -142,6 +142,20 @@ describe('navigation session', () => {
     expect(t.session.getSnapshot().rerouteUnavailable).toBe(false);
   });
 
+  it('reroutes with the road features the trip avoids', async () => {
+    const next = eastRoute('rerouted', 1500, 0.003);
+    const planRoutes = jest.fn<NavDeps['planRoutes']>(async () => planOf(next));
+    const t = setup({ deps: { planRoutes }, config: { getRoadAvoids: () => ['tolls'] } });
+    t.session.start();
+    await flush();
+    t.fix(fixAt(100));
+    t.fix(fixAt(200, 300));
+    t.fix(fixAt(300, 300));
+    await flush();
+    expect(planRoutes).toHaveBeenCalled();
+    expect(planRoutes.mock.calls[0]?.[1].avoid).toEqual(['tolls']);
+  });
+
   it('reroutes after 2 off-route fixes, with the trip’s privacy choice', async () => {
     const next = eastRoute('rerouted', 1500, 0.003);
     const planRoutes = jest.fn<NavDeps['planRoutes']>(async () => planOf(next));
