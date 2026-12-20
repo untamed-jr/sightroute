@@ -176,6 +176,29 @@ jobs:
             fi
           fi
 
+          echo "== speed limits on a rural freeway (I-5, posted 70 mph)"
+          # Geoapify doesn't document the unit of speed_limit. Ask for the same stretch in miles and
+          # in kilometers: mph values near 70 and km/h values near 113 mean the relay reads it right.
+          for u in miles kilometers; do
+            body="$(jq -nc --arg u "$u" '{locations: [{lat: 35.5435, lon: -119.6406, type: "break"},
+              {lat: 35.8226, lon: -120.0300, type: "break"}], costing: "auto", units: $u,
+              directions_options: {units: $u, language: "en-US"}, id: "sightroute", speed_limits: true}')"
+            if call "limits_$u" POST /v1/route "$body"; then
+              jq -r '[.trip.legs[0].speed_limits[]? | "\(.speed_limit) \(.unit)"] | unique
+                | "  limits (" + (length | tostring) + " values): " + join(", ")' "$work/limits_$u.json"
+              jq -e '(.trip.legs[0].speed_limits // []) | length > 0' "$work/limits_$u.json" >/dev/null \
+                || echo "::warning::limits_$u: no speed limits came back"
+            fi
+          done
+          if [ -s "$work/limits_miles.json" ] && jq -e '[.trip.legs[0].speed_limits[]?.speed_limit] | max > 85' \
+              "$work/limits_miles.json" >/dev/null; then
+            fail "limits_miles: a limit over 85 mph on I-5 means Geoapify answered in km/h"
+          fi
+
+          echo "== road avoids mixed with location avoids"
+          body="$(route_body "$exclude" | jq -c '. + {costing_options: {auto: {use_tolls: 0, use_ferry: 0}}}')"
+          if call route_avoids POST /v1/route "$body"; then check_route route_avoids; fi
+
           echo "== route with no road between the points"
           # San Francisco to Honolulu. The app expects 400 upstream_rejected (a code of 442, or none,
           # both mean "no route"); a 502 would show "unavailable" instead of "no route found".
