@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import type { LiveActivityCommands, LiveActivityState } from '../modules/live-activity';
-import { LIVE_ACTIVITY_TEXT } from '../src/liveActivity/content';
+import { liveActivityText } from '../src/liveActivity/content';
 import {
   ARRIVED_DISMISS_SECONDS,
   createLiveActivitySession,
@@ -73,7 +73,7 @@ describe('Live Activity session', () => {
     session.sync(turn, true);
     await settle();
     expect(calls).toEqual(['start Turn right onto Main Street']);
-    expect(native.start).toHaveBeenCalledWith(LIVE_ACTIVITY_TEXT, turn, STALE_AFTER_SECONDS);
+    expect(native.start).toHaveBeenCalledWith(liveActivityText(), turn, STALE_AFTER_SECONDS);
     session.finish();
   });
 

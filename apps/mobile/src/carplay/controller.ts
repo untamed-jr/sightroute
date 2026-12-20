@@ -79,25 +79,36 @@ const MAP_BUTTONS: CarPlayMapConfig['mapButtons'] = [
   { id: BUTTON.pan, systemImage: 'arrow.up.and.down.and.arrow.left.and.right' },
 ];
 
-const BROWSE_MAP: CarPlayMapConfig = {
-  leadingButtons: [{ id: BUTTON.search, title: t.buttons.search }],
-  trailingButtons: [{ id: BUTTON.places, title: t.buttons.places }],
-  mapButtons: MAP_BUTTONS,
-};
+// Built when used, not at import: the strings follow the language in use, which can change (or
+// be read from Settings) after this module loads.
+function browseMap(): CarPlayMapConfig {
+  return {
+    leadingButtons: [{ id: BUTTON.search, title: t.buttons.search }],
+    trailingButtons: [{ id: BUTTON.places, title: t.buttons.places }],
+    mapButtons: MAP_BUTTONS,
+  };
+}
 
-const PREVIEW_MAP: CarPlayMapConfig = {
-  leadingButtons: [{ id: BUTTON.cancel, title: t.buttons.cancel }],
-  trailingButtons: [],
-  mapButtons: MAP_BUTTONS,
-};
+function previewMap(): CarPlayMapConfig {
+  return {
+    leadingButtons: [{ id: BUTTON.cancel, title: t.buttons.cancel }],
+    trailingButtons: [],
+    mapButtons: MAP_BUTTONS,
+  };
+}
 
 const SETUP_MAP: CarPlayMapConfig = { leadingButtons: [], trailingButtons: [], mapButtons: [] };
 
-const PLAN_ERRORS: Record<PlanError, readonly string[]> = {
-  unavailable: t.planning.unavailable,
-  no_route: t.planning.noRoute,
-  no_location: t.planning.noLocation,
-};
+function planErrorText(error: PlanError): readonly string[] {
+  switch (error) {
+    case 'unavailable':
+      return t.planning.unavailable;
+    case 'no_route':
+      return t.planning.noRoute;
+    case 'no_location':
+      return t.planning.noLocation;
+  }
+}
 
 /**
  * - `off`: no car connected (or settings not read yet).
@@ -193,7 +204,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     const from = mode;
     mode = 'browse';
     if (from === 'setup') run(native.dismissAlert());
-    run(native.configureMap(BROWSE_MAP));
+    run(native.configureMap(browseMap()));
   }
 
   function tripFor(view: TripView): CarPlayTrip | null {
@@ -469,7 +480,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     planAbort = undefined;
 
     if (result.error) {
-      run(native.presentAlert(notice('plan-error', PLAN_ERRORS[result.error])));
+      run(native.presentAlert(notice('plan-error', planErrorText(result.error))));
       return;
     }
     const plan = result.data;
@@ -480,7 +491,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
       following: false,
       preview: { routes: plan.routes, selectedId: plan.recommendedId, destination: place },
     });
-    run(native.configureMap(PREVIEW_MAP));
+    run(native.configureMap(previewMap()));
     run(
       native.showTripPreviews(
         tripPreviewFor({
@@ -510,7 +521,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     closePreview();
     useTrip.getState().clear();
     useCarPlayUi.getState().recenter();
-    run(native.configureMap(BROWSE_MAP));
+    run(native.configureMap(browseMap()));
   }
 
   /** Go: the CarPlay map starts hosting the trip; guidance follows once it has published it. */

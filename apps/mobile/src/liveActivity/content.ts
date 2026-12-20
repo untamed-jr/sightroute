@@ -37,10 +37,13 @@ export type TripForActivity = Pick<
   tripStops?: readonly { name: string }[];
 };
 
-export const LIVE_ACTIVITY_TEXT: LiveActivityText = {
-  arrivalLabel: navStrings.tripBar.arrival,
-  staleText: liveActivityStrings.stale,
-};
+/** The fixed captions, in the language in use when the activity starts (not at import). */
+export function liveActivityText(): LiveActivityText {
+  return {
+    arrivalLabel: navStrings.tripBar.arrival,
+    staleText: liveActivityStrings.stale,
+  };
+}
 
 /**
  * The instruction as short as it can be said: there is room for two lines at most. Uses the

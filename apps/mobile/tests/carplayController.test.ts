@@ -7,6 +7,7 @@ import {
   type CarPlayControllerDeps,
   type CarPlayNative,
 } from '../src/carplay/controller';
+import { setLanguagePreference } from '../src/i18n/language';
 import { useCarPlayUi } from '../src/carplay/uiStore';
 import { useTripHub, type TripHost, type TripView } from '../src/nav/tripHub';
 import type { Navigation } from '../src/nav/useNavigation';
@@ -172,6 +173,23 @@ describe('connecting', () => {
     });
     const config = s.car.last('configureMap')![1] as { leadingButtons: { id: string }[] };
     expect(config.leadingButtons.map((b) => b.id)).toEqual(['search']);
+  });
+
+  it('labels its buttons in the language in use, not the one at import', async () => {
+    setLanguagePreference('es');
+    try {
+      const s = setup();
+      stop = s.stop;
+      await flush();
+      const config = s.car.last('configureMap')![1] as {
+        leadingButtons: { title: string }[];
+        trailingButtons: { title: string }[];
+      };
+      expect(config.leadingButtons[0]!.title).toBe('Buscar');
+      expect(config.trailingButtons[0]!.title).toBe('Lugares');
+    } finally {
+      setLanguagePreference('en');
+    }
   });
 
   it('does nothing until a car connects, then sets up on the connect event', async () => {
@@ -384,6 +402,22 @@ describe('route preview', () => {
     expect(alert.titleVariants[0]).toMatch(words);
     s.car.emit('onAlertAction', { alertId: 'plan-error', actionId: 'ok' });
     expect(s.car.count('dismissAlert')).toBe(1);
+  });
+
+  it('says why planning failed in the language in use', async () => {
+    setLanguagePreference('es');
+    try {
+      const s = setup({
+        planTrip: jest.fn(async (): Promise<PlanTripResult> => ({ error: 'no_route' })),
+      });
+      stop = s.stop;
+      await flush();
+      await pick(s);
+      const alert = s.car.last('presentAlert')![1] as { titleVariants: string[] };
+      expect(alert.titleVariants[0]).toBe('No hay una ruta transitable a este lugar.');
+    } finally {
+      setLanguagePreference('en');
+    }
   });
 
   it('starts a trip hosted by the car on Go, with the chosen route', async () => {

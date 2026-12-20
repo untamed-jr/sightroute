@@ -1,5 +1,5 @@
 import type { LiveActivityCommands, LiveActivityState } from '../../modules/live-activity';
-import { LIVE_ACTIVITY_TEXT } from './content';
+import { liveActivityText } from './content';
 import { decideUpdate, STALE_AFTER_SECONDS } from './throttle';
 
 /** How long "You've arrived" stays on the Lock Screen. */
@@ -93,7 +93,7 @@ export function createLiveActivitySession(
     phase = 'starting';
     owner = me;
     const mine = ++generation;
-    void enqueue(() => native.start(LIVE_ACTIVITY_TEXT, state, STALE_AFTER_SECONDS)).then(
+    void enqueue(() => native.start(liveActivityText(), state, STALE_AFTER_SECONDS)).then(
       (started) => {
         if (mine !== generation) return;
         if (!started) {

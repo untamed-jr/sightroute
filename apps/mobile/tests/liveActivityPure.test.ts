@@ -2,7 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 import type { Camera, CameraType, RouteProgress } from '@sightroute/core';
 
 import type { LiveActivityState } from '../modules/live-activity';
-import { LIVE_ACTIVITY_TEXT, liveActivityStateFor } from '../src/liveActivity/content';
+import { liveActivityStateFor, liveActivityText } from '../src/liveActivity/content';
+import { setLanguagePreference } from '../src/i18n/language';
 import {
   decideUpdate,
   HEARTBEAT_INTERVAL_MS,
@@ -214,11 +215,20 @@ describe('Live Activity content', () => {
     expect(state).toEqual({ symbol: 'mappin.circle.fill', instruction: 'You’ve arrived' });
   });
 
-  it('carries the fixed captions', () => {
-    expect(LIVE_ACTIVITY_TEXT).toEqual({
+  it('carries the fixed captions, in the language in use', () => {
+    expect(liveActivityText()).toEqual({
       arrivalLabel: 'Arrival',
       staleText: 'Open Sightroute to continue',
     });
+    setLanguagePreference('es');
+    try {
+      expect(liveActivityText()).toEqual({
+        arrivalLabel: 'Llegada',
+        staleText: 'Abre Sightroute para continuar',
+      });
+    } finally {
+      setLanguagePreference('en');
+    }
   });
 });
 
