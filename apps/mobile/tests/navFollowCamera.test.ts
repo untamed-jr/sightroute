@@ -116,4 +116,19 @@ describe('createZoomFollower', () => {
     }
     expect(zoom).toBe(FOLLOW_ZOOM_TOWN);
   });
+
+  it('with Reduce Motion, holds its step while the speed jitters around a boundary', () => {
+    // Find a speed where the speed zoom sits halfway between two whole steps.
+    let boundary = TOWN_SPEED_MPS;
+    while (speedZoom(boundary) % 1 > 0.5 || speedZoom(boundary) % 1 === 0) boundary += 0.05;
+    const follower = createZoomFollower();
+    const zooms = new Set<number>();
+    for (let t = 0; t < 30; t++) {
+      const jitter = t % 2 === 0 ? -0.6 : 0.6;
+      zooms.add(follower.next({ speedMps: boundary + jitter, reduceMotion: true }, t * 1000));
+    }
+    expect(zooms.size).toBe(1);
+    // A clear change of speed still changes the step.
+    expect(follower.next({ speedMps: 40, reduceMotion: true }, 31_000)).toBe(FOLLOW_ZOOM_HIGHWAY);
+  });
 });

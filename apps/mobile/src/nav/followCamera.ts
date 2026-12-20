@@ -20,6 +20,11 @@ export const FOLLOW_ZOOM_TURN = 17.75;
 export const MAX_ZOOM_RATE_PER_SECOND = 0.6;
 /** Reduce Motion: zoom moves in whole steps of this size, so it changes rarely. */
 export const REDUCED_ZOOM_STEP = 1;
+/**
+ * Reduce Motion: how far past the halfway point between two steps the speed zoom must go before
+ * the map changes step, so speed jitter near a boundary can't flip it back and forth.
+ */
+export const REDUCED_ZOOM_HYSTERESIS = 0.25;
 
 /** Maneuvers that don't need a closer look: carrying on, or the start of the trip. */
 const NO_TURN_ZOOM: ReadonlySet<ManeuverType> = new Set(['straight', 'depart', 'other']);
@@ -106,7 +111,12 @@ export function createZoomFollower(): ZoomFollower {
   let last: { zoom: number; at: number } | null = null;
   return {
     next(input, nowMs) {
-      const target = followZoom(input);
+      let target = followZoom(input);
+      if (input.reduceMotion && last && Number.isInteger(last.zoom / REDUCED_ZOOM_STEP)) {
+        // Stay on the current step until the speed zoom is clearly nearer another one.
+        const away = Math.abs(speedZoom(input.speedMps) - last.zoom);
+        if (away < REDUCED_ZOOM_STEP / 2 + REDUCED_ZOOM_HYSTERESIS) target = last.zoom;
+      }
       const zoom = stepZoom(last?.zoom, target, last ? nowMs - last.at : 0, input.reduceMotion);
       last = { zoom, at: nowMs };
       return zoom;
