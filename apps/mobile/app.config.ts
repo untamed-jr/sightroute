@@ -22,6 +22,13 @@ const withoutBackgroundFetch: ConfigPlugin = (cfg) =>
     return mod;
   });
 
+/**
+ * CarPlay is built in only when `SIGHTROUTE_CARPLAY=1`. The flag adds Apple's CarPlay navigation
+ * entitlement, and a build that carries it fails to sign unless the provisioning profile has the
+ * entitlement too. Off by default until that profile is regenerated (docs/carplay.md).
+ */
+const CARPLAY_ENABLED = process.env.SIGHTROUTE_CARPLAY === '1';
+
 // The project on expo.dev, owned by the sightroute organization. EAS_PROJECT_ID overrides it
 // for a fork that builds under its own Expo account.
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || '00832563-e4f9-4717-92fe-c7fba3a1d3c6';
@@ -114,6 +121,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ],
       '@maplibre/maplibre-react-native',
       ['expo-build-properties', { ios: { deploymentTarget: '16.4' } }],
+      // Entitlement, CarPlay scene and scene delegate, all or nothing.
+      ...(CARPLAY_ENABLED ? ['./plugins/withCarPlay.cjs'] : []),
     ],
     experiments: { typedRoutes: true },
     extra: {

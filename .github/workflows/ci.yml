@@ -129,21 +129,67 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
-      # swift-format ships with Xcode; config in .swift-format.
+      # swift-format ships with Xcode; config in .swift-format. A failure is reported at the end
+      # of the job, so a formatting slip doesn't hide compile errors (the build takes 25 minutes).
       - name: swift-format lint
-        run: xcrun swift-format lint --strict --recursive apps/mobile/modules
+        id: swift_format
+        run: |
+          if ! xcrun swift-format lint --strict --recursive apps/mobile/modules; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            # The fix, ready to apply.
+            find apps/mobile/modules -name '*.swift' -print0 | while IFS= read -r -d '' file; do
+              xcrun swift-format format "$file" | diff -u "$file" - || true
+            done
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # With CarPlay on, so the CarPlay scene delegate (added to the app target by
+      # plugins/withCarPlay.cjs) is compiled too. The CarPlay module itself is always built.
       - run: npx expo prebuild --platform ios
         working-directory: apps/mobile
+        env:
+          SIGHTROUTE_CARPLAY: '1'
       - name: Build for the simulator
         working-directory: apps/mobile/ios
         run: |
-          set -o pipefail
+          log="$RUNNER_TEMP/xcodebuild.log"
+          status=0
           xcodebuild -workspace Sightroute.xcworkspace -scheme Sightroute \
             -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 200
+            CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || status=$?
+          # Every compiler error, then warnings from the app's own Swift, then the end of the log.
+          grep -E "error:|\*\* BUILD" "$log" | sort -u | head -n 200 || true
+          grep -E "(modules/(carplay|fold-posture)|CarPlaySceneDelegate).*warning:" "$log" \
+            | sort -u | head -n 100 || true
+          tail -n 60 "$log"
+          exit "$status"
+      - name: Fail if swift-format found problems
+        if: ${{ steps.swift_format.outputs.failed == 'true' }}
+        run: |
+          echo "::error::swift-format lint failed; the diff is in the lint step's log."
+          exit 1
+
+  # TEMPORARY: prints the CarPlay SDK headers, to write Swift against the real declarations.
+  carplay-headers:
+    name: CarPlay SDK headers (temporary)
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - name: Print headers
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          dir="$sdk/System/Library/Frameworks/CarPlay.framework/Headers"
+          ls "$dir"
+          for h in CPMapTemplate CPNavigationSession CPManeuver CPNavigationAlert CPTrip \
+            CPTravelEstimates CPSearchTemplate CPListTemplate CPListItem CPListSection \
+            CPInterfaceController CPAlertTemplate CPAlertAction CPBarButton CPMapButton \
+            CPTemplateApplicationScene CPTemplate CPRouteInformation; do
+            echo "===== $h.h"
+            grep -vE '^\s*(/\*|\*|//)' "$dir/$h.h" | grep -v '^\s*$' || true
+          done

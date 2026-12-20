@@ -1,0 +1,8 @@
+{
+  "name": "sightroute-carplay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module: CarPlay navigation templates (map, search, lists, trip previews, guidance and alerts) driven from JavaScript.",
+  "main": "index.ts",
+  "license": "Apache-2.0"
+}
