@@ -49,6 +49,7 @@ export function usePlannedRoutes(
   const avoidTolls = useSettings((s) => s.avoidTolls);
   const avoidHighways = useSettings((s) => s.avoidHighways);
   const avoidFerries = useSettings((s) => s.avoidFerries);
+  const speedLimits = useSettings((s) => s.showSpeedLimit);
 
   const injectedIndex = 'index' in deps;
   const index = injectedIndex ? (deps.index ?? null) : camera.index;
@@ -81,7 +82,7 @@ export function usePlannedRoutes(
       cacheIndex.current = index;
     }
     const roadAvoids = roadAvoidsOf({ avoidTolls, avoidHighways, avoidFerries });
-    const key = `${destId}|${destLat},${destLon}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}`;
+    const key = `${destId}|${destLat},${destLon}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}`;
     const cached = cache.current.get(key);
     if (cached) {
       setState({ data: cached, loading: false });
@@ -99,7 +100,7 @@ export function usePlannedRoutes(
         index,
         units,
         avoidEnforcement,
-        speedLimits: useSettings.getState().showSpeedLimit,
+        speedLimits,
         roadAvoids,
         signal: controller.signal,
         provider: parts.current.provider,
@@ -128,6 +129,7 @@ export function usePlannedRoutes(
     avoidTolls,
     avoidHighways,
     avoidFerries,
+    speedLimits,
     units,
     index,
     indexLoading,

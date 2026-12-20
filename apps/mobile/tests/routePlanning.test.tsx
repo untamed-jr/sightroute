@@ -155,6 +155,21 @@ describe('usePlannedRoutes', () => {
     expect(route.mock.calls[0]![0].avoid).toEqual(['tolls', 'highways', 'ferries']);
   });
 
+  it('re-plans with speed limits when the speed limit sign is turned on', async () => {
+    useSettings.getState().set({ showSpeedLimit: false });
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, true, d));
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+    expect(route.mock.calls[0]![0].speedLimits).toBeFalsy();
+
+    route.mockClear();
+    await act(async () => useSettings.getState().set({ showSpeedLimit: true }));
+    await waitFor(() => expect(route).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(route.mock.calls[0]![0].speedLimits).toBe(true);
+  });
+
   it('sends no avoid list when every Route option is off', async () => {
     const { provider, route } = fakeProvider();
     const d = deps(provider);
