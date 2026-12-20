@@ -216,8 +216,11 @@ export interface CameraLayerStyles {
   /** A halo under the camera being alerted. */
   cameraHighlight: CircleLayerSpecification['paint'];
   cameraGlyph: SymbolLayerSpecification['layout'];
-  /** Set only while the pins fade in over the heat map. */
-  cameraGlyphPaint: SymbolLayerSpecification['paint'];
+  /**
+   * Paint of the glyphs and of the shape-coded pins: fading in over the heat map, or fully
+   * shown (`icon-opacity` 1).
+   */
+  cameraGlyphPaint: NonNullable<SymbolLayerSpecification['paint']>;
   wedge: FillLayerSpecification['paint'];
   wedgeOutline: LineLayerSpecification['paint'];
   clusterFilter: ExpressionSpecification;
@@ -296,8 +299,10 @@ export function cameraLayerStyles(
 ): CameraLayerStyles {
   const fade = options.fadeIn;
   const shapedPins = options.shapedPins ?? false;
+  // Every faded key is always present, set to its full value without the fade: MapLibre React
+  // Native applies only the paint keys it is given, so a key left out when the heat map is turned
+  // off would keep the fade until the map is remounted (as `NO_GLOW` does for the glow).
   const shown = (opacity: number) => fadeIn(fade, opacity) ?? opacity;
-  const fadeProps = (key: string) => (fade ? { [key]: fadeIn(fade, 1) } : {});
   const markerStroke = colors.pinRing;
   // The spec's red-light pins wear a white ring in both looks.
   const pinRing: ExpressionSpecification = [
@@ -316,7 +321,7 @@ export function cameraLayerStyles(
       'circle-radius': ['step', ['get', 'n'], 15, 10, 18, 100, 22, 1000, 27],
       'circle-stroke-color': markerStroke,
       'circle-stroke-width': 2,
-      ...fadeProps('circle-stroke-opacity'),
+      'circle-stroke-opacity': shown(1),
     },
     clusterLabel: {
       layout: {
@@ -328,7 +333,7 @@ export function cameraLayerStyles(
       },
       paint: {
         'text-color': byType(colors.onCamera, colors.onAccent, CLUSTER_TYPE),
-        ...fadeProps('text-opacity'),
+        'text-opacity': shown(1),
       },
     },
     cameraCircle: {
@@ -336,8 +341,8 @@ export function cameraLayerStyles(
       'circle-radius': radiusByZoom(1),
       'circle-stroke-color': pinRing,
       'circle-stroke-width': PIN_STROKE,
-      ...fadeProps('circle-opacity'),
-      ...fadeProps('circle-stroke-opacity'),
+      'circle-opacity': shown(1),
+      'circle-stroke-opacity': shown(1),
     },
     cameraCircleLayout: { visibility: shapedPins ? 'none' : 'visible' },
     cameraShape: {
@@ -369,7 +374,8 @@ export function cameraLayerStyles(
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
     },
-    cameraGlyphPaint: fade ? { 'icon-opacity': fadeIn(fade, 1) } : undefined,
+    // Also the shaped pins' paint.
+    cameraGlyphPaint: { 'icon-opacity': shown(1) },
     wedge: {
       'fill-color': typeColor(colors, ['get', 'type']),
       'fill-opacity': 0.22,

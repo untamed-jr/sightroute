@@ -138,6 +138,12 @@ describe('shape-coded pin styles', () => {
     expect(styles.cameraCircle?.['circle-opacity']).toBeDefined();
   });
 
+  it('shows shaped pins fully once the heat map is turned off', () => {
+    // The shape layer shares the glyphs' paint: without the fade it must say 1, not nothing.
+    const styles = cameraLayerStyles(colors.light, 'light', { shapedPins: true });
+    expect(styles.cameraGlyphPaint).toEqual({ 'icon-opacity': 1 });
+  });
+
   it('sizes the shapes so the speed pin matches the round pin at every zoom', () => {
     const styles = cameraLayerStyles(colors.light, 'light', { shapedPins: true });
     const size = styles.cameraShape?.['icon-size'] as unknown[];

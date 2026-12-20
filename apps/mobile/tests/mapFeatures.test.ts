@@ -346,10 +346,28 @@ describe('camera density heat map', () => {
         1,
       ]);
       expect((pins.clusterCircle?.['circle-opacity'] as unknown[])[4]).toBe(0);
-      // Without the heat map the pins are as before.
-      expect(
-        cameraLayerStyles(colors[scheme], scheme).cameraCircle?.['circle-opacity'],
-      ).toBeUndefined();
+      // Without the heat map the pins are fully shown, with every faded key set back to 1:
+      // MapLibre React Native only applies the paint keys that are present, so a key left out
+      // would keep the fade until the map is remounted.
+      const plain = cameraLayerStyles(colors[scheme], scheme);
+      expect(plain.cameraCircle).toMatchObject({ 'circle-opacity': 1, 'circle-stroke-opacity': 1 });
+      expect(plain.clusterCircle).toMatchObject({
+        'circle-opacity': 0.92,
+        'circle-stroke-opacity': 1,
+      });
+      expect(plain.clusterLabel.paint).toMatchObject({ 'text-opacity': 1 });
+      expect(plain.cameraGlyphPaint).toEqual({ 'icon-opacity': 1 });
+      if (scheme === 'dark') expect(plain.cameraGlow).toMatchObject({ 'circle-opacity': 0.45 });
+      // Every key the fade sets is present without it too.
+      const faded = cameraLayerStyles(colors[scheme], scheme, { fadeIn: HEAT_FADE });
+      for (const part of ['cameraCircle', 'clusterCircle', 'cameraGlyphPaint'] as const) {
+        expect(Object.keys(plain[part] ?? {}).sort()).toEqual(
+          Object.keys(faded[part] ?? {}).sort(),
+        );
+      }
+      expect(Object.keys(plain.clusterLabel.paint ?? {}).sort()).toEqual(
+        Object.keys(faded.clusterLabel.paint ?? {}).sort(),
+      );
     },
   );
 });
