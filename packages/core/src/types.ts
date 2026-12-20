@@ -79,6 +79,11 @@ export interface Route {
   speedLimits?: SpeedLimitSpan[];
 }
 
+/** Road features a route can avoid, set in Settings → Route options. */
+export type RoadAvoid = 'tolls' | 'highways' | 'ferries';
+
+export const ROAD_AVOIDS: readonly RoadAvoid[] = ['tolls', 'highways', 'ferries'];
+
 export interface RouteRequest {
   origin: LatLng;
   /**
@@ -90,6 +95,11 @@ export interface RouteRequest {
   destination: LatLng;
   via?: LatLng[];
   excludeLocations?: LatLng[];
+  /**
+   * Road features to avoid. Routers treat these as strong preferences: with no other road, the
+   * route still uses them.
+   */
+  avoid?: RoadAvoid[];
   alternates?: number;
   units?: Units;
   /**

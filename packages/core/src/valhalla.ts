@@ -3,6 +3,7 @@ import type {
   LatLng,
   Maneuver,
   ManeuverType,
+  RoadAvoid,
   Route,
   RouteRequest,
   SpeedLimitSpan,
@@ -55,11 +56,20 @@ function validHeading(heading: number | undefined): number | null {
   return Math.round(heading) % 360;
 }
 
+/** Valhalla `auto` costing options that, set to 0, avoid each road feature. */
+const AVOID_COSTING: Record<RoadAvoid, string> = {
+  tolls: 'use_tolls',
+  highways: 'use_highways',
+  ferries: 'use_ferry',
+};
+
 /**
  * Builds a Valhalla `/route` request body. Units and language are sent top-level (current Valhalla)
  * and in `directions_options` (older deployments, and what the relay reads for Geoapify). `alternates` is omitted on multipoint routes, which
  * Valhalla doesn't support. A valid `originHeading` goes on the origin as `heading` with
- * {@link ORIGIN_HEADING_TOLERANCE}.
+ * {@link ORIGIN_HEADING_TOLERANCE}. Each road feature in `avoid` becomes
+ * `costing_options.auto.use_tolls` / `use_highways` / `use_ferry` set to 0 (Valhalla's "avoid if
+ * at all possible"); with nothing to avoid, `costing_options` is left out.
  */
 export function buildValhallaRequest(req: RouteRequest): Record<string, unknown> {
   const units = req.units === 'metric' ? 'kilometers' : 'miles';
@@ -90,6 +100,12 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
   }
   // Not a Valhalla option: the relay reads it and asks Geoapify for road details.
   if (req.speedLimits) body.speed_limits = true;
+  const auto: Record<string, number> = {};
+  for (const feature of req.avoid ?? []) {
+    const key = AVOID_COSTING[feature];
+    if (key) auto[key] = 0;
+  }
+  if (Object.keys(auto).length > 0) body.costing_options = { auto };
   return body;
 }
 

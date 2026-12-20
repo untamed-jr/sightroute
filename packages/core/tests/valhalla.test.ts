@@ -98,6 +98,27 @@ describe('buildValhallaRequest', () => {
     expect(body).not.toHaveProperty('alternates');
   });
 
+  it('asks Valhalla to avoid tolls, highways and ferries through auto costing options', () => {
+    const o = { lat: 1, lon: 2 };
+    expect(
+      buildValhallaRequest({ origin: o, destination: o, avoid: ['tolls', 'highways', 'ferries'] })
+        .costing_options,
+    ).toEqual({ auto: { use_tolls: 0, use_highways: 0, use_ferry: 0 } });
+    expect(
+      buildValhallaRequest({ origin: o, destination: o, avoid: ['ferries'] }).costing_options,
+    ).toEqual({ auto: { use_ferry: 0 } });
+  });
+
+  it('leaves costing options out when nothing is avoided', () => {
+    const o = { lat: 1, lon: 2 };
+    expect(buildValhallaRequest({ origin: o, destination: o })).not.toHaveProperty(
+      'costing_options',
+    );
+    expect(buildValhallaRequest({ origin: o, destination: o, avoid: [] })).not.toHaveProperty(
+      'costing_options',
+    );
+  });
+
   it('trims coordinates to 6 decimals', () => {
     const body = buildValhallaRequest({
       origin: { lat: 45.1234567891, lon: -122.9876543219 },
