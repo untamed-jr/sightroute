@@ -46,7 +46,7 @@ export function CameraDetail({ camera, onClose, onReportGone }: CameraDetailProp
             { backgroundColor: colors.camera[camera.type], borderRadius: radius.pill },
           ]}
         >
-          <Icon name={cameraIconName[camera.type]} color="#FFFFFF" size={24} />
+          <Icon name={cameraIconName[camera.type]} color={colors.onCamera[camera.type]} size={24} />
         </View>
         <Text
           style={[typography.heading, styles.flex, { color: colors.text }]}

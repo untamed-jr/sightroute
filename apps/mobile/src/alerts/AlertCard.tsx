@@ -1,10 +1,9 @@
-import { formatDistance, spokenDistance, type CameraType, type Units } from '@sightroute/core';
+import { formatDistance, spokenDistance, type Units } from '@sightroute/core';
 import { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { cameraIconName, Icon } from '../components/Icon';
 import { navStrings } from '../i18n/nav';
-import { palette } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ActiveAlert } from './useCameraAlerts';
 
@@ -13,16 +12,6 @@ export interface AlertCardProps {
   units: Units;
   onDismiss: () => void;
 }
-
-/**
- * Text and icon color on each camera color. White on amber is unreadable, so speed cameras use
- * the dark ink; the card's text is all "large text" (bold, 19 pt and up) for WCAG AA.
- */
-const inkOn: Record<CameraType, string> = {
-  alpr: palette.white,
-  red_light: palette.white,
-  speed: palette.darkBackground,
-};
 
 /** A swipe this far in any direction dismisses the card. */
 const SWIPE_DISMISS_POINTS = 36;
@@ -36,7 +25,9 @@ export function AlertCard({ alert, units, onDismiss }: AlertCardProps) {
   const { colors, radius, spacing } = useTheme();
   const { camera, distanceMeters } = alert;
   const name = navStrings.cameraNames[camera.type];
-  const ink = inkOn[camera.type];
+  // The theme's ink for this camera color; the card's text is all "large text" (bold, 19 pt and
+  // up) for WCAG AA.
+  const ink = colors.onCamera[camera.type];
 
   // Announce once per camera, with the distance at that moment.
   useEffect(() => {

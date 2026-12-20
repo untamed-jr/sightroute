@@ -34,8 +34,8 @@ function lines(routes: readonly Route[]): FeatureCollection<LineString, { id: st
 
 /** Route lines for route preview and navigation, with the cameras on the selected route. */
 export function RouteLayer({ routes, selectedId, hits, onPressRoute }: RouteLayerProps) {
-  const { colors, scheme } = useTheme();
-  const styles = useMemo(() => routeLayerStyles(colors, scheme), [colors, scheme]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => routeLayerStyles(colors), [colors]);
   const selected = useMemo(
     () => lines(routes.filter((r) => r.id === selectedId)),
     [routes, selectedId],

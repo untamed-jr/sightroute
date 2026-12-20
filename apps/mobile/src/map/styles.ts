@@ -45,18 +45,26 @@ export const CAMERA_GLYPHS: Record<CameraType, number> = {
   /* eslint-enable @typescript-eslint/no-require-imports */
 };
 
-function typeColor(colors: ThemeColors, key: ExpressionSpecification): ExpressionSpecification {
+function byType(
+  values: Record<CameraType, string>,
+  fallback: string,
+  key: ExpressionSpecification,
+): ExpressionSpecification {
   return [
     'match',
     key,
     'alpr',
-    colors.camera.alpr,
+    values.alpr,
     'speed',
-    colors.camera.speed,
+    values.speed,
     'red_light',
-    colors.camera.red_light,
-    colors.accent,
+    values.red_light,
+    fallback,
   ];
+}
+
+function typeColor(colors: ThemeColors, key: ExpressionSpecification): ExpressionSpecification {
+  return byType(colors.camera, colors.accent, key);
 }
 
 /** Clusters (native) and grid counts (precomputed) both carry a count above 1 in `n`. */
@@ -146,7 +154,7 @@ export function cameraLayerStyles(colors: ThemeColors): CameraLayerStyles {
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': '#FFFFFF' },
+      paint: { 'text-color': byType(colors.onCamera, colors.onAccent, CLUSTER_TYPE) },
     },
     cameraCircle: {
       'circle-color': typeColor(colors, ['get', 'type']),
@@ -186,20 +194,20 @@ export interface RouteLayerStyles {
   lineLayout: LineLayerSpecification['layout'];
 }
 
-/** Route lines: the selected route in the accent color over a casing, alternates muted. */
-export function routeLayerStyles(colors: ThemeColors, scheme: ColorScheme): RouteLayerStyles {
+/** Route lines: the selected route in the route color over a casing, alternates muted. */
+export function routeLayerStyles(colors: ThemeColors): RouteLayerStyles {
   return {
     lineLayout: { 'line-cap': 'round', 'line-join': 'round' },
     casing: {
-      'line-color': scheme === 'dark' ? '#0B3D31' : '#FFFFFF',
+      'line-color': colors.routeCasing,
       'line-width': ['interpolate', ['linear'], ['zoom'], 8, 7, 16, 14],
     },
     selected: {
-      'line-color': colors.accent,
+      'line-color': colors.route,
       'line-width': ['interpolate', ['linear'], ['zoom'], 8, 4, 16, 9],
     },
     alternate: {
-      'line-color': scheme === 'dark' ? '#5B6B7A' : '#9AA7B4',
+      'line-color': colors.routeAlternate,
       'line-width': ['interpolate', ['linear'], ['zoom'], 8, 3, 16, 7],
       'line-opacity': 0.9,
     },

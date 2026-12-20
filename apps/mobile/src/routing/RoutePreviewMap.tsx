@@ -98,7 +98,7 @@ export function RoutePreviewMap({
       : { center: coords(destination), zoom: 13, padding, duration: 600, easing: 'ease' };
   }, [routes, destination, top, bottom, left, right, spacing.md]);
 
-  const casing = scheme === 'dark' ? '#0B0F14' : '#FFFFFF';
+  const casing = colors.background;
 
   return (
     <View style={styles.fill} accessibilityLabel={routingStrings.route.mapLabel}>

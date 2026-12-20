@@ -144,9 +144,9 @@ export default function SearchScreen() {
                 minHeight: minTouchTarget,
                 paddingHorizontal: spacing.sm,
                 borderRadius: radius.pill,
-                borderColor: selected ? colors.accent : colors.border,
+                borderColor: selected ? colors.accentStrong : colors.border,
                 backgroundColor: selected
-                  ? colors.accent
+                  ? colors.accentStrong
                   : pressed
                     ? colors.surfaceRaised
                     : colors.surface,

@@ -140,7 +140,11 @@ export function NearbyPanel({
               ]}
             >
               <View style={[styles.dot, { backgroundColor: colors.camera[item.camera.type] }]}>
-                <Icon name={cameraIconName[item.camera.type]} color="#FFFFFF" size={18} />
+                <Icon
+                  name={cameraIconName[item.camera.type]}
+                  color={colors.onCamera[item.camera.type]}
+                  size={18}
+                />
               </View>
               <View style={styles.flex}>
                 <Text style={[typography.body, { color: colors.text }]}>{typeName}</Text>

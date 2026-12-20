@@ -2,24 +2,29 @@ import type { CameraType } from '@sightroute/core';
 
 export type ColorScheme = 'light' | 'dark';
 
-/** Brand palette from the v0.1 plan. Change these only together with the plan. */
+/**
+ * Fixed colors used outside the theme: the location puck, the Android trip notification and
+ * the alert red. The Daylight blue is the brand accent; Night drive's teal is `colors.dark.accent`.
+ */
 export const palette = {
-  accent: '#1F8A70',
+  accent: '#2F7BF6',
   alert: '#E5484D',
-  speed: '#F5A524',
-  redLight: '#E5484D',
-  alpr: '#7C5CFF',
-  darkBackground: '#0B0F14',
-  lightBackground: '#FFFFFF',
   white: '#FFFFFF',
 } as const;
 
-/** Marker / chip color for each camera type. Same in light and dark. */
-export const cameraColors: Record<CameraType, string> = {
-  alpr: palette.alpr,
-  speed: palette.speed,
-  red_light: palette.redLight,
+/**
+ * Pin and chip color for each camera type, per look. Within a look the three differ in
+ * lightness, not only hue: plate readers orange (amber at night), speed violet, red-light red.
+ */
+export const cameraColors: Record<ColorScheme, Record<CameraType, string>> = {
+  light: { alpr: '#F2641F', speed: '#7C5CFF', red_light: '#D92D2D' },
+  dark: { alpr: '#FFB020', speed: '#A78BFA', red_light: '#FF5C6C' },
 };
+
+/** Near-black ink for text and icons on the light camera colors. */
+const CAMERA_INK_LIGHT = '#1C1C1E';
+/** Navy ink for text and icons on Night drive's bright camera colors. */
+const CAMERA_INK_DARK = '#0E1520';
 
 export interface ThemeColors {
   /** Screen background. */
@@ -35,7 +40,12 @@ export interface ThemeColors {
   accent: string;
   /** Accent used as text or icon on `background` (tuned for WCAG AA contrast). */
   accentText: string;
-  /** Text and icons on an `accent` fill. */
+  /**
+   * Accent fill for small (body-size) text in `onAccent`, such as a selected chip. `accent` itself
+   * only carries large text (19 pt bold labels) and icons.
+   */
+  accentStrong: string;
+  /** Text and icons on an `accent` or `accentStrong` fill. */
   onAccent: string;
   alert: string;
   /** Alert color used as text on `background`/`surface` (tuned for WCAG AA contrast). */
@@ -44,41 +54,75 @@ export interface ThemeColors {
   onAlert: string;
   /** Scrim behind sheets. */
   overlay: string;
+  /** The selected route line. */
+  route: string;
+  /** The border drawn under the route line. */
+  routeCasing: string;
+  /** Alternate routes, drawn muted under the selected one. */
+  routeAlternate: string;
+  /** The turn banner during a trip. */
+  banner: string;
+  bannerText: string;
+  bannerSubtext: string;
+  /** The ring around camera pins on the map. */
+  pinRing: string;
   camera: Record<CameraType, string>;
+  /** Text and icons on each camera color: whichever of white or ink reads better. */
+  onCamera: Record<CameraType, string>;
 }
 
+/** Night drive: navy glass. */
 const dark: ThemeColors = {
-  background: palette.darkBackground,
-  surface: '#151B23',
-  surfaceRaised: '#1E2630',
-  border: '#2A3440',
-  text: '#F2F5F8',
-  textSecondary: '#A7B1BC',
-  accent: palette.accent,
-  accentText: '#34B892',
-  onAccent: palette.white,
+  background: '#0E1520',
+  surface: '#111925',
+  surfaceRaised: '#1A2433',
+  border: '#263246',
+  text: '#EAF0F7',
+  textSecondary: '#A3B1C4',
+  accent: '#3BE3C3',
+  accentText: '#3BE3C3',
+  accentStrong: '#3BE3C3',
+  onAccent: '#06201B',
   alert: palette.alert,
   alertText: '#FF7A7E',
   onAlert: palette.white,
   overlay: 'rgba(0, 0, 0, 0.6)',
-  camera: cameraColors,
+  route: '#3BE3C3',
+  routeCasing: '#0B3B36',
+  routeAlternate: '#5B6B7A',
+  banner: '#111925',
+  bannerText: '#EAF0F7',
+  bannerSubtext: '#A3B1C4',
+  pinRing: '#1B2230',
+  camera: cameraColors.dark,
+  onCamera: { alpr: CAMERA_INK_DARK, speed: CAMERA_INK_DARK, red_light: CAMERA_INK_DARK },
 };
 
+/** Daylight: white rounded cards and a dark navy turn banner. */
 const light: ThemeColors = {
-  background: palette.lightBackground,
-  surface: '#F4F6F8',
-  surfaceRaised: '#E8ECF0',
-  border: '#DCE1E6',
-  text: palette.darkBackground,
-  textSecondary: '#4A5562',
+  background: '#FFFFFF',
+  surface: '#F1F2F4',
+  surfaceRaised: '#E6E8EC',
+  border: '#E2E4E8',
+  text: '#1C1C1E',
+  textSecondary: '#5B5B61',
   accent: palette.accent,
-  accentText: '#17735D',
+  accentText: '#1E63D6',
+  accentStrong: '#1E63D6',
   onAccent: palette.white,
   alert: palette.alert,
   alertText: '#C4252B',
   onAlert: palette.white,
   overlay: 'rgba(11, 15, 20, 0.4)',
-  camera: cameraColors,
+  route: palette.accent,
+  routeCasing: '#FFFFFF',
+  routeAlternate: '#9AA7B4',
+  banner: '#14213D',
+  bannerText: '#FFFFFF',
+  bannerSubtext: '#C9D3E6',
+  pinRing: '#FFFFFF',
+  camera: cameraColors.light,
+  onCamera: { alpr: CAMERA_INK_LIGHT, speed: palette.white, red_light: palette.white },
 };
 
 export const colors: Record<ColorScheme, ThemeColors> = { dark, light };
@@ -95,7 +139,7 @@ export const spacing = {
 
 export const radius = {
   /** Default corner radius for cards, buttons and sheets. */
-  md: 14,
+  md: 18,
   /** Fully rounded (pills, round icon buttons). */
   pill: 999,
 } as const;
@@ -113,8 +157,8 @@ export const typography = {
   body: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
   bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
   /**
-   * Button labels. 19 pt bold counts as WCAG "large text", so white on the teal
-   * accent (4.3:1) and on the alert red (3.9:1) meet AA.
+   * Button labels. 19 pt bold counts as WCAG "large text", so white on the Daylight
+   * blue (4.0:1) and on the alert red (3.9:1) meet AA.
    */
   label: { fontSize: 19, lineHeight: 24, fontWeight: '700' },
   caption: { fontSize: 14, lineHeight: 20, fontWeight: '400' },

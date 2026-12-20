@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     width: TILE_ICON,
     height: TILE_ICON,
     borderRadius: TILE_ICON / 2,
-    backgroundColor: 'rgba(31, 138, 112, 0.25)',
+    backgroundColor: 'rgba(47, 123, 246, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
