@@ -100,11 +100,9 @@ describe('ReportFlow', () => {
 });
 
 describe('ParkingOffer', () => {
-  it('saves the destination on the device when accepted', async () => {
+  it('saves the given spot on the device when accepted', async () => {
     useParking.getState().clear();
-    await render(
-      <ParkingOffer destination={{ id: 'd', name: 'Mall', label: 'Mall', lat: 12, lon: 34 }} />,
-    );
+    await render(<ParkingOffer at={{ lat: 12, lon: 34 }} />);
     await fireEvent.press(screen.getByTestId('parking-offer-save'));
     expect(useParking.getState().spot).toMatchObject({ lat: 12, lon: 34 });
     expect(screen.getByTestId('parking-offer-saved')).toBeOnTheScreen();

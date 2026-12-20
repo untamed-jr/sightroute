@@ -1,4 +1,3 @@
-import type { Place } from '@sightroute/core';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -7,8 +6,12 @@ import { reportStrings } from '../i18n/report';
 import { useParking } from '../state/parking';
 import { useTheme } from '../theme/useTheme';
 
-/** On arrival: offer to remember where the car is. Saved on the phone only. */
-export function ParkingOffer({ destination }: { destination: Place }) {
+/**
+ * On arrival: offer to remember where the car is. Saved on the phone only. `at` is where the
+ * car stopped (the last GPS fix), which can be far from a destination's own point, such as a
+ * mall's centre.
+ */
+export function ParkingOffer({ at }: { at: { lat: number; lon: number } }) {
   const { colors, spacing, typography } = useTheme();
   const [saved, setSaved] = useState(false);
   const p = reportStrings.parking;
@@ -34,7 +37,7 @@ export function ParkingOffer({ destination }: { destination: Place }) {
         icon="pin"
         variant="secondary"
         onPress={() => {
-          useParking.getState().save({ lat: destination.lat, lon: destination.lon });
+          useParking.getState().save({ lat: at.lat, lon: at.lon });
           setSaved(true);
         }}
         testID="parking-offer-save"

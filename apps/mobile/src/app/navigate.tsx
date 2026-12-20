@@ -454,7 +454,7 @@ function TripView({
           onDone={leave}
           footer={
             summary.outcome === 'arrived' && nav.destination ? (
-              <ParkingOffer destination={nav.destination} />
+              <ParkingOffer at={nav.fix ?? nav.destination} />
             ) : null
           }
         />
@@ -483,7 +483,7 @@ function TripView({
                 {navStrings.arrived.body(nav.destination.name)}
               </Text>
             ) : null}
-            {nav.destination ? <ParkingOffer destination={nav.destination} /> : null}
+            {nav.destination ? <ParkingOffer at={nav.fix ?? nav.destination} /> : null}
             <Button label={navStrings.arrived.done} onPress={leave} testID="arrived-done" />
           </View>
         </View>

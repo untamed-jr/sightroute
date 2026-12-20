@@ -7,6 +7,7 @@ import NavigateScreen from '../src/app/navigate';
 import { mapStrings } from '../src/i18n/map';
 import { drivingStrings } from '../src/i18n/driving';
 import { navStrings } from '../src/i18n/nav';
+import { useParking } from '../src/state/parking';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
 import { colors, radius } from '../src/theme/tokens';
@@ -223,6 +224,12 @@ describe('navigate screen', () => {
     );
     expect(screen.getByTestId('parking-offer')).toBeOnTheScreen();
     expect(mockLocation.started).toBe(false);
+
+    // The spot saved is where the car stopped, not the destination's own point.
+    useParking.getState().clear();
+    await fireEvent.press(screen.getByTestId('parking-offer-save'));
+    const arrivedAt = fixAt(1985);
+    expect(useParking.getState().spot).toMatchObject({ lat: arrivedAt.lat, lon: arrivedAt.lon });
     expect(useTrip.getState().destination).toBeUndefined();
 
     await fireEvent.press(screen.getByTestId('arrived-done'));
