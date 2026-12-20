@@ -170,7 +170,9 @@ export interface RouteUrlResult {
  * Builds the Geoapify routing GET for a sanitized Valhalla body:
  * `waypoints=lat,lon|lat,lon`, `mode=drive`, `format=json`, `details=instruction_details`
  * (maneuver types, street names and spoken instructions), `units`, `lang`, and
- * `avoid=location:lat,lon|...` from `exclude_locations`.
+ * `avoid=location:lat,lon|...` from `exclude_locations`. With the app's `speed_limits: true`,
+ * `details` also has `route_details` (road attributes, including speed limits), which costs
+ * Geoapify one more credit per waypoint pair.
  *
  * Not forwarded, because Geoapify has no equivalent: `alternates` (one route per request),
  * `heading` and the other per-waypoint options. `costing_options` never reaches here.
@@ -196,7 +198,11 @@ export function geoapifyRouteUrl(
   const units = routingUnits(body);
   if (units) params.set('units', units);
   params.set('lang', routeLanguage(body));
-  params.set('details', 'instruction_details');
+  // Road details (speed limits) cost one more credit per waypoint pair: only when asked.
+  params.set(
+    'details',
+    body.speed_limits === true ? 'instruction_details,route_details' : 'instruction_details',
+  );
   params.set('format', 'json');
   withKey(url, cfg);
 
@@ -311,7 +317,78 @@ function shapeIndex(v: unknown, last: number): number {
   return Math.min(v as number, last);
 }
 
-function translateLeg(leg: unknown, geometry: unknown, toTripUnits: (d: number) => number): Json {
+/** Posted limits outside this range are treated as unknown, in mph or km/h. */
+const MIN_SPEED_LIMIT = 5;
+const MAX_SPEED_LIMIT = 160;
+
+/**
+ * Speed limits from `route_details` steps as shape-index spans, `{begin_shape_index,
+ * end_shape_index, speed_limit, unit}`, merging neighbours with the same limit. A step without a
+ * plausible `speed_limit` leaves a gap (unknown), never a guessed value.
+ *
+ * Geoapify does not document the unit of `speed_limit`. Its `max_speed` parameter is in mph with
+ * `units=imperial` and km/h with `units=metric`, so the limit is read the same way: mph when the
+ * result's distances are miles, km/h otherwise. Not yet checked against a live response.
+ */
+function legSpeedLimits(steps: Json[], last: number, miles: boolean): Json[] {
+  const unit = miles ? 'mph' : 'km/h';
+  const spans: { begin: number; end: number; limit: number }[] = [];
+  let joinable = false;
+  for (const step of steps) {
+    const { speed_limit: limit, from_index: begin, to_index: end } = step;
+    if (
+      !isFiniteNumber(limit) ||
+      limit < MIN_SPEED_LIMIT ||
+      limit > MAX_SPEED_LIMIT ||
+      !isFiniteNumber(begin) ||
+      !isFiniteNumber(end) ||
+      !Number.isInteger(begin) ||
+      !Number.isInteger(end) ||
+      begin < 0 ||
+      end > last ||
+      end <= begin
+    ) {
+      joinable = false;
+      continue;
+    }
+    const value = Math.round(limit);
+    const previous = spans[spans.length - 1];
+    if (joinable && previous && previous.limit === value && previous.end === begin) {
+      previous.end = end;
+    } else {
+      spans.push({ begin, end, limit: value });
+    }
+    joinable = true;
+  }
+  return spans.map((s) => ({
+    begin_shape_index: s.begin,
+    end_shape_index: s.end,
+    speed_limit: s.limit,
+    unit,
+  }));
+}
+
+/**
+ * With `route_details`, Geoapify splits a leg's steps into road segments, and a segment where no
+ * turn is needed has no `instruction`. Such a step is folded into the maneuver before it, so the
+ * app gets the same maneuvers as without the details.
+ */
+function maneuverGroups(steps: Json[]): Json[][] {
+  const groups: Json[][] = [];
+  steps.forEach((step, i) => {
+    const previous = groups[groups.length - 1];
+    if (i > 0 && previous && !isObject(step.instruction)) previous.push(step);
+    else groups.push([step]);
+  });
+  return groups;
+}
+
+function translateLeg(
+  leg: unknown,
+  geometry: unknown,
+  toTripUnits: (d: number) => number,
+  miles: boolean,
+): Json {
   need(isObject(leg) && Array.isArray(leg.steps), null);
   const l = leg as Json & { steps: unknown[] };
   const shape = legShape(geometry, l);
@@ -319,18 +396,30 @@ function translateLeg(leg: unknown, geometry: unknown, toTripUnits: (d: number) 
   const last = typeof shape === 'string' ? Number.MAX_SAFE_INTEGER : shape.length - 1;
   need(typeof shape === 'string' || shape.length > 0, null);
 
-  const maneuvers = l.steps.map((step, i) => {
+  const steps = l.steps.map((step) => {
     need(isObject(step) && isFiniteNumber(step.distance) && isFiniteNumber(step.time), null);
-    const s = step as Json & { distance: number; time: number };
+    return step as Json & { distance: number; time: number };
+  });
+  const groups = maneuverGroups(steps);
+
+  const maneuvers = groups.map((group, i) => {
+    const s = group[0] as Json & { distance: number; time: number };
+    const tail = group[group.length - 1]!;
     const instruction = isObject(s.instruction) ? s.instruction : {};
     const begin = shapeIndex(s.from_index, last);
+    let distance = 0;
+    let time = 0;
+    for (const step of group) {
+      distance += step.distance as number;
+      time += step.time as number;
+    }
     const m: Json = {
-      type: valhallaManeuverType(instruction.type, i, l.steps.length),
+      type: valhallaManeuverType(instruction.type, i, groups.length),
       instruction: typeof instruction.text === 'string' ? instruction.text : '',
       begin_shape_index: begin,
-      end_shape_index: Math.max(begin, shapeIndex(s.to_index, last)),
-      length: toTripUnits(s.distance),
-      time: s.time,
+      end_shape_index: Math.max(begin, shapeIndex(tail.to_index, last)),
+      length: toTripUnits(distance),
+      time,
     };
     const streets = strings(instruction.streets);
     if (streets.length > 0) m.street_names = streets;
@@ -350,6 +439,8 @@ function translateLeg(leg: unknown, geometry: unknown, toTripUnits: (d: number) 
   if (isFiniteNumber(l.distance) && isFiniteNumber(l.time)) {
     out.summary = { length: toTripUnits(l.distance), time: l.time };
   }
+  const limits = legSpeedLimits(steps, last, miles);
+  if (limits.length > 0) out.speed_limits = limits;
   return out;
 }
 
@@ -357,7 +448,8 @@ function translateLeg(leg: unknown, geometry: unknown, toTripUnits: (d: number) 
  * Turns Geoapify's `format=json` routing result into the Valhalla response core reads: `{ trip,
  * id }`, where `trip` has `status`, `units`, `summary` and `legs` with `maneuvers` and a
  * precision-6 `shape`. Distances follow the result's `distance_units`: miles stay miles (trip
- * `units: "miles"`), meters become kilometers.
+ * `units: "miles"`), meters become kilometers. With `route_details`, a leg also gets
+ * `speed_limits` (see `legSpeedLimits`), which core reads into `Route.speedLimits`.
  *
  * Returns `rejected` with {@link NO_ROUTE_CODE} when there is no route in the result, and
  * `unavailable` for anything it cannot translate, so the app never gets a 200 it can't parse.
@@ -390,7 +482,7 @@ export function geoapifyRouteToValhalla(text: string, id?: string): UpstreamResu
       status: 0,
       status_message: 'Found route between points',
       units: miles ? 'miles' : 'kilometers',
-      legs: r.legs.map((leg, i) => translateLeg(leg, geometry[i], toTripUnits)),
+      legs: r.legs.map((leg, i) => translateLeg(leg, geometry[i], toTripUnits, miles)),
       summary: { length: toTripUnits(r.distance as number), time: r.time },
     };
     return { kind: 'ok', body: JSON.stringify(id === undefined ? { trip } : { trip, id }) };

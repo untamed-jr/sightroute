@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Alert, Text } from 'react-native';
 import { CameraDataStatusRow } from '../components/CameraDataStatusRow';
 import { Card } from '../components/Card';
+import { DrivingSettings } from '../components/DrivingSettings';
 import { cameraIconName } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
 import { Screen } from '../components/Screen';
@@ -137,6 +138,8 @@ export default function SettingsScreen() {
           divider
         />
       </Card>
+
+      <DrivingSettings />
 
       <Card title={s.sections.display} flush>
         <Segmented

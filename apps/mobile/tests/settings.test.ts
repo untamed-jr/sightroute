@@ -38,6 +38,10 @@ describe('settings store', () => {
       avoidEnforcementCameras: false,
       keepAwake: true,
       onboarded: false,
+      puckStyle: 'dot',
+      showSpeedLimit: true,
+      speedingThreshold: 5,
+      speedingChime: false,
     });
   });
 

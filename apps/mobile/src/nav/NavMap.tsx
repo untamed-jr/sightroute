@@ -1,8 +1,12 @@
-import type { Camera as TrafficCamera, CameraType, LatLng, Route } from '@sightroute/core';
+import type {
+  Camera as TrafficCamera,
+  CameraType,
+  LatLng,
+  ManeuverType,
+  Route,
+} from '@sightroute/core';
 import {
   Camera,
-  GeoJSONSource,
-  Layer,
   Map,
   type LngLat,
   type LngLatBounds,
@@ -14,17 +18,17 @@ import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { CameraLayer } from '../map/CameraLayer';
 import { Attribution } from '../map/overlays';
 import { RouteLayer } from '../map/RouteLayer';
+import { PuckLayer } from '../map/PuckLayer';
 import { MAP_STYLE_URLS } from '../map/styles';
-import { palette, type ColorScheme } from '../theme/tokens';
+import { useSettings } from '../state/settings';
+import type { ColorScheme } from '../theme/tokens';
+import { useReduceMotion } from '../theme/useReduceMotion';
+import { useFollowZoom } from './useFollowZoom';
 
 /** The contiguous United States, shown until the first fix arrives. */
 const US_BOUNDS: LngLatBounds = [-124.8, 24.5, -66.9, 49.4];
 
 const FOLLOW_PITCH = 50;
-/** Closer in town, further out at speed so more road is visible. */
-const FOLLOW_ZOOM_TOWN = 17;
-const FOLLOW_ZOOM_HIGHWAY = 15.5;
-const HIGHWAY_SPEED_MPS = 20;
 
 export interface NavMapProps {
   scheme: ColorScheme;
@@ -35,6 +39,9 @@ export interface NavMapProps {
   /** Course over ground, degrees from north. The map turns so this points up. */
   heading?: number;
   speedMps?: number;
+  /** The upcoming maneuver and how far away it is: the map zooms in as a turn comes up. */
+  maneuverType?: ManeuverType;
+  distanceToManeuverMeters?: number;
   /** Cameras to draw (already filtered to the types and area of interest). */
   cameras: readonly TrafficCamera[];
   /** The camera being alerted, drawn larger. */
@@ -87,6 +94,8 @@ export const NavMap = memo(function NavMap({
   position,
   heading,
   speedMps,
+  maneuverType,
+  distanceToManeuverMeters,
   cameras,
   highlightedCameraId,
   following,
@@ -103,21 +112,10 @@ export const NavMap = memo(function NavMap({
     [visibleTypes, cameras],
   );
 
-  const puckData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
-    () => ({
-      type: 'FeatureCollection',
-      features: position
-        ? [
-            {
-              type: 'Feature',
-              properties: {},
-              geometry: { type: 'Point', coordinates: toLngLat(position) },
-            },
-          ]
-        : [],
-    }),
-    [position],
-  );
+  const puckStyle = useSettings((st) => st.puckStyle);
+  const reduceMotion = useReduceMotion();
+  // Wider at speed, closer in town and closer still as a turn comes up.
+  const zoom = useFollowZoom({ speedMps, maneuverType, distanceToManeuverMeters, reduceMotion });
 
   const initialViewState = useMemo(() => {
     const bounds = route ? routeBounds(route) : undefined;
@@ -139,10 +137,7 @@ export const NavMap = memo(function NavMap({
           center: toLngLat(position),
           bearing: heading ?? 0,
           pitch: FOLLOW_PITCH,
-          zoom:
-            speedMps !== undefined && speedMps >= HIGHWAY_SPEED_MPS
-              ? FOLLOW_ZOOM_HIGHWAY
-              : FOLLOW_ZOOM_TOWN,
+          zoom,
           padding: { top: padding?.top ?? 0, bottom: padding?.bottom ?? 0 },
           // Fixes arrive about once a second: glide from one to the next.
           duration: 1000,
@@ -173,29 +168,7 @@ export const NavMap = memo(function NavMap({
           highlightedId={highlightedCameraId}
         />
 
-        <GeoJSONSource id="trip-puck" data={puckData}>
-          <Layer
-            id="trip-puck-halo"
-            type="circle"
-            paint={{
-              'circle-color': palette.accent,
-              'circle-opacity': 0.25,
-              'circle-radius': 20,
-              'circle-pitch-alignment': 'map',
-            }}
-          />
-          <Layer
-            id="trip-puck-dot"
-            type="circle"
-            paint={{
-              'circle-color': palette.accent,
-              'circle-radius': 9,
-              'circle-stroke-color': palette.white,
-              'circle-stroke-width': 3,
-              'circle-pitch-alignment': 'map',
-            }}
-          />
-        </GeoJSONSource>
+        <PuckLayer id="trip-puck" position={position} heading={heading} puckStyle={puckStyle} />
       </Map>
 
       {/* Map data and tiles credit, above the trip bar. */}

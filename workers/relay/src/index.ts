@@ -123,8 +123,11 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       const result = await callUpstream(url, undefined, geoapifyRouteErrorCode);
       return fromUpstream(translated(result, (text) => geoapifyRouteToValhalla(text, id)));
     }
-    case 'valhalla':
-      return fromUpstream(await callUpstream(routeUrl(env), JSON.stringify(body)));
+    case 'valhalla': {
+      // Sightroute's speed-limit flag is not a Valhalla option.
+      const { speed_limits: _speedLimits, ...valhallaBody } = body;
+      return fromUpstream(await callUpstream(routeUrl(env), JSON.stringify(valhallaBody)));
+    }
     default:
       return errorResponse('upstream_unavailable', 502);
   }

@@ -1,5 +1,13 @@
 import { decodePolyline } from './polyline';
-import type { LatLng, Maneuver, ManeuverType, Route, RouteRequest } from './types';
+import type {
+  LatLng,
+  Maneuver,
+  ManeuverType,
+  Route,
+  RouteRequest,
+  SpeedLimitSpan,
+  SpeedUnit,
+} from './types';
 
 const METERS_PER_MILE = 1609.344;
 const METERS_PER_KM = 1000;
@@ -80,6 +88,8 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
   if (req.excludeLocations && req.excludeLocations.length > 0) {
     body.exclude_locations = req.excludeLocations.map(trim6);
   }
+  // Not a Valhalla option: the relay reads it and asks Geoapify for road details.
+  if (req.speedLimits) body.speed_limits = true;
   return body;
 }
 
@@ -144,6 +154,60 @@ function unitFactor(units: unknown): number {
   return units === 'miles' || units === 'mi' ? METERS_PER_MILE : METERS_PER_KM;
 }
 
+/** Posted limits outside this range (in either unit) are treated as unknown. */
+const MIN_SPEED_LIMIT = 5;
+const MAX_SPEED_LIMIT = 160;
+
+const SPEED_UNITS: Record<string, SpeedUnit> = {
+  mph: 'mph',
+  'km/h': 'kmh',
+  kmh: 'kmh',
+  kph: 'kmh',
+};
+
+/**
+ * A leg's `speed_limits` (a Sightroute extension the relay adds; Valhalla's own `/route` has no
+ * such field): `[{ begin_shape_index, end_shape_index, speed_limit, unit }]`, indexes into the
+ * leg's shape and `unit` `"mph"` or `"km/h"`. Entries that are malformed, out of the leg or
+ * implausible are dropped, never failing the route: a missing limit only hides the sign.
+ */
+function parseSpeedLimits(value: unknown, offset: number, legLength: number): SpeedLimitSpan[] {
+  if (!Array.isArray(value)) return [];
+  const out: SpeedLimitSpan[] = [];
+  for (const entry of value) {
+    if (!isObject(entry)) continue;
+    const { begin_shape_index: begin, end_shape_index: end, speed_limit: limit } = entry;
+    const unit = typeof entry.unit === 'string' ? SPEED_UNITS[entry.unit] : undefined;
+    if (
+      !unit ||
+      typeof begin !== 'number' ||
+      typeof end !== 'number' ||
+      typeof limit !== 'number' ||
+      !Number.isInteger(begin) ||
+      !Number.isInteger(end) ||
+      !Number.isFinite(limit) ||
+      begin < 0 ||
+      end <= begin ||
+      end >= legLength ||
+      limit < MIN_SPEED_LIMIT ||
+      limit > MAX_SPEED_LIMIT
+    ) {
+      continue;
+    }
+    const span = {
+      beginShapeIndex: begin + offset,
+      endShapeIndex: end + offset,
+      value: limit,
+      unit,
+    };
+    // Keep them in order and apart; an entry that overlaps the one before is dropped.
+    const prev = out[out.length - 1];
+    if (prev && span.beginShapeIndex < prev.endShapeIndex) continue;
+    out.push(span);
+  }
+  return out;
+}
+
 /** Up to two street names of the longest maneuvers, in route order. */
 function summarize(maneuvers: Maneuver[]): string {
   const byName = new Map<string, { length: number; first: number }>();
@@ -170,6 +234,7 @@ function parseTrip(trip: unknown, id: string): Route {
   const factor = unitFactor(trip.units);
   const shape: LatLng[] = [];
   const maneuvers: Maneuver[] = [];
+  const speedLimits: SpeedLimitSpan[] = [];
 
   for (const leg of trip.legs) {
     if (!isObject(leg) || typeof leg.shape !== 'string' || !Array.isArray(leg.maneuvers)) {
@@ -185,6 +250,10 @@ function parseTrip(trip: unknown, id: string): Route {
     const offset = shape.length === 0 ? 0 : shape.length - 1;
     // A loop, not push(...legShape): a long route has more points than a call can take arguments.
     for (let i = shape.length === 0 ? 0 : 1; i < legShape.length; i++) shape.push(legShape[i]!);
+    for (const span of parseSpeedLimits(leg.speed_limits, offset, legShape.length)) {
+      const prev = speedLimits[speedLimits.length - 1];
+      if (!prev || span.beginShapeIndex >= prev.endShapeIndex) speedLimits.push(span);
+    }
     for (const m of leg.maneuvers) {
       if (!isObject(m)) throw new TypeError(INVALID);
       const maneuver: Maneuver = {
@@ -210,7 +279,7 @@ function parseTrip(trip: unknown, id: string): Route {
   }
   if (shape.length === 0) throw new TypeError(INVALID);
 
-  return {
+  const route: Route = {
     id,
     shape,
     distanceMeters: num(trip.summary.length) * factor,
@@ -218,6 +287,8 @@ function parseTrip(trip: unknown, id: string): Route {
     maneuvers,
     summary: summarize(maneuvers),
   };
+  if (speedLimits.length > 0) route.speedLimits = speedLimits;
+  return route;
 }
 
 /**

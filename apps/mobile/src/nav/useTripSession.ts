@@ -1,12 +1,16 @@
-import type { Fix } from '@sightroute/core';
+import { createSpeedingWatcher, speedingThresholdIn, type Fix } from '@sightroute/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { createRouteAlertFilter } from '../alerts/nearest';
-import { prepareAlertAudio, releaseAlertAudio } from '../alerts/sounds';
+import { playAlertSound, prepareAlertAudio, releaseAlertAudio } from '../alerts/sounds';
 import { useCameraAlerts, type CameraAlerts } from '../alerts/useCameraAlerts';
 import { useCameraIndex } from '../data/useCameraIndex';
+import { avoidTypesFor } from '../routing/cameraSummary';
 import { useSettings } from '../state/settings';
+import { useTrip } from '../state/trip';
 import type { FixContext } from './navigationSession';
+import { speedReadout, type SpeedReadout } from './speedReadout';
+import { createTripTracker, type TripSummary } from './tripSummary';
 import { useTripHub, type TripHost } from './tripHub';
 import { useNavigation, type Navigation } from './useNavigation';
 
@@ -15,6 +19,10 @@ export interface TripSession {
   alerts: CameraAlerts;
   muted: boolean;
   setMuted(muted: boolean): void;
+  /** The speed limit sign's numbers for the latest fix. */
+  speed: SpeedReadout;
+  /** Once the trip has ended or arrived: the summary card's numbers. Never stored. */
+  summary: TripSummary | null;
 }
 
 /**
@@ -31,6 +39,9 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
   const alertSound = useSettings((s) => s.alertSound);
   const alertVoice = useSettings((s) => s.alertVoice);
   const alertHaptics = useSettings((s) => s.alertHaptics);
+  const showSpeedLimit = useSettings((s) => s.showSpeedLimit);
+  const speedingThreshold = useSettings((s) => s.speedingThreshold);
+  const speedingChime = useSettings((s) => s.speedingChime);
 
   const { index } = useCameraIndex();
   const [muted, setMuted] = useState(false);
@@ -50,13 +61,53 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
     (fix: Fix, context: FixContext) => handleAlertFix(fix, routeAlertFilter(context, index)),
     [handleAlertFix, routeAlertFilter, index],
   );
+  // What the trip was planned with, read before navigation starts (arrival clears the plan).
+  const [tracker] = useState(() => {
+    const trip = useTrip.getState();
+    const planned = trip.planned;
+    const privacy =
+      mode === 'route' && trip.privacy && planned?.mode === 'privacy'
+        ? {
+            baselineCameraCount: planned.baselineCameraCount,
+            avoidTypes: avoidTypesFor(useSettings.getState().avoidEnforcementCameras),
+          }
+        : undefined;
+    return createTripTracker(
+      { mode, destinationName: mode === 'route' ? trip.destination?.name : undefined, privacy },
+      Date.now(),
+    );
+  });
   const nav = useNavigation({ mode, index, muted, onFix });
+  // Counted as the trip goes; the same fix is only counted once, so this is safe to repeat.
+  tracker.update(nav, index);
+  const finished = nav.status === 'arrived' || nav.status === 'ended';
+  const outcome = nav.status === 'arrived' ? 'arrived' : 'ended';
+  // Made in the render that ends the trip, so the screen can show it instead of leaving.
+  const summary = useMemo(
+    () => (finished ? tracker.finish(outcome, Date.now()) : null),
+    [finished, outcome, tracker],
+  );
 
   // Audio session for the trip, released when it ends.
   useEffect(() => {
     void prepareAlertAudio();
     return releaseAlertAudio;
   }, []);
+
+  // The speed limit sign, worked out here (the trip's host) so that the chime plays once however
+  // many displays show the trip.
+  const speedNumbers = speedReadout(nav, { units, showSpeedLimit, speedingThreshold });
+  const { limit, speed: currentSpeed, over } = speedNumbers;
+  const speed = useMemo(() => ({ limit, speed: currentSpeed, over }), [limit, currentSpeed, over]);
+  const [speedingWatcher] = useState(createSpeedingWatcher);
+  useEffect(() => {
+    const wentOver = speedingWatcher.update(
+      speed.speed ?? undefined,
+      speed.limit ?? undefined,
+      speedingThresholdIn(speedingThreshold, units),
+    );
+    if (wentOver && speedingChime && !muted) playAlertSound('soft');
+  }, [speed, speedingWatcher, speedingThreshold, units, speedingChime, muted]);
 
   const { alert, dismiss } = alerts;
   useEffect(() => {
@@ -68,9 +119,10 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
       muted,
       setMuted,
       dismissAlert: dismiss,
+      speed,
     });
-  }, [host, mode, nav, alert, muted, dismiss]);
+  }, [host, mode, nav, alert, muted, dismiss, speed]);
   useEffect(() => () => useTripHub.getState().retract(host), [host]);
 
-  return { nav, alerts, muted, setMuted };
+  return { nav, alerts, muted, setMuted, speed, summary };
 }

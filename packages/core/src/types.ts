@@ -50,6 +50,21 @@ export interface Maneuver {
   timeSeconds: number;
 }
 
+/** Unit a speed limit was posted in. */
+export type SpeedUnit = 'mph' | 'kmh';
+
+/**
+ * The posted speed limit along a stretch of a route: from shape point `beginShapeIndex` to
+ * `endShapeIndex` (inclusive, indexes into `Route.shape`). `value` is the number on the sign, in
+ * `unit`. A stretch with no span has no known limit.
+ */
+export interface SpeedLimitSpan {
+  beginShapeIndex: number;
+  endShapeIndex: number;
+  value: number;
+  unit: SpeedUnit;
+}
+
 export interface Route {
   id: string;
   shape: LatLng[];
@@ -57,6 +72,11 @@ export interface Route {
   durationSeconds: number;
   maneuvers: Maneuver[];
   summary: string;
+  /**
+   * Known speed limits along the route, in route order and not overlapping. Absent when the
+   * route was planned without them or the provider knows none.
+   */
+  speedLimits?: SpeedLimitSpan[];
 }
 
 export interface RouteRequest {
@@ -72,6 +92,11 @@ export interface RouteRequest {
   excludeLocations?: LatLng[];
   alternates?: number;
   units?: Units;
+  /**
+   * Ask for the speed limits along the route (`Route.speedLimits`). Through the relay and
+   * Geoapify this costs one more credit per request, so it is opt-in.
+   */
+  speedLimits?: boolean;
 }
 
 export interface RouteProvider {

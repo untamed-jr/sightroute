@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { ActiveAlert } from '../alerts/useCameraAlerts';
+import type { SpeedReadout } from './speedReadout';
 import type { Navigation } from './useNavigation';
 
 /** Which display runs the trip: the phone's trip screen, or the CarPlay map. */
@@ -20,6 +21,8 @@ export interface TripView {
   muted: boolean;
   setMuted(muted: boolean): void;
   dismissAlert(): void;
+  /** The speed limit sign's numbers; absent from hosts that don't work them out. */
+  speed?: SpeedReadout;
 }
 
 export interface TripHubState {

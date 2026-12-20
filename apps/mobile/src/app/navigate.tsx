@@ -19,12 +19,18 @@ import type { ActiveAlert } from '../alerts/useCameraAlerts';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { useCameraIndex } from '../data/useCameraIndex';
+import { drivingStrings } from '../i18n/driving';
 import { navStrings } from '../i18n/nav';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { ManeuverBanner } from '../nav/ManeuverBanner';
+import { SpeedLimitSign } from '../nav/SpeedLimitSign';
+import { TripSummaryCard } from '../nav/TripSummaryCard';
+import type { TripSummary } from '../nav/tripSummary';
+import type { SpeedReadout } from '../nav/speedReadout';
 import { NavMap } from '../nav/NavMap';
+import { shareEta } from '../nav/shareEta';
 import { formatArrivalTime, TripBar, type TripStat } from '../nav/TripBar';
 import { TurnList } from '../nav/TurnList';
 import { useTripHub } from '../nav/tripHub';
@@ -40,6 +46,8 @@ const KEEP_AWAKE_TAG = 'sightroute-trip';
 const CONTROL_SIZE = 56;
 /** How long the note about an unfinished Privacy reroute stays up. */
 const DEGRADED_NOTE_MS = 12_000;
+/** Room kept under the speed limit sign for the map credits. */
+const CREDITS_CLEARANCE = 40;
 
 function leave(): void {
   if (router.canDismiss()) router.dismissTo('/');
@@ -77,6 +85,8 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
       onDismissAlert={trip.alerts.dismiss}
       muted={trip.muted}
       onMuted={trip.setMuted}
+      speed={trip.speed}
+      summary={trip.summary}
     />
   );
 }
@@ -98,6 +108,7 @@ function CarTripScreen() {
       onDismissAlert={view.dismissAlert}
       muted={view.muted}
       onMuted={view.setMuted}
+      speed={view.speed}
     />
   );
 }
@@ -109,9 +120,22 @@ interface TripViewProps {
   onDismissAlert: () => void;
   muted: boolean;
   onMuted: (muted: boolean) => void;
+  /** The speed limit sign's numbers, from the trip's host. */
+  speed?: SpeedReadout;
+  /** Set once the trip this screen runs has ended: shown as a card before leaving. */
+  summary?: TripSummary | null;
 }
 
-function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripViewProps) {
+function TripView({
+  mode,
+  nav,
+  alert,
+  onDismissAlert,
+  muted,
+  onMuted,
+  speed,
+  summary,
+}: TripViewProps) {
   const theme = useTheme();
   const { colors, spacing, typography, radius } = theme;
   const insets = useSafeAreaInsets();
@@ -154,10 +178,11 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
     };
   }, [keepAwake, tripRunning]);
 
-  // Ended by the user: back to the map.
+  // Ended by the user: back to the map, after the trip summary when there is one.
+  const hasSummary = summary != null;
   useEffect(() => {
-    if (nav.status === 'ended') leave();
-  }, [nav.status]);
+    if (nav.status === 'ended' && !hasSummary) leave();
+  }, [nav.status, hasSummary]);
 
   const confirmEnd = useCallback(() => {
     const c = navStrings.endConfirm;
@@ -230,6 +255,8 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
         position={position}
         heading={nav.heading}
         speedMps={nav.fix?.speed}
+        maneuverType={maneuver?.type}
+        distanceToManeuverMeters={nav.progress?.distanceToManeuverMeters}
         cameras={mapCameras}
         highlightedCameraId={alert?.camera.id}
         following={following}
@@ -307,6 +334,21 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
         {alert ? <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} /> : null}
       </View>
 
+      {speed ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.speed,
+            {
+              left: Math.max(insets.left, spacing.sm),
+              bottom: mapBottomCover + spacing.xs + CREDITS_CLEARANCE,
+            },
+          ]}
+        >
+          <SpeedLimitSign readout={speed} units={units} />
+        </View>
+      ) : null}
+
       <View
         pointerEvents="box-none"
         style={[
@@ -327,6 +369,24 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
           onPress={() => onMuted(!muted)}
           testID="mute-button"
         />
+        {mode === 'route' && nav.destination && tripRunning ? (
+          <IconButton
+            icon="share"
+            variant="floating"
+            size={CONTROL_SIZE}
+            accessibilityLabel={drivingStrings.share.button}
+            accessibilityHint={drivingStrings.share.buttonHint}
+            onPress={() => {
+              const destination = nav.destination;
+              if (!destination) return;
+              shareEta(
+                destination,
+                nav.progress?.remainingSeconds ?? nav.route?.durationSeconds ?? 0,
+              );
+            }}
+            testID="share-eta-button"
+          />
+        ) : null}
         {!following ? (
           <IconButton
             icon="locate"
@@ -387,7 +447,18 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]} testID="navigate-screen">
       <AdaptiveShell map={map} panel={panel} />
-      {nav.status === 'arrived' ? (
+      {summary ? (
+        <TripSummaryCard
+          summary={summary}
+          units={units}
+          onDone={leave}
+          footer={
+            summary.outcome === 'arrived' && nav.destination ? (
+              <ParkingOffer destination={nav.destination} />
+            ) : null
+          }
+        />
+      ) : nav.status === 'arrived' ? (
         <View style={[styles.scrim, { backgroundColor: colors.overlay }]}>
           <View
             style={[
@@ -529,6 +600,7 @@ const styles = StyleSheet.create({
   },
   status: { alignSelf: 'center', borderWidth: StyleSheet.hairlineWidth },
   controls: { position: 'absolute', alignItems: 'center' },
+  speed: { position: 'absolute' },
   scrim: {
     position: 'absolute',
     top: 0,

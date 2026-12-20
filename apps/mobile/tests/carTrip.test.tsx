@@ -265,6 +265,33 @@ describe('a trip started in the car', () => {
     expect(useTripHub.getState().view?.nav.status).toBe('active');
   });
 
+  it('starts while the phone still shows the summary of a trip ended there', async () => {
+    planTrip();
+    await render(<CarPlayRoot />);
+    const phone = await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000));
+    await act(async () => useTripHub.getState().view!.nav.end());
+    await settle();
+    expect(screen.getByTestId('trip-summary')).toBeOnTheScreen();
+    expect(mockLocation.started).toBe(false);
+
+    planTrip();
+    await act(async () => useTripHub.getState().startCarTrip());
+    await settle();
+    expect(useTripHub.getState().view).toMatchObject({ host: 'carplay' });
+    expect(useTripHub.getState().view?.nav.status).toBe('active');
+
+    // Done on the old summary, and the screen going away, take nothing from the car's trip.
+    await fireEvent.press(screen.getByTestId('trip-summary-done'));
+    await phone.unmount();
+    await settle();
+    expect(useTripHub.getState().view).toMatchObject({ host: 'carplay' });
+    expect(mockLocation.started).toBe(true);
+    await deliver(fixAt(500));
+    expect(useTripHub.getState().view?.nav.status).toBe('active');
+  });
+
   it('opens the phone’s trip screen when the car starts a trip', async () => {
     await renderHook(() => useCarTripScreen());
     expect(router.push).not.toHaveBeenCalled();
@@ -296,6 +323,9 @@ describe('a trip started on the phone', () => {
     await act(async () => useTripHub.getState().view!.nav.end());
     await settle();
     expect(mockLocation.started).toBe(false);
+    // The phone ran the trip, so it shows the trip summary, then leaves.
+    expect(screen.getByTestId('trip-summary')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('trip-summary-done'));
     expect(router.dismissTo).toHaveBeenCalledWith('/');
     await phone.unmount();
     expect(useTripHub.getState().view).toBeNull();

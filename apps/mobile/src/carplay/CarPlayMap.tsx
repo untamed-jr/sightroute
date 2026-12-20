@@ -1,7 +1,5 @@
 import {
   Camera,
-  GeoJSONSource,
-  Layer,
   Map,
   type CameraProps,
   type CameraRef,
@@ -13,13 +11,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useCameraIndex } from '../data/useCameraIndex';
 import { mapStrings } from '../i18n/map';
 import { CameraLayer } from '../map/CameraLayer';
+import { PuckLayer } from '../map/PuckLayer';
 import { RouteLayer } from '../map/RouteLayer';
 import { MAP_STYLE_URLS } from '../map/styles';
 import { useTripHub } from '../nav/tripHub';
+import { useFollowZoom } from '../nav/useFollowZoom';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
 import { boundsOf } from '../routing/RoutePreviewMap';
 import { useSettings } from '../state/settings';
-import { palette } from '../theme/tokens';
+import { useReduceMotion } from '../theme/useReduceMotion';
 import { pannedCenter } from './mapMoves';
 import { useCarLocation } from './useCarLocation';
 import { useCarPlayUi } from './uiStore';
@@ -29,9 +29,8 @@ const US_CENTER: [number, number] = [-98.5, 39.5];
 const US_ZOOM = 3;
 
 const TRIP_PITCH = 50;
-const TRIP_ZOOM_TOWN = 16.5;
-const TRIP_ZOOM_HIGHWAY = 15;
-const HIGHWAY_SPEED_MPS = 20;
+/** The car's display is further away than the phone: a little wider than the phone's zoom. */
+const CAR_ZOOM_SHIFT = -0.5;
 const BROWSE_ZOOM = 14.5;
 /** Room between the routes of a preview and CarPlay's panels. */
 const PREVIEW_MARGIN = 24;
@@ -67,6 +66,18 @@ export function CarPlayMap() {
   const heading = tripRunning ? nav.heading : undefined;
   const speedMps = tripRunning ? nav.fix?.speed : undefined;
   const route = tripRunning ? nav.route : undefined;
+  const maneuverIndex = nav?.progress?.maneuverIndex ?? -1;
+  const maneuver = route && maneuverIndex >= 0 ? route.maneuvers[maneuverIndex] : undefined;
+  const puckStyle = useSettings((s) => s.puckStyle);
+  const reduceMotion = useReduceMotion();
+  // The phone's follow zoom: wider at speed, closer as a turn comes up.
+  const tripZoom =
+    useFollowZoom({
+      speedMps,
+      maneuverType: maneuver?.type,
+      distanceToManeuverMeters: tripRunning ? nav.progress?.distanceToManeuverMeters : undefined,
+      reduceMotion,
+    }) + CAR_ZOOM_SHIFT;
 
   const cameras = useNearbyCameras(index, position, mapCameraTypes);
 
@@ -134,15 +145,11 @@ export function CarPlayMap() {
     if (!following || !position) return {};
     const center: [number, number] = [position.lon, position.lat];
     if (tripRunning) {
-      const base =
-        speedMps !== undefined && speedMps >= HIGHWAY_SPEED_MPS
-          ? TRIP_ZOOM_HIGHWAY
-          : TRIP_ZOOM_TOWN;
       return {
         center,
         bearing: heading ?? 0,
         pitch: TRIP_PITCH,
-        zoom: base + zoomOffset,
+        zoom: tripZoom + zoomOffset,
         padding,
         // Fixes arrive about once a second: glide from one to the next.
         duration: 1000,
@@ -164,7 +171,7 @@ export function CarPlayMap() {
     following,
     position,
     tripRunning,
-    speedMps,
+    tripZoom,
     heading,
     zoomOffset,
     padding,
@@ -175,22 +182,6 @@ export function CarPlayMap() {
     [previewRoutes, route],
   );
   const selectedId = preview ? preview.selectedId : route?.id;
-
-  const puck = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
-    () => ({
-      type: 'FeatureCollection',
-      features: position
-        ? [
-            {
-              type: 'Feature',
-              properties: {},
-              geometry: { type: 'Point', coordinates: [position.lon, position.lat] },
-            },
-          ]
-        : [],
-    }),
-    [position],
-  );
 
   const showsRoutes = routes.length > 0;
   return (
@@ -222,29 +213,7 @@ export function CarPlayMap() {
           highlightedId={view?.alert?.camera.id}
         />
 
-        <GeoJSONSource id="carplay-puck" data={puck}>
-          <Layer
-            id="carplay-puck-halo"
-            type="circle"
-            paint={{
-              'circle-color': palette.accent,
-              'circle-opacity': 0.25,
-              'circle-radius': 20,
-              'circle-pitch-alignment': 'map',
-            }}
-          />
-          <Layer
-            id="carplay-puck-dot"
-            type="circle"
-            paint={{
-              'circle-color': palette.accent,
-              'circle-radius': 9,
-              'circle-stroke-color': palette.white,
-              'circle-stroke-width': 3,
-              'circle-pitch-alignment': 'map',
-            }}
-          />
-        </GeoJSONSource>
+        <PuckLayer id="carplay-puck" position={position} heading={heading} puckStyle={puckStyle} />
       </Map>
 
       <Text

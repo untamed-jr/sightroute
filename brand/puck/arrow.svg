@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Navigation arrow, pointing to the top (the direction of travel). -->
+  <path d="M24 6 L40.5 44 L24 35 L7.5 44 Z" fill="#000000" fill-opacity="0.2" transform="translate(0.5 1)"/>
+  <path d="M24 4 L40 42 L24 33 L8 42 Z" fill="#1F8A70" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M24 10 L24 31 L12 37 Z" fill="#FFFFFF" fill-opacity="0.18"/>
+</svg>

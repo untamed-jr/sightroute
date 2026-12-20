@@ -96,6 +96,7 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
         getIndex: () => live.current.index,
         getAvoidTypes: () => avoidTypes,
         getUnits: () => useSettings.getState().units,
+        getSpeedLimits: () => useSettings.getState().showSpeedLimit,
         isMuted: () => live.current.muted,
         onFix: (fix, context) => live.current.onFix?.(fix, context),
         // Keep the trip store in step, so the rest of the app sees the route being driven.

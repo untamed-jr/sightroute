@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- A motorbike with its rider seen from above, front wheel to the top. -->
+  <ellipse cx="24.5" cy="25" rx="8" ry="20" fill="#000000" fill-opacity="0.18"/>
+  <rect x="21.5" y="3" width="5" height="11" rx="2.5" fill="#1A1D24" stroke="#FFFFFF" stroke-width="1.5"/>
+  <rect x="21.5" y="34" width="5" height="11" rx="2.5" fill="#1A1D24" stroke="#FFFFFF" stroke-width="1.5"/>
+  <path d="M13 14 L35 14" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M13 14 L35 14" stroke="#1A1D24" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M24 11 C29 11 30 15 30 20 L29 34 C29 37 27 39 24 39 C21 39 19 37 19 34 L18 20 C18 15 19 11 24 11 Z" fill="#F08C00" stroke="#FFFFFF" stroke-width="1.5"/>
+  <path d="M17 22 C17 19 20 18 24 18 C28 18 31 19 31 22 L30 30 C29 32 27 33 24 33 C21 33 19 32 18 30 Z" fill="#2B2F3A"/>
+  <circle cx="24" cy="21" r="5" fill="#F8F9FA" stroke="#2B2F3A" stroke-width="1.2"/>
+  <path d="M20.5 19 Q24 16.5 27.5 19" stroke="#2B2F3A" stroke-width="1.6" fill="none"/>
+</svg>

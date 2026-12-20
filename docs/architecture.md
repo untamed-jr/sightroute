@@ -31,7 +31,8 @@ apps/mobile/                Expo SDK 58 app (React Native, expo-router)
   src/data/                 Camera dataset loading and the in-memory index
   src/api/relay.ts          Relay client (RouteProvider + search)
   src/routing/              usePlannedRoutes: route preview state; place search
-  src/nav/                  Location task, navigation session, voice, banners; tripHub (the trip shared with CarPlay)
+  src/nav/                  Location task, navigation session, voice, banners; tripHub (the trip shared with CarPlay);
+                            follow zoom, speed limit sign, share ETA, trip summary
   src/carplay/              CarPlay: controller, map surface, template payloads (docs/carplay.md)
   src/alerts/               Camera alert hook, alert card, sounds, route-alert filter
   src/layout/               Window-size and fold-posture layout (AdaptiveShell)
@@ -55,13 +56,13 @@ docs/                       This page, owner setup, release process, privacy dat
 
 ## Module responsibilities
 
-| Module              | Owns                                                                                                                                                                                                                                                                                                                                                     | Does not do                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `packages/core`     | Types (`Camera`, `Route`, `Place`…), haversine and bearing math, polyline codec, `CameraIndex` grid index, `isRelevantToTravel`, `camerasOnRoute`, `planRoutes`, `snapToRoute`, `createOffRouteDetector`, `createAlertEngine`, Valhalla/Pelias request and response adapters, `roundForPrivacy`, compact dataset codec, distance and duration formatting | Any I/O, React, or platform API                       |
-| `apps/mobile`       | UI, permissions, location updates, audio and speech, haptics, file cache, persistence, layout                                                                                                                                                                                                                                                            | Business logic that could be pure (that goes in core) |
-| `workers/relay`     | Auth by app token (every endpoint except `/v1/health`), input limits, rounding bias coordinates, adding the US filter, adding the upstream API key, translating Valhalla/Pelias to and from Geoapify, rate limiting (Workers Rate Limiting binding, keyed by a hash of the IP), `cache-control: no-store`                                                | Logging, storage, forwarding client headers or IPs    |
-| `tools/camera-data` | Querying Overpass, normalizing OSM tags to `Camera`, skipping malformed elements, deduping, writing the dataset and manifest with counts and SHA-256                                                                                                                                                                                                     | Serving data (GitHub Pages does)                      |
-| `site/`             | Public pages and hosting the dataset                                                                                                                                                                                                                                                                                                                     | Tracking of any kind: no analytics, no external fonts |
+| Module              | Owns                                                                                                                                                                                                                                                                                                                                                                                   | Does not do                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `packages/core`     | Types (`Camera`, `Route`, `Place`…), haversine and bearing math, polyline codec, `CameraIndex` grid index, `isRelevantToTravel`, `camerasOnRoute`, `planRoutes`, `snapToRoute`, `createOffRouteDetector`, `createAlertEngine`, Valhalla/Pelias request and response adapters, `roundForPrivacy`, compact dataset codec, distance and duration formatting, speed limit lookup and units | Any I/O, React, or platform API                       |
+| `apps/mobile`       | UI, permissions, location updates, audio and speech, haptics, file cache, persistence, layout                                                                                                                                                                                                                                                                                          | Business logic that could be pure (that goes in core) |
+| `workers/relay`     | Auth by app token (every endpoint except `/v1/health`), input limits, rounding bias coordinates, adding the US filter, adding the upstream API key, translating Valhalla/Pelias to and from Geoapify, rate limiting (Workers Rate Limiting binding, keyed by a hash of the IP), `cache-control: no-store`                                                                              | Logging, storage, forwarding client headers or IPs    |
+| `tools/camera-data` | Querying Overpass, normalizing OSM tags to `Camera`, skipping malformed elements, deduping, writing the dataset and manifest with counts and SHA-256                                                                                                                                                                                                                                   | Serving data (GitHub Pages does)                      |
+| `site/`             | Public pages and hosting the dataset                                                                                                                                                                                                                                                                                                                                                   | Tracking of any kind: no analytics, no external fonts |
 
 ## Data flows
 
@@ -191,6 +192,44 @@ Which cameras may start an alert depends on the trip:
 Two settings are deliberately separate: **Map → Layers** sets only what the map shows and the
 nearby list counts (`mapCameraTypes`), and **Settings → "Alert me about"** sets what alerts
 (`alertTypes`). Hiding a type on the map does not turn off its alerts.
+
+## Driving extras
+
+All worked out on the phone; nothing new is stored except four settings in the persisted settings
+store (`puckStyle`, `showSpeedLimit`, `speedingThreshold`, `speedingChime`).
+
+- **Follow camera** (`apps/mobile/src/nav/followCamera.ts`, pure and tested): the trip map's zoom
+  goes smoothly from 17 at town speed (9 m/s) to 15 at highway speed (29 m/s), eases in toward
+  17.75 within 300 m of a turn and back out after it, and never changes faster than 0.6 zoom
+  levels a second. With Reduce Motion it moves in whole steps only, with no turn zoom, and holds
+  a step until the speed is clearly past the boundary. The
+  phone's `NavMap` and `CarPlayMap` both use it (CarPlay half a level wider, plus its zoom
+  buttons). Tilt and recenter are unchanged.
+- **Vehicle marker** (`src/map/PuckLayer.tsx`): the original dot, or an arrow, car, sports car,
+  pickup or motorbike, chosen in Settings → Driving. Original SVGs in `brand/puck/`, rendered to
+  `apps/mobile/assets/puck/` at @1x/@2x/@3x by `node scripts/render-icons.mjs --pucks`. Drawn as a
+  MapLibre symbol turned to the course and flat on the tilted map, on the phone's trip map and
+  CarPlay; the dot while the course is unknown. The home map uses MapLibre's native user location, which the app does not draw.
+- **Speed limits.** With the sign on, route requests carry `speed_limits: true`
+  (`RouteRequest.speedLimits`). The relay then adds Geoapify's `route_details` (one more credit
+  per request) and returns per-leg `speed_limits` spans by shape index, which core parses into
+  `Route.speedLimits`, dropping anything malformed. `speedReadout` (`src/nav/speedReadout.ts`)
+  shows the span for the segment the driver is snapped to, only while on the route, and the speed
+  only from a valid GPS speed; unknown means no sign, never a guess. Red, and "over the limit" in
+  the VoiceOver label, once the displayed speed is over the displayed limit by the threshold
+  (0/5/10 mph or 0/8/16 km/h). The optional chime is played by the trip's host
+  (`useTripSession`), once per time over, so it never plays twice with CarPlay connected. CarPlay
+  shows no sign: its window may only draw a map.
+- **Share arrival time** (`src/nav/shareEta.ts`): the system share sheet with one line of text
+  ("I'm on my way to …, arriving around 5:40 PM (Sightroute)"). No link and nothing live; the
+  app sends nothing itself.
+- **Trip summary** (`src/nav/tripSummary.ts`): `useTripSession` reads the plan when the trip
+  starts (arrival clears it) and feeds each snapshot to a tracker. A camera counts as passed when
+  it is on the route being driven by the planner's own test (`camerasOnRoute`: within 25 m and
+  facing the road, any type, whatever the alert settings), so the count matches the route
+  preview's, and the driver's position along that route is past it. Off the route nothing counts,
+  and after a reroute cameras behind the join point don't. On arrival or End the phone shows the
+  card once; Done returns to the map. Not stored. A trip hosted by CarPlay shows no summary.
 
 ## Background location
 

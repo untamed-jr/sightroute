@@ -99,6 +99,8 @@ export interface NavConfig {
   getIndex(): CameraIndex | null;
   getAvoidTypes(): CameraType[];
   getUnits(): Units;
+  /** Whether reroutes ask for speed limits (the speed limit sign is on). */
+  getSpeedLimits?(): boolean;
   /** True silences voice guidance. */
   isMuted(): boolean;
   /**
@@ -201,6 +203,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
           ...(withCourse ? course : {}),
           destination: { lat: destination.lat, lon: destination.lon },
           units: config.getUnits(),
+          ...(config.getSpeedLimits?.() ? { speedLimits: true } : {}),
         },
         index,
         { privacy: config.privacy, avoidTypes: config.getAvoidTypes(), signal: abort.signal },
