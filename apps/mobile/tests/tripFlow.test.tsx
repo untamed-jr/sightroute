@@ -206,6 +206,8 @@ describe('trip flow', () => {
     expect(mockRoute).toHaveBeenCalled();
 
     await confirmEnd();
+    // The trip summary first, then back to the map.
+    await fireEvent.press(await screen.findByTestId('trip-summary-done'));
     await waitFor(() => expect(screen).toHavePathname('/'));
     expectTripClean();
     expect(mockLocation.started).toBe(false);

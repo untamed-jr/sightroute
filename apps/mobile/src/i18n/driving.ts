@@ -52,7 +52,7 @@ export const drivingStrings = {
   },
 
   summary: {
-    arrivedTitle: 'You arrived',
+    arrivedTitle: 'You’ve arrived',
     endedTitle: 'Trip ended',
     driveEndedTitle: 'Drive ended',
     destination: (name: string) => name,

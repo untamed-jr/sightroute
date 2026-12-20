@@ -5,6 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import NavigateScreen from '../src/app/navigate';
 import { mapStrings } from '../src/i18n/map';
+import { drivingStrings } from '../src/i18n/driving';
 import { navStrings } from '../src/i18n/nav';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
@@ -171,8 +172,13 @@ describe('navigate screen', () => {
 
     expect(mockLocation.started).toBe(false);
     expect(useTrip.getState().planned).toBeUndefined();
-    expect(router.dismissTo).toHaveBeenCalledWith('/');
     expect(KeepAwake.deactivateKeepAwake).toHaveBeenCalled();
+    // A short summary, then back to the map.
+    expect(screen.getByTestId('trip-summary')).toBeOnTheScreen();
+    expect(screen.getByText(drivingStrings.summary.endedTitle)).toBeOnTheScreen();
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: drivingStrings.summary.done }));
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('route mode: shows the arrived sheet and has already stopped tracking', async () => {
@@ -187,6 +193,9 @@ describe('navigate screen', () => {
     expect(screen.getByTestId('arrived-sheet')).toBeOnTheScreen();
     expect(screen.getByText(navStrings.arrived.title)).toBeOnTheScreen();
     expect(screen.getByText('Library')).toBeOnTheScreen();
+    expect(screen.getByTestId('trip-summary-cameras')).toHaveTextContent(
+      '0 plate readers were near the fastest route; you passed 0.',
+    );
     expect(mockLocation.started).toBe(false);
     expect(useTrip.getState().destination).toBeUndefined();
 

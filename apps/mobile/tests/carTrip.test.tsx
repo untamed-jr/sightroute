@@ -296,6 +296,9 @@ describe('a trip started on the phone', () => {
     await act(async () => useTripHub.getState().view!.nav.end());
     await settle();
     expect(mockLocation.started).toBe(false);
+    // The phone ran the trip, so it shows the trip summary, then leaves.
+    expect(screen.getByTestId('trip-summary')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('trip-summary-done'));
     expect(router.dismissTo).toHaveBeenCalledWith('/');
     await phone.unmount();
     expect(useTripHub.getState().view).toBeNull();

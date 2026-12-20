@@ -26,6 +26,8 @@ import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { ManeuverBanner } from '../nav/ManeuverBanner';
 import { SpeedLimitSign } from '../nav/SpeedLimitSign';
+import { TripSummaryCard } from '../nav/TripSummaryCard';
+import type { TripSummary } from '../nav/tripSummary';
 import type { SpeedReadout } from '../nav/speedReadout';
 import { NavMap } from '../nav/NavMap';
 import { shareEta } from '../nav/shareEta';
@@ -83,6 +85,7 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
       muted={trip.muted}
       onMuted={trip.setMuted}
       speed={trip.speed}
+      summary={trip.summary}
     />
   );
 }
@@ -118,9 +121,20 @@ interface TripViewProps {
   onMuted: (muted: boolean) => void;
   /** The speed limit sign's numbers, from the trip's host. */
   speed?: SpeedReadout;
+  /** Set once the trip this screen runs has ended: shown as a card before leaving. */
+  summary?: TripSummary | null;
 }
 
-function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted, speed }: TripViewProps) {
+function TripView({
+  mode,
+  nav,
+  alert,
+  onDismissAlert,
+  muted,
+  onMuted,
+  speed,
+  summary,
+}: TripViewProps) {
   const theme = useTheme();
   const { colors, spacing, typography, radius } = theme;
   const insets = useSafeAreaInsets();
@@ -163,10 +177,11 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted, speed }: T
     };
   }, [keepAwake, tripRunning]);
 
-  // Ended by the user: back to the map.
+  // Ended by the user: back to the map, after the trip summary when there is one.
+  const hasSummary = summary != null;
   useEffect(() => {
-    if (nav.status === 'ended') leave();
-  }, [nav.status]);
+    if (nav.status === 'ended' && !hasSummary) leave();
+  }, [nav.status, hasSummary]);
 
   const confirmEnd = useCallback(() => {
     const c = navStrings.endConfirm;
@@ -431,7 +446,9 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted, speed }: T
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]} testID="navigate-screen">
       <AdaptiveShell map={map} panel={panel} />
-      {nav.status === 'arrived' ? (
+      {summary ? (
+        <TripSummaryCard summary={summary} units={units} onDone={leave} />
+      ) : nav.status === 'arrived' ? (
         <View style={[styles.scrim, { backgroundColor: colors.overlay }]}>
           <View
             style={[
