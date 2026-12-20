@@ -53,6 +53,16 @@ export interface SettingsData {
    * (and allows notifications).
    */
   alertNotifications: boolean;
+  /**
+   * Accessibility: much larger turn banner, camera alert, speed readout and trip bar while
+   * navigating, on top of the system text size.
+   */
+  largeGuidance: boolean;
+  /**
+   * Accessibility: each camera type gets its own pin outline (plate reader rounded square, speed
+   * circle, red-light diamond) as well as its color, on the map and in lists and alerts.
+   */
+  shapedCameraPins: boolean;
 }
 
 export interface SettingsState extends SettingsData {
@@ -88,6 +98,8 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   speedingChime: false,
   mapHeatmap: false,
   alertNotifications: false,
+  largeGuidance: false,
+  shapedCameraPins: false,
 });
 
 function freshDefaults(): SettingsData {
@@ -139,6 +151,8 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'onboarded',
     'mapHeatmap',
     'alertNotifications',
+    'largeGuidance',
+    'shapedCameraPins',
   ] as const;
   for (const key of booleans) {
     const v = s[key];
@@ -184,7 +198,14 @@ export const useSettings = create<SettingsState>()(
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: pickData,
-      merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),
+      // Defaults first, so keys added after a stored blob was written (0.3.0 had no
+      // largeGuidance or shapedCameraPins) start at their defaults. Never bump `version` without
+      // a `migrate`: zustand would drop the stored settings.
+      merge: (persisted, current) => ({
+        ...freshDefaults(),
+        ...current,
+        ...sanitizeSettings(persisted),
+      }),
       onRehydrateStorage: () => () => useHydrationStatus.setState({ settled: true }),
     },
   ),

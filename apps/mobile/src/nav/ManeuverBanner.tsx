@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { navStrings } from '../i18n/nav';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { NORMAL_GUIDANCE, type GuidanceSizes } from './guidanceSizes';
 import { ManeuverIcon } from './ManeuverIcon';
 
 export interface ManeuverBannerProps {
@@ -16,6 +17,8 @@ export interface ManeuverBannerProps {
   units: Units;
   /** Shown while there is no maneuver yet (e.g. waiting for the first fix). */
   placeholder?: string;
+  /** Text and icon sizes (Settings → Accessibility → Extra-large guidance text). */
+  sizes?: GuidanceSizes['banner'];
 }
 
 /** What to show under the distance: the street to turn onto, else the instruction. */
@@ -36,8 +39,9 @@ export function ManeuverBanner({
   next,
   units,
   placeholder,
+  sizes = NORMAL_GUIDANCE.banner,
 }: ManeuverBannerProps) {
-  const { colors, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   const b = navStrings.banner;
 
   if (!maneuver) {
@@ -50,7 +54,10 @@ export function ManeuverBanner({
         accessibilityRole="header"
         testID="maneuver-banner"
       >
-        <Text style={[typography.heading, { color: colors.bannerText }]}>
+        <Text
+          style={[styles.title, textStyle(sizes.title), { color: colors.bannerText }]}
+          maxFontSizeMultiplier={sizes.title.maxFontSizeMultiplier}
+        >
           {placeholder ?? b.starting}
         </Text>
       </View>
@@ -73,38 +80,52 @@ export function ManeuverBanner({
       testID="maneuver-banner"
     >
       <View style={[styles.row, { padding: spacing.sm, gap: spacing.sm }]}>
-        <ManeuverIcon type={maneuver.type} color={colors.bannerText} size={56} />
+        <ManeuverIcon type={maneuver.type} color={colors.bannerText} size={sizes.icon} />
         <View style={styles.text}>
           {hasDistance ? (
             <Text
-              style={[styles.distance, { color: colors.bannerText }]}
+              style={[styles.distance, textStyle(sizes.distance), { color: colors.bannerText }]}
+              maxFontSizeMultiplier={sizes.distance.maxFontSizeMultiplier}
               testID="maneuver-distance"
             >
               {formatDistance(distanceMeters, units)}
             </Text>
           ) : null}
           <Text
-            style={[typography.heading, { color: colors.bannerText }]}
-            numberOfLines={2}
+            style={[styles.title, textStyle(sizes.title), { color: colors.bannerText }]}
+            maxFontSizeMultiplier={sizes.title.maxFontSizeMultiplier}
+            numberOfLines={sizes.titleLines}
             testID="maneuver-title"
           >
             {title}
           </Text>
         </View>
       </View>
-      {next ? (
+      {next && sizes.showThen ? (
         <View
           style={[
             styles.row,
-            styles.then,
+            styles.thenRow,
             { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, gap: spacing.xs },
           ]}
         >
-          <Text style={[typography.bodyStrong, { color: colors.bannerSubtext }]}>{b.then}</Text>
-          <ManeuverIcon type={next.type} color={colors.bannerSubtext} size={24} />
           <Text
-            style={[typography.bodyStrong, styles.text, { color: colors.bannerSubtext }]}
+            style={[styles.then, textStyle(sizes.then), { color: colors.bannerSubtext }]}
+            maxFontSizeMultiplier={sizes.then.maxFontSizeMultiplier}
+          >
+            {b.then}
+          </Text>
+          <ManeuverIcon type={next.type} color={colors.bannerSubtext} size={sizes.thenIcon} />
+          <Text
+            style={[
+              styles.then,
+              textStyle(sizes.then),
+              styles.text,
+              { color: colors.bannerSubtext },
+            ]}
+            maxFontSizeMultiplier={sizes.then.maxFontSizeMultiplier}
             numberOfLines={1}
+            testID="maneuver-then"
           >
             {maneuverTitle(next)}
           </Text>
@@ -125,6 +146,12 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center' },
   text: { flex: 1 },
-  distance: { fontSize: 34, lineHeight: 40, fontFamily: fonts.bold },
-  then: { backgroundColor: 'rgba(0, 0, 0, 0.18)' },
+  distance: { fontFamily: fonts.bold },
+  title: { fontFamily: fonts.semibold },
+  then: { fontFamily: fonts.semibold },
+  thenRow: { backgroundColor: 'rgba(0, 0, 0, 0.18)' },
 });
+
+function textStyle({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) {
+  return { fontSize, lineHeight };
+}

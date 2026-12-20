@@ -15,6 +15,7 @@ import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
+import { accessibilityStrings } from '../i18n/accessibility';
 import { liveActivityStrings } from '../i18n/liveActivity';
 import { notificationStrings } from '../i18n/notifications';
 import { mapStrings } from '../i18n/map';
@@ -41,6 +42,7 @@ function goBack() {
 export default function SettingsScreen() {
   const { colors, typography } = useTheme();
   const s = strings.settings;
+  const a = accessibilityStrings.settings;
   const settings = useSettings();
   const set = (partial: Partial<SettingsData>) => settings.set(partial);
   const cameraData = useCameraDataStatus();
@@ -234,6 +236,25 @@ export default function SettingsScreen() {
           />
         ) : null}
       </Card>
+
+      <Card title={a.section} flush>
+        <Toggle
+          label={a.largeGuidance}
+          description={a.largeGuidanceHint}
+          value={settings.largeGuidance}
+          onValueChange={(v) => set({ largeGuidance: v })}
+          testID="setting-large-guidance"
+        />
+        <Toggle
+          label={a.shapedPins}
+          description={a.shapedPinsHint}
+          value={settings.shapedCameraPins}
+          onValueChange={(v) => set({ shapedCameraPins: v })}
+          divider
+          testID="setting-shaped-pins"
+        />
+      </Card>
+      <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.note}</Text>
 
       <Card title={s.sections.cameraData} flush>
         <CameraDataStatusRow {...cameraData} />

@@ -11,6 +11,7 @@ import {
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { routingStrings } from '../i18n/routing';
+import { CameraTypeBadge } from './CameraTypeBadge';
 import { extraMinutes, fastestRoute, type RouteCameraSummary } from '../routing/cameraSummary';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -86,12 +87,11 @@ export function routeCardCopy(
 }
 
 function TypeDots({ types }: { types: CameraType[] }) {
-  const { colors } = useTheme();
   if (types.length === 0) return null;
   return (
     <View style={styles.dots}>
       {types.map((type) => (
-        <View key={type} style={[styles.dot, { backgroundColor: colors.camera[type] }]} />
+        <CameraTypeBadge key={type} type={type} size={8} variant="mark" />
       ))}
     </View>
   );
@@ -221,6 +221,5 @@ const styles = StyleSheet.create({
   upper: { textTransform: 'uppercase' },
   strong: { fontFamily: fonts.semibold },
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 32, flexShrink: 1 },
-  dots: { flexDirection: 'row', gap: 3 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 });

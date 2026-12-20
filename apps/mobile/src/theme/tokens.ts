@@ -76,6 +76,11 @@ export interface ThemeColors {
    * Night drive ink (`node scripts/render-icons.mjs --glyphs` makes the ink PNGs).
    */
   pinGlyph: string;
+  /**
+   * The ring around a shape-coded camera badge in lists, sheets and route cards, so its outline
+   * reaches 3:1 on `background` and `surface` even where the camera color alone doesn't.
+   */
+  badgeRing: string;
   camera: Record<CameraType, string>;
   /** Text and icons on each camera color: whichever of white or ink reads better. */
   onCamera: Record<CameraType, string>;
@@ -111,6 +116,7 @@ const dark: ThemeColors = {
   bannerSubtext: '#A3B1C4',
   pinRing: '#1B2230',
   pinGlyph: '#1B1300',
+  badgeRing: '#1B2230',
   camera: cameraColors.dark,
   onCamera: { alpr: CAMERA_INK_DARK, speed: CAMERA_INK_DARK, red_light: CAMERA_INK_DARK },
   // Embers on navy: deep amber up to the plate-reader amber and a pale-gold core.
@@ -142,6 +148,7 @@ const light: ThemeColors = {
   bannerSubtext: '#C9D3E6',
   pinRing: '#FFFFFF',
   pinGlyph: palette.white,
+  badgeRing: '#5B5B61',
   camera: cameraColors.light,
   onCamera: { alpr: CAMERA_INK_LIGHT, speed: palette.white, red_light: palette.white },
   // Warm on the cream land: pale apricot through the plate-reader orange to a deep red.
@@ -149,6 +156,11 @@ const light: ThemeColors = {
 };
 
 export const colors: Record<ColorScheme, ThemeColors> = { dark, light };
+
+/** The ring around a camera type's map pin: `pinRing`, but white for red-light in both looks. */
+export function pinRingColor(c: ThemeColors, type: CameraType): string {
+  return type === 'red_light' ? palette.white : c.pinRing;
+}
 
 /** 8 pt spacing scale. */
 export const spacing = {

@@ -265,7 +265,12 @@ function RoutePreview({ destination }: { destination: Place }) {
             failed={compareFailed}
           />
         ) : null}
-        <View accessibilityRole="radiogroup" style={{ gap: spacing.xs }}>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t.listLabel}
+          style={{ gap: spacing.xs }}
+          testID="route-options"
+        >
           {data.routes.map((route) => (
             <RouteCard
               key={route.id}

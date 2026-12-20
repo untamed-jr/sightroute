@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { AccessibilityInfo, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { reportStrings } from '../i18n/report';
@@ -39,6 +39,8 @@ export function ParkingOffer({ at }: { at: { lat: number; lon: number } }) {
         onPress={() => {
           useParking.getState().save({ lat: at.lat, lon: at.lon });
           setSaved(true);
+          // The live region below is Android-only; VoiceOver needs an announcement.
+          AccessibilityInfo.announceForAccessibility(p.offerSaved);
         }}
         testID="parking-offer-save"
       />

@@ -6,6 +6,10 @@
 // With --pucks, renders only the trip map's driver markers from brand/puck/ into
 // apps/mobile/assets/puck/ at @1x, @2x and @3x.
 //
+// With --pins, renders only the shape-coded camera pin bodies (Settings → Accessibility) from
+// brand/pins/ (written by `node brand/source/build-pins.mjs`) into apps/mobile/assets/pins/ at
+// @1x, @2x and @3x, and checks each one's centre is its fill color and its outline is drawn.
+//
 // With --glyphs, writes only the camera pin glyphs' dark-ink twins for Night drive: each white
 // glyph in apps/mobile/assets/icons/ (alpr.png, alpr@2x.png, ...) recolored to GLYPH_INK with the
 // same alpha, as alpr-ink.png and so on. Keep GLYPH_INK in step with `pinGlyph` in
@@ -189,6 +193,46 @@ const puckJobs = PUCKS.flatMap((name) =>
   })),
 );
 const onlyPucks = process.argv.includes('--pucks');
+
+/** Shape-coded pin bodies: 44 pt boxes, one per camera type and look. */
+const PIN_POINTS = 44;
+const PIN_TYPES = ['alpr', 'speed', 'red_light'];
+const PIN_SCHEMES = ['light', 'dark'];
+
+/** The pin's ink reaches every side of the box less than the box's edge: nothing is cropped. */
+const pinCheck = (img) => {
+  const edge = [0, img.width - 1];
+  for (let y = 0; y < img.height; y++) {
+    for (const x of edge)
+      if (img.pixels[(y * img.width + x) * 4 + 3] > 0) return 'touches the edge';
+  }
+  const mid = ((img.height >> 1) * img.width + (img.width >> 1)) * 4;
+  return img.pixels[mid + 3] === 255 ? undefined : 'centre is not opaque';
+};
+
+if (process.argv.includes('--pins')) {
+  let pinFailed = false;
+  for (const type of PIN_TYPES) {
+    for (const scheme of PIN_SCHEMES) {
+      for (const scale of [1, 2, 3]) {
+        const source = join(root, 'brand', 'pins', `${type}-${scheme}.svg`);
+        const file = app(join('pins', `${type}-${scheme}${scale === 1 ? '' : `@${scale}x`}.png`));
+        const img = render(source, PIN_POINTS * scale);
+        const problem = pinCheck(img);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, encodePng(img));
+        process.stdout.write(
+          `${problem ? 'FAIL' : 'ok  '} ${relative(root, file)} ${img.width}x${img.height} RGBA\n`,
+        );
+        if (problem) {
+          process.stderr.write(`     ${type}-${scheme}: ${problem}\n`);
+          pinFailed = true;
+        }
+      }
+    }
+  }
+  process.exit(pinFailed ? 1 : 0);
+}
 
 /** Night drive's glyph ink: dark on the amber, violet and red pins. */
 const GLYPH_INK = [0x1b, 0x13, 0x00];

@@ -1,7 +1,7 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import type { Camera, CameraType } from '@sightroute/core';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { mapStrings } from '../i18n/map';
@@ -53,7 +53,12 @@ function Chips<T extends string>({
 }) {
   const { colors, radius, spacing, typography, minTouchTarget } = useTheme();
   return (
-    <View style={{ gap: spacing.xs }} accessibilityRole="radiogroup" testID={testID}>
+    <View
+      style={{ gap: spacing.xs }}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      testID={testID}
+    >
       <Text style={[typography.bodyStrong, { color: colors.text }]}>{label}</Text>
       <View style={[styles.wrap, { gap: spacing.xs }]}>
         {options.map((o) => {
@@ -151,12 +156,18 @@ export function ReportFlow({
     );
   }
 
+  // The "alert" role alone is not announced on iOS, so announce the error too.
+  const fail = (message: string) => {
+    setPhase({ name: 'error', message });
+    AccessibilityInfo.announceForAccessibility(`${t.errors.title}. ${message}`);
+  };
+
   const submit = async () => {
     const current = now();
     const status = rateLimitStatus(useReports.getState().sentAt, current);
     if (!status.allowed) {
       const minutes = Math.max(1, Math.ceil(((status.retryAt ?? current) - current) / 60_000));
-      setPhase({ name: 'error', message: t.errors.limit(minutes) });
+      fail(t.errors.limit(minutes));
       return;
     }
     const report: NoteReport =
@@ -168,9 +179,11 @@ export function ReportFlow({
       const note = await send(report);
       useReports.getState().recordSend(now());
       setPhase({ name: 'done', note });
+      // The form is replaced, so say what happened.
+      AccessibilityInfo.announceForAccessibility(`${t.done.title}. ${t.done.body}`);
     } catch (error) {
       const kind = error instanceof OsmNoteError ? error.kind : 'network';
-      setPhase({ name: 'error', message: t.errors[kind] });
+      fail(t.errors[kind]);
     }
   };
 
@@ -237,7 +250,13 @@ export function ReportFlow({
         />
       </View>
       {phase.name === 'error' ? (
-        <View accessibilityRole="alert" testID="report-error" style={{ gap: spacing.xxs }}>
+        <View
+          accessible
+          accessibilityRole="alert"
+          accessibilityLabel={`${t.errors.title}. ${phase.message}`}
+          testID="report-error"
+          style={{ gap: spacing.xxs }}
+        >
           <Text style={[typography.bodyStrong, { color: colors.alertText }]}>{t.errors.title}</Text>
           <Text style={[typography.body, { color: colors.text }]}>{phase.message}</Text>
         </View>

@@ -5,6 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 import SettingsScreen from '../src/app/settings';
 import { formatUpdatedAgo } from '../src/components/CameraDataStatusRow';
 import { strings } from '../src/i18n';
+import { accessibilityStrings } from '../src/i18n/accessibility';
 import { mapStrings } from '../src/i18n/map';
 import { useCameraDataStatus } from '../src/state/cameraData';
 import { usePlaces } from '../src/state/places';
@@ -102,6 +103,22 @@ describe('settings screen', () => {
       avoidFerries: true,
     });
     expect(screen.getByText(s.routeOptionsNote)).toBeOnTheScreen();
+  });
+
+  it('turns the accessibility options on and off, both off by default', async () => {
+    const a = accessibilityStrings.settings;
+    await render(<SettingsScreen />);
+    expect(screen.getByText(a.section)).toBeOnTheScreen();
+    const large = screen.getByRole('switch', { name: a.largeGuidance, checked: false });
+    const shapes = screen.getByRole('switch', { name: a.shapedPins, checked: false });
+    expect(large.props.accessibilityHint).toBe(a.largeGuidanceHint);
+    expect(shapes.props.accessibilityHint).toBe(a.shapedPinsHint);
+    await fireEvent.press(large);
+    await fireEvent.press(shapes);
+    expect(useSettings.getState()).toMatchObject({ largeGuidance: true, shapedCameraPins: true });
+    expect(screen.getByRole('switch', { name: a.largeGuidance, checked: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('switch', { name: a.shapedPins }));
+    expect(useSettings.getState().shapedCameraPins).toBe(false);
   });
 
   it('switches units, theme and alert distance', async () => {

@@ -9,6 +9,7 @@ import type { Camera, CameraType } from '@sightroute/core';
 import { useMemo } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 
+import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
 import type { FeatureCollection, Point } from 'geojson';
 
@@ -68,7 +69,8 @@ export interface CameraLayerProps {
 const NO_HEAT: readonly HeatPointFeature[] = [];
 
 /**
- * Cameras on the map: a clustered GeoJSON source of colored markers with a white type glyph,
+ * Cameras on the map: a clustered GeoJSON source of colored markers (shape-coded by type when
+ * that setting is on) with a white type glyph,
  * clusters colored by their main type and labelled with a count, and, zoomed in, a wedge for
  * each direction a camera faces.
  */
@@ -85,9 +87,15 @@ export function CameraLayer({
   heatmap = false,
 }: CameraLayerProps) {
   const { colors, scheme } = useTheme();
+  const shapedPins = useSettings((s) => s.shapedCameraPins);
   const styles = useMemo(
-    () => cameraLayerStyles(colors, scheme, heatmap ? { fadeIn: HEAT_FADE } : {}),
-    [colors, scheme, heatmap],
+    () =>
+      cameraLayerStyles(
+        colors,
+        scheme,
+        heatmap ? { fadeIn: HEAT_FADE, shapedPins } : { shapedPins },
+      ),
+    [colors, scheme, heatmap, shapedPins],
   );
   const heatPaint = useMemo(() => heatmapLayerStyles(colors), [colors]);
   const heatData = useMemo<FeatureCollection<Point, { n: number }>>(
@@ -184,11 +192,21 @@ export function CameraLayer({
           paint={styles.cameraGlow ?? NO_GLOW}
           layout={styles.cameraGlow ? SHOWN : HIDDEN}
         />
+        {/* Round pins, or the shape-coded ones (Settings → Accessibility). Both always mounted,
+            so switching keeps them in place under the glyphs. */}
         <Layer
           type="circle"
           id={`${id}-camera`}
           filter={styles.singleFilter}
           paint={styles.cameraCircle}
+          layout={styles.cameraCircleLayout}
+        />
+        <Layer
+          type="symbol"
+          id={`${id}-camera-shape`}
+          filter={styles.singleFilter}
+          layout={styles.cameraShape}
+          paint={styles.cameraGlyphPaint}
         />
         <Layer
           type="symbol"
