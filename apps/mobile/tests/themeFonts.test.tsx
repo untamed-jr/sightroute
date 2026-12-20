@@ -19,13 +19,25 @@ jest.mock('expo-splash-screen', () => ({
 const mockFonts: { result: [boolean, Error | null] } = { result: [false, null] };
 jest.mock('expo-font', () => ({ useFonts: jest.fn(() => mockFonts.result) }));
 
-const INTER = ['Inter_400Regular', 'Inter_600SemiBold', 'Inter_700Bold', 'Inter_800ExtraBold'];
+/** The weight each style had before Inter, as the Inter family for that weight. */
+const EXPECTED_FAMILY: Record<keyof typeof typography, string> = {
+  title: 'Inter_700Bold',
+  heading: 'Inter_600SemiBold',
+  body: 'Inter_400Regular',
+  bodyStrong: 'Inter_600SemiBold',
+  label: 'Inter_700Bold',
+  caption: 'Inter_400Regular',
+  overline: 'Inter_600SemiBold',
+};
 
 describe('typography', () => {
-  it.each(Object.entries(typography))('%s names an Inter family and no weight', (_name, style) => {
-    expect(INTER).toContain(style.fontFamily);
-    expect((style as { fontWeight?: string }).fontWeight).toBeUndefined();
-  });
+  it.each(Object.entries(typography))(
+    '%s names its Inter weight and no fontWeight',
+    (name, style) => {
+      expect(style.fontFamily).toBe(EXPECTED_FAMILY[name as keyof typeof typography]);
+      expect((style as { fontWeight?: string }).fontWeight).toBeUndefined();
+    },
+  );
 });
 
 describe('root layout and fonts', () => {

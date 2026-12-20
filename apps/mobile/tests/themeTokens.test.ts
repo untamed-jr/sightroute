@@ -41,7 +41,9 @@ const TEXT_PAIRS: [Key, Key][] = [
 /**
  * Text on the accent and alert fills. Button and toggle labels there are `typography.label`, 19 pt
  * bold, which WCAG counts as large text (AA 3:1). White on the Daylight blue is 4.0:1 and white
- * on the alert red 3.9:1, so small text never goes on these fills.
+ * on the alert red 3.9:1, so small text on an accent fill uses `accentStrong` instead. Known gap,
+ * older than these looks: the speed readout's 14 pt unit caption sits on the alert red when
+ * speeding.
  */
 const LARGE_TEXT_PAIRS: [Key, Key][] = [
   ['onAccent', 'accent'],

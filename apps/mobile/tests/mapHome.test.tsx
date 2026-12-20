@@ -7,6 +7,7 @@ import { Dimensions, Linking } from 'react-native';
 
 import Home from '../src/app/index';
 import { mapStrings } from '../src/i18n/map';
+import { MAP_STYLES } from '../src/map/styles';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
 
@@ -181,6 +182,16 @@ describe('map home', () => {
     }
     expect(screen.getByRole('link', { name: mapStrings.attribution })).toBeOnTheScreen();
     expect(screen.getByText(/© OpenStreetMap contributors/)).toBeOnTheScreen();
+  });
+
+  it('swaps the map style when the phone switches between light and dark', async () => {
+    useSettings.setState({ theme: 'light' });
+    await render(<Home />);
+    expect(screen.getByTestId('map-view').props.mapStyle).toBe(MAP_STYLES.light);
+
+    await act(async () => useSettings.setState({ theme: 'dark' }));
+    expect(screen.getByTestId('map-view').props.mapStyle).toBe(MAP_STYLES.dark);
+    expect(screen.getByTestId('user-location')).toBeOnTheScreen();
   });
 
   it('follows the user and shows how many cameras are within a mile', async () => {
