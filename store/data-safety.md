@@ -71,7 +71,13 @@ your app")
 - **Live GPS location used for alerts and guidance:** processed only on the device, so it is out
   of scope. This includes location updates the app receives in the background during a trip
   (iOS `location` mode, Android location foreground service): they are never sent anywhere.
-- **Favorites, recent searches, settings:** stored only on the device.
+- **Favorites, recent searches, settings:** stored only on the device. Stops added to a trip are
+  kept in memory only, never saved, and are sent only as route points (covered by Precise
+  location above).
+- **The app's language** (English or Spanish) travels with route requests, and with search and
+  nearby-places requests when Spanish is in use, so Geoapify answers in it. It is the app's own
+  setting, not the phone's language list or region, and is not a Data Safety data type; it adds
+  no answer beyond the two types above.
 - **Device or other IDs, app info and performance (crash logs, diagnostics), app interactions,
   personal info, financial info, messages, photos, contacts, calendar, health, files, audio:**
   the app has no crash reporter, analytics or advertising ID, and never reads these.
