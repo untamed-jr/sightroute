@@ -51,6 +51,9 @@ because the app is dark-first while driving.
 | 7   | iPhone Duo unfolded (map + side panel); Pixel Fold on Play   | **Made for foldables**                                      | Inner display. On the Duo set this is shot 1.                                            |
 | 8   | Settings or About: privacy summary                           | **No account. No tracking. Your trips stay on your phone.** | Settings scrolled to the privacy section.                                                |
 
+The app changed to the Daylight and Night drive looks on 2026-12-20, so screenshots taken before
+then show the old look. Retake them all.
+
 Rules for every shot:
 
 - **Never show a real home or workplace.** Use public places (a downtown, a stadium, a library)

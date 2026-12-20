@@ -71,8 +71,10 @@ searches in a national network for immigration-related reasons in 2025.
 
 ## Features
 
-- **Camera map.** ALPR, speed and red-light cameras from OpenStreetMap on a fast vector map, light
-  or dark, grouped when zoomed out. Tap a camera for its type, facing direction, operator (when
+- **Camera map.** ALPR, speed and red-light cameras from OpenStreetMap on a fast vector map with 3D
+  buildings, grouped when zoomed out. It follows the phone's appearance: Daylight (warm light map,
+  white cards, dark navy turn banner) in light mode, Night drive (navy map and glass panels) in
+  dark mode. Tap a camera for its type, facing direction, operator (when
   OpenStreetMap has one) and source. Map → Layers chooses what the map shows.
 - **Alerts, computed on the phone.** A chime, a spoken line ("License plate camera ahead, 500
   feet") and a vibration as you approach. Works with or without a route, and keeps going with the
@@ -191,6 +193,7 @@ apps/mobile/        Expo (React Native, TypeScript) app, including modules/fold-
 packages/core/      Pure TypeScript: geo math, camera matching, alerts, Privacy route planner
 workers/relay/      Cloudflare Worker privacy relay for routing and search
 tools/camera-data/  OpenStreetMap → camera dataset builder (runs nightly)
+tools/map-style/    Builds the bundled Daylight and Night drive map styles from OpenFreeMap Liberty
 site/               Website and privacy policy (GitHub Pages), plus the published dataset
 store/              App Store and Google Play listings, review notes, privacy answers
 brand/              Logo and icon sources

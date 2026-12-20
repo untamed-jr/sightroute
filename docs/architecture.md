@@ -48,6 +48,8 @@ packages/core/              Pure TS: geo, polyline, spatial index, direction, ma
 workers/relay/              Cloudflare Worker: /v1/route, /v1/autocomplete, /v1/search, /v1/places, /v1/reverse (not used by the app yet), /v1/health; Geoapify by default
 tools/camera-data/          CLI: Overpass → normalize → validate → cameras.v1.json + manifest.json
                             (site/data/, and with --app-snapshot the copy bundled in the app)
+tools/map-style/            Script: pinned OpenFreeMap Liberty → the bundled Daylight and Night drive
+                            map styles (apps/mobile/assets/map/)
 site/                       Static GitHub Pages site: landing, privacy, terms, support, data/
 store/                      Store listings, review notes, privacy answers, screenshot specs
 brand/                      Logo and icon sources (SVG)
@@ -64,6 +66,25 @@ docs/                       This page, owner setup, release process, privacy dat
 | `workers/relay`     | Auth by app token (every endpoint except `/v1/health`), input limits, rounding bias coordinates, adding the US filter, adding the upstream API key, translating Valhalla/Pelias to and from Geoapify, rate limiting (Workers Rate Limiting binding, keyed by a hash of the IP), `cache-control: no-store`                                                                              | Logging, storage, forwarding client headers or IPs    |
 | `tools/camera-data` | Querying Overpass, normalizing OSM tags to `Camera`, skipping malformed elements, deduping, writing the dataset and manifest with counts and SHA-256                                                                                                                                                                                                                                   | Serving data (GitHub Pages does)                      |
 | `site/`             | Public pages and hosting the dataset                                                                                                                                                                                                                                                                                                                                                   | Tracking of any kind: no analytics, no external fonts |
+
+## Map styles and the two looks
+
+The app has two looks, picked by the phone's light or dark appearance through `useTheme`:
+**Daylight** in light mode and **Night drive** in dark mode. Each has a map style and a set of
+theme colors (`src/theme/tokens.ts`); the app's own text is Inter, loaded before the splash screen
+hides (`src/theme/fonts.ts`).
+
+- **Map styles are bundled.** `apps/mobile/assets/map/daylight.json` and `night.json` are generated
+  by `npm run map-style` (`tools/map-style/build.mjs`), which recolors a pinned copy of
+  OpenFreeMap's Liberty style. `MAP_STYLES` in `src/map/styles.ts` hands them to MapLibre as
+  style objects, so no style is fetched at run time. Tiles, glyphs and sprites still come from
+  OpenFreeMap only. CarPlay uses the same two styles.
+- **Don't edit the generated JSON.** Change the palettes or rules in `build.mjs` and rerun it.
+  `tests/mapStyles.test.tsx` validates both styles against MapLibre's style spec and checks the tile
+  host; `tools/map-style/README.md` covers updating the pinned Liberty copy.
+- **The app's own layers** (route line, camera pins, the Night drive pin glow, the puck) read the
+  theme colors, so they switch with the map style.
+- **Store screenshots** show the looks, so retake them whenever the looks change.
 
 ## Data flows
 
