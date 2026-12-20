@@ -72,9 +72,14 @@ export function compareRoutes(
  * Whether reroutes on the picked route keep planning around cameras. A Privacy plan does, unless
  * the driver explicitly picked the fastest route over a different Privacy route: rerouting that
  * trip around cameras would pull them back onto the detour they turned down.
+ *
+ * `switchOn` is the Privacy route switch. With it off (a one-off comparison), the trip goes
+ * Privacy only if the driver picked a Privacy route that differs from the fastest: when the
+ * Privacy pick is the fastest route itself, they chose nothing that avoids cameras.
  */
-export function privacyForPick(plan: PlannedRoutes, pickedId: string): boolean {
+export function privacyForPick(plan: PlannedRoutes, pickedId: string, switchOn: boolean): boolean {
   if (plan.mode !== 'privacy') return false;
   const fastest = fastestRoute(plan);
+  if (!switchOn) return fastest === undefined || pickedId !== fastest.id;
   return !(fastest && pickedId === fastest.id && fastest.id !== plan.recommendedId);
 }

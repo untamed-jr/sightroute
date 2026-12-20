@@ -395,6 +395,60 @@ describe('route preview screen', () => {
       expect(screen.getByRole('button', { name: c.compareButton })).toBeOnTheScreen();
     });
 
+    it('with the switch off, Go keeps reroutes off the Privacy plan when it is the fastest route', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      const same: PlannedRoutes = { ...PLAN, recommendedId: 'fast' };
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy
+          ? { data: same, loading: false, retry }
+          : { data: FASTEST_PLAN, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(screen.getByText(c.samePrivacy)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(useTrip.getState().selectedRouteId).toBe('fast');
+      // The driver chose no Privacy route: reroutes don't go around cameras.
+      expect(useTrip.getState().privacy).toBe(false);
+    });
+
+    it('drops the comparison and the old fastest plan when a stop is added', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) => {
+        if (useTrip.getState().stops.length > 0) return { loading: true, retry };
+        return privacy ? { loading: true, retry } : { data: FASTEST_PLAN, loading: false, retry };
+      });
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(screen.getByText(c.comparing)).toBeOnTheScreen();
+
+      await act(async () => {
+        useTrip.getState().addStop({ id: 'gas', name: 'Gas', label: 'Gas', lat: 0.5, lon: 0.5 });
+      });
+      // The plan before the stop never visits it: it is neither shown nor drivable.
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, false);
+      expect(screen.queryByTestId('route-card-fast')).toBeNull();
+      expect(screen.getByTestId('route-skeleton')).toBeOnTheScreen();
+      expect(screen.getByTestId('route-go')).toBeDisabled();
+    });
+
+    it('drops the old fastest plan when the plan for a new stop fails', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) => {
+        if (useTrip.getState().stops.length > 0)
+          return { error: 'unavailable', loading: false, retry };
+        return privacy ? { loading: true, retry } : { data: FASTEST_PLAN, loading: false, retry };
+      });
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      await act(async () => {
+        useTrip.getState().addStop({ id: 'gas', name: 'Gas', label: 'Gas', lat: 0.5, lon: 0.5 });
+      });
+      expect(screen.queryByTestId('route-card-fast')).toBeNull();
+      expect(screen.getByText(t.unavailableTitle)).toBeOnTheScreen();
+      expect(screen.getByTestId('route-go')).toBeDisabled();
+    });
+
     it('says so when the fastest route is already the Privacy route', async () => {
       mockPlan.mockImplementation(() => ({
         data: { ...PLAN, recommendedId: 'fast' },
@@ -417,6 +471,130 @@ describe('route preview screen', () => {
     await act(async () => useTrip.getState().setNavigating(true));
     await act(async () => useTrip.getState().reachStop());
     expect(mockPlanRest).toHaveBeenLastCalledWith([], false);
+  });
+
+  it('never starts a plan made for other stops than the trip has', async () => {
+    mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry, stopsKey: 'other' }));
+    await render(<RoutePreviewScreen />);
+    expect(screen.getByTestId('route-go')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('route-go'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(useTrip.getState().planned).toBeUndefined();
+  });
+
+  describe('after a stop edit (Geoapify credits)', () => {
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas', lat: 0.5, lon: 0.5 };
+    const FASTEST: PlannedRoutes = {
+      ...PLAN,
+      routes: [route('fast', 24, 3)],
+      recommendedId: 'fast',
+      mode: 'fastest',
+      avoidedCount: 0,
+      unavoidableCount: 3,
+    };
+    const byPrivacy = (_dest: Place | undefined, privacy: boolean): PlannedRoutesState =>
+      privacy ? { data: PLAN, loading: false, retry } : { data: FASTEST, loading: false, retry };
+    const addGas = () =>
+      act(async () => {
+        useTrip.getState().addStop(gas);
+      });
+    const privacyCalls = () => mockPlan.mock.calls.filter(([, privacy]) => privacy).length;
+
+    it('plans only the fastest route, with the Privacy route switch on', async () => {
+      mockPlan.mockImplementation(byPrivacy);
+      await render(<RoutePreviewScreen />);
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+      await addGas();
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, false);
+      expect(screen.getByRole('switch', { name: t.privacyRoute })).toBeChecked();
+      expect(
+        screen.getByRole('button', { name: routingStrings.compare.compareButton }),
+      ).toBeOnTheScreen();
+    });
+
+    it('plans the Privacy route once the driver asks to compare', async () => {
+      mockPlan.mockImplementation(byPrivacy);
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.compare.compareButton }),
+      );
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+      expect(screen.getByTestId('compare-privacy')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(useTrip.getState().selectedRouteId).toBe('private');
+      expect(useTrip.getState().privacy).toBe(true);
+    });
+
+    it('plans the Privacy route at Go, then starts it', async () => {
+      mockPlan.mockImplementation(byPrivacy);
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      const before = privacyCalls();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(privacyCalls()).toBeGreaterThan(before);
+      expect(router.push).toHaveBeenCalledWith('/navigate');
+      const trip = useTrip.getState();
+      expect(trip.planned).toBe(PLAN);
+      expect(trip.selectedRouteId).toBe('private');
+      expect(trip.privacy).toBe(true);
+    });
+
+    it('at Go, waits past the render before the Privacy plan starts', async () => {
+      // The real planner answers with its last result for one render after its inputs change.
+      let lagged = false;
+      mockPlan.mockImplementation((dest, privacy) => {
+        if (privacy && !lagged) {
+          lagged = true;
+          return { data: FASTEST, loading: false, retry };
+        }
+        return byPrivacy(dest, privacy);
+      });
+      await render(<RoutePreviewScreen />);
+      lagged = true;
+      await addGas();
+      lagged = false;
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(router.push).not.toHaveBeenCalled();
+      // The planner's next render (here, any re-render) has the Privacy plan.
+      await act(async () =>
+        useSettings.getState().set({ mapCameraTypes: [...useSettings.getState().mapCameraTypes] }),
+      );
+      expect(router.push).toHaveBeenCalledWith('/navigate');
+      expect(useTrip.getState().privacy).toBe(true);
+    });
+
+    it('stays on the preview if the Privacy route at Go can’t be found', async () => {
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy
+          ? { error: 'unavailable', loading: false, retry }
+          : { data: FASTEST, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.getByText(t.unavailableTitle)).toBeOnTheScreen();
+    });
+
+    it('waits for the driver while the Privacy route at Go is found', async () => {
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy ? { loading: true, retry } : { data: FASTEST, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.getByTestId('route-go')).toBeDisabled();
+    });
+
+    it('plans the Privacy route again once the stops are gone', async () => {
+      mockPlan.mockImplementation(byPrivacy);
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await act(async () => useTrip.getState().removeStop(0));
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+    });
   });
 
   it('goes back when opened without a destination', async () => {

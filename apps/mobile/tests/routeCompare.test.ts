@@ -117,19 +117,26 @@ describe('compareRoutes', () => {
 
 describe('privacyForPick', () => {
   it('keeps rerouting around cameras for the Privacy pick and the other alternates', () => {
-    expect(privacyForPick(PRIVACY_PLAN, 'private')).toBe(true);
-    expect(privacyForPick(PRIVACY_PLAN, 'other')).toBe(true);
+    expect(privacyForPick(PRIVACY_PLAN, 'private', true)).toBe(true);
+    expect(privacyForPick(PRIVACY_PLAN, 'other', true)).toBe(true);
   });
 
   it('reroutes for speed once the driver explicitly picks the fastest route', () => {
-    expect(privacyForPick(PRIVACY_PLAN, 'fast')).toBe(false);
+    expect(privacyForPick(PRIVACY_PLAN, 'fast', true)).toBe(false);
   });
 
-  it('keeps Privacy rerouting when the fastest route is the Privacy pick', () => {
-    expect(privacyForPick({ ...PRIVACY_PLAN, recommendedId: 'fast' }, 'fast')).toBe(true);
+  it('keeps Privacy rerouting when the fastest route is the Privacy pick, with the switch on', () => {
+    expect(privacyForPick({ ...PRIVACY_PLAN, recommendedId: 'fast' }, 'fast', true)).toBe(true);
+  });
+
+  it('with the switch off, goes Privacy only for a Privacy pick that differs from the fastest', () => {
+    expect(privacyForPick({ ...PRIVACY_PLAN, recommendedId: 'fast' }, 'fast', false)).toBe(false);
+    expect(privacyForPick(PRIVACY_PLAN, 'private', false)).toBe(true);
+    expect(privacyForPick(PRIVACY_PLAN, 'fast', false)).toBe(false);
   });
 
   it('never turns a fastest plan into a Privacy one', () => {
-    expect(privacyForPick(FASTEST_PLAN, 'fast')).toBe(false);
+    expect(privacyForPick(FASTEST_PLAN, 'fast', true)).toBe(false);
+    expect(privacyForPick(FASTEST_PLAN, 'fast', false)).toBe(false);
   });
 });

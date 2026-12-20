@@ -203,7 +203,9 @@ flowchart TD
 - **Stops** (Route preview → Add stop; up to 3, `MAX_TRIP_STOPS`): the search screen opens in
   "add a stop" mode (`/search?stop=1`), so a search or category result (gas, food, ...) is added
   to `useTrip`'s `stops` instead of replacing the destination. Stops can be removed and moved
-  earlier or later; each change re-plans. The trip is planned as one multi-leg route:
+  earlier or later; each change re-plans, the fastest route only: the Privacy rounds (several
+  requests per plan, each paying for every stop) run once the driver asks, with Compare, the
+  Privacy route switch or Go. The trip is planned as one multi-leg route:
   `RouteRequest.stops` become Valhalla `break` locations (Geoapify `stopover` waypoints), every
   avoidance round carries them, and cameras are counted and excluded along all the legs. Core
   keeps the leg boundaries in `Route.legs`. Stops live in memory with the trip and are never

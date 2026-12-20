@@ -30,7 +30,7 @@ import { requestForegroundLocation } from '../routing/location';
 import { RoutePreviewMap } from '../routing/RoutePreviewMap';
 import { usePlannedRoutes, type PlanError } from '../routing/usePlannedRoutes';
 import { roadAvoidsOf, useSettings } from '../state/settings';
-import { useTrip } from '../state/trip';
+import { stopsKey, useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
 
 const t = routingStrings.route;
@@ -231,20 +231,29 @@ function RoutePreview({
   const [privacy, setPrivacy] = useState(
     () => privacyAsked || useSettings.getState().privacyRouteDefault,
   );
+  const stops = useTrip((s) => s.stops);
+  const stopsNow = stopsKey(stops);
   // "Compare with Privacy route" with the switch off: plans the Privacy route for this preview
-  // only. The switch and the saved default stay as they are; any use of the switch ends it.
-  const [compare, setCompare] = useState(false);
+  // and these stops only. The switch and the saved default stay as they are; any use of the
+  // switch, or a change of stops, ends it.
+  const [compareFor, setCompareFor] = useState<string | null>(null);
+  const compare = compareFor === stopsNow;
+  // A Privacy plan costs several relay requests (Geoapify credits) for every stop, so after a
+  // stop edit only the fastest route is planned. The Privacy rounds run once the driver asks:
+  // with Compare, by turning the switch on, or with Go. Without stops nothing changes: with the
+  // switch on, the Privacy route is planned straight away.
+  const [privacyFor, setPrivacyFor] = useState(stopsNow);
+  const privacyNow = stops.length === 0 || privacyFor === stopsNow;
   const onPrivacyChange = (value: boolean) => {
     setPrivacy(value);
-    setCompare(false);
+    setCompareFor(null);
+    if (value) setPrivacyFor(stopsNow);
     useSettings.getState().set({ privacyRouteDefault: value });
   };
   const { index } = useCameraIndex();
 
-  // A Privacy plan costs several relay requests (Geoapify credits), so it is made only with the
-  // switch on or when the driver asks to compare.
-  const planPrivacy = privacy || compare;
-  const stops = useTrip((s) => s.stops);
+  // A Privacy plan is made only with the switch on (and asked for, see above) or to compare.
+  const planPrivacy = (privacy && privacyNow) || compare;
   // The preview stays mounted under a trip being driven, and each stop reached changes the
   // stops: plan nothing then, or every stop would cost a full plan nobody sees.
   const navigating = useTrip((s) => s.navigating);
@@ -253,15 +262,20 @@ function RoutePreview({
     error,
     loading,
     retry,
+    stopsKey: plannedFor,
   } = usePlannedRoutes(destination, planPrivacy, undefined, stops, !navigating);
 
-  // While the Privacy route for a comparison is found, keep the fastest plan on screen.
-  const fastestPlan = useRef<PlannedRoutes | undefined>(undefined);
+  // While the Privacy route for a comparison is found, keep the fastest plan for the same stops
+  // on screen.
+  const fastestPlan = useRef<{ plan: PlannedRoutes; stops: string } | undefined>(undefined);
   useEffect(() => {
-    if (planned?.mode === 'fastest') fastestPlan.current = planned;
-  }, [planned]);
+    if (planned?.mode === 'fastest' && plannedFor !== undefined) {
+      fastestPlan.current = { plan: planned, stops: plannedFor };
+    }
+  }, [planned, plannedFor]);
   // If it can't be found, the fastest plan stays, with a word and a way to try again.
-  const shownFastest = compare && !privacy && (loading || error) ? fastestPlan.current : undefined;
+  const kept = fastestPlan.current?.stops === stopsNow ? fastestPlan.current.plan : undefined;
+  const shownFastest = compare && (loading || error) ? kept : undefined;
   const comparing = shownFastest !== undefined && loading;
   const compareFailed = shownFastest !== undefined && !loading && error !== undefined;
   const data = shownFastest ?? planned;
@@ -295,15 +309,53 @@ function RoutePreview({
   const [panelHeight, setPanelHeight] = useState(0);
   const onPanelLayout = (e: LayoutChangeEvent) => setPanelHeight(e.nativeEvent.layout.height);
 
+  // Every plan on screen is for the trip's stops (the planner never returns another, and the
+  // fastest plan kept for a comparison is dropped with its stops), but Go checks once more: a
+  // plan that misses a stop would never arrive, since arrival waits for every stop.
+  const drivable = (plan: PlannedRoutes | undefined): plan is PlannedRoutes =>
+    plan !== undefined &&
+    (plan === kept || plannedFor === stopsNow) &&
+    stopsKey(useTrip.getState().stops) === stopsNow;
+
+  const start = (plan: PlannedRoutes, id: string) => {
+    if (!drivable(plan)) return;
+    const trip = useTrip.getState();
+    // The plan's own record and the switch: right after a toggle the switch can be ahead of the
+    // plan on screen, and reroutes must follow the plan being driven. Picking the fastest route
+    // over the Privacy route, or comparing with the switch off and keeping a Privacy pick that
+    // is the fastest route anyway, means reroutes don't go around cameras either.
+    trip.setPlanned(plan, privacyForPick(plan, id, privacy));
+    trip.selectRoute(id);
+    router.push('/navigate');
+  };
+
+  // Go with the switch on after a stop edit: the Privacy route is planned first, then started.
+  const [goFor, setGoFor] = useState<string | null>(null);
+  const goWaiting = goFor === stopsNow && privacy;
+  useEffect(() => {
+    if (!goWaiting || loading) return;
+    if (error) {
+      // Stay on the preview, which says what went wrong and offers to try again.
+      setGoFor(null);
+      return;
+    }
+    // Until the Privacy plan is in, the planner may still answer with the fastest plan for a
+    // render: keep waiting.
+    if (planned?.mode !== 'privacy') return;
+    setGoFor(null);
+    start(planned, planned.recommendedId);
+    // `start` reads the latest render's values; run only when the plan settles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goWaiting, loading, planned, error]);
+
   const onGo = () => {
     if (!data || !selectedId) return;
-    const trip = useTrip.getState();
-    // The plan's own record, not the switch: right after a toggle the switch can be ahead of the
-    // plan on screen, and reroutes must follow the plan being driven. Picking the fastest route
-    // over the Privacy route means reroutes don't go around cameras either.
-    trip.setPlanned(data, privacyForPick(data, selectedId));
-    trip.selectRoute(selectedId);
-    router.push('/navigate');
+    if (privacy && !planPrivacy && data.mode === 'fastest') {
+      setPrivacyFor(stopsNow);
+      setGoFor(stopsNow);
+      return;
+    }
+    start(data, selectedId);
   };
 
   const mapInsets = {
@@ -341,7 +393,7 @@ function RoutePreview({
               index && data.mode === 'fastest'
                 ? compareFailed
                   ? retry
-                  : () => setCompare(true)
+                  : () => setCompareFor(stopsNow)
                 : undefined
             }
             comparing={comparing}
@@ -457,7 +509,7 @@ function RoutePreview({
         label={t.go}
         icon="drive"
         accessibilityHint={t.goHint}
-        disabled={!data || !selectedId || (loading && !comparing)}
+        disabled={!drivable(data) || !selectedId || (loading && !comparing) || goWaiting}
         onPress={onGo}
         testID="route-go"
       />
