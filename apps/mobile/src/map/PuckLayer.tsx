@@ -17,7 +17,8 @@ export interface PuckLayerProps {
 
 /**
  * The driver on a trip map: the original dot and halo, or a vehicle marker chosen in Settings,
- * turned to the direction of travel and lying flat on a tilted map.
+ * turned to the direction of travel and lying flat on a tilted map. Without a known heading (not
+ * moving yet, or CarPlay's map outside a trip) the dot is drawn instead.
  */
 export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) {
   const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
@@ -27,9 +28,7 @@ export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) 
         ? [
             {
               type: 'Feature',
-              properties: {
-                heading: heading !== undefined && Number.isFinite(heading) ? heading : 0,
-              },
+              properties: { heading: heading ?? 0 },
               geometry: { type: 'Point', coordinates: [position.lon, position.lat] },
             },
           ]
@@ -38,7 +37,9 @@ export function PuckLayer({ id, position, heading, puckStyle }: PuckLayerProps) 
     [position, heading],
   );
 
-  if (puckStyle === 'dot') {
+  // A vehicle pointing the wrong way is worse than a dot: no course yet, no vehicle.
+  const hasHeading = heading !== undefined && Number.isFinite(heading);
+  if (puckStyle === 'dot' || !hasHeading) {
     return (
       <GeoJSONSource id={id} data={data}>
         <Layer
