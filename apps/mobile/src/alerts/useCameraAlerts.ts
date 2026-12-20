@@ -7,6 +7,7 @@ import {
   type AlertEngineOptions,
   type Camera,
   type Fix,
+  type Units,
 } from '@sightroute/core';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,12 +16,14 @@ import { isUsableFix } from '../nav/fix';
 import type { SpeechLine } from '../nav/speechQueue';
 import { cameraVoiceLine, voice } from '../nav/voice';
 import type { SettingsData } from '../state/settings';
+import { dismissCameraNotification, postCameraNotification } from './lockScreenAlerts';
 import { playAlertSound, SOUND_DURATION_MS, type AlertSound } from './sounds';
 
 export type AlertSettings = Pick<
   SettingsData,
   'alertTypes' | 'alertDistanceMeters' | 'alertSound' | 'alertVoice' | 'alertHaptics' | 'units'
->;
+> &
+  Partial<Pick<SettingsData, 'alertNotifications'>>;
 
 /** The camera shown on the alert card, with its live distance. */
 export interface ActiveAlert {
@@ -36,6 +39,13 @@ export interface CameraAlertDeps {
   say(line: SpeechLine): void;
   silence(): void;
   haptic(kind: 'warning' | 'light'): void;
+  /**
+   * Posts the alert as a local notification for the Lock Screen and Apple Watch. Does nothing
+   * while the app is on screen.
+   */
+  notify(camera: Camera, distanceMeters: number, units: Units, sound: boolean): void;
+  /** Takes a camera's notification away. */
+  clearNotification(cameraId: string): void;
   now(): number;
 }
 
@@ -51,6 +61,10 @@ const defaultDeps: CameraAlertDeps = {
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     done.catch(() => undefined);
   },
+  notify: (camera, distanceMeters, units, sound) => {
+    postCameraNotification(camera, distanceMeters, units, sound);
+  },
+  clearNotification: dismissCameraNotification,
   now: Date.now,
 };
 
@@ -166,6 +180,19 @@ export function useCameraAlerts(
 
   const tracked = useRef(new Map<string, Tracked>());
   const [alert, setAlert] = useState<ActiveAlert | null>(null);
+  /** Cameras with a notification out, so each is taken away once passed or at the trip's end. */
+  const notified = useRef(new Set<string>());
+  const clearNotified = useCallback((id: string) => {
+    if (!notified.current.delete(id)) return;
+    live.current.deps.clearNotification(id);
+  }, []);
+  useEffect(
+    () => () => {
+      for (const id of notified.current) live.current.deps.clearNotification(id);
+      notified.current.clear();
+    },
+    [],
+  );
 
   const publish = useCallback(() => {
     const next = pickActive(tracked.current);
@@ -213,6 +240,7 @@ export function useCameraAlerts(
       for (const event of events) {
         if (event.kind === 'passed') {
           map.delete(event.camera.id);
+          clearNotified(event.camera.id);
         } else if (event.kind === 'approach') {
           map.set(event.camera.id, {
             camera: event.camera,
@@ -250,6 +278,13 @@ export function useCameraAlerts(
           });
         }
         if (s.alertHaptics) d.haptic('warning');
+        // The same one alert per camera, on the Lock Screen and the watch. Muting the trip
+        // makes it silent, as it does the chime.
+        if (s.alertNotifications) {
+          const t = map.get(camera.id);
+          d.notify(camera, t?.distance ?? 0, s.units, !isMuted);
+          notified.current.add(camera.id);
+        }
       } else if (reminder) {
         if (s.alertSound && !isMuted) d.playSound('soft');
         if (s.alertHaptics) d.haptic('light');
@@ -257,7 +292,7 @@ export function useCameraAlerts(
 
       publish();
     },
-    [engine, publish],
+    [engine, publish, clearNotified],
   );
 
   const dismiss = useCallback(() => {

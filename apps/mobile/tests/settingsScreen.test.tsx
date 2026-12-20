@@ -9,6 +9,8 @@ import { mapStrings } from '../src/i18n/map';
 import { useCameraDataStatus } from '../src/state/cameraData';
 import { usePlaces } from '../src/state/places';
 import { DEFAULT_SETTINGS, useSettings } from '../src/state/settings';
+import { requestLockScreenAlertPermission } from '../src/alerts/lockScreenAlerts';
+import { notificationStrings } from '../src/i18n/notifications';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -17,6 +19,10 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('../src/alerts/lockScreenAlerts', () => ({
+  lockScreenAlertsSupported: () => true,
+  requestLockScreenAlertPermission: jest.fn(async () => true),
+}));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
 }));
@@ -42,6 +48,44 @@ describe('settings screen', () => {
     expect(screen.getByText(mapStrings.settingsAlertTypesNote)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('switch', { name: strings.cameraTypes.speed }));
     expect(useSettings.getState().alertTypes).toEqual(['alpr', 'speed', 'red_light']);
+  });
+
+  describe('Alert on Apple Watch and Lock Screen', () => {
+    const n = notificationStrings;
+    const ask = jest.mocked(requestLockScreenAlertPermission);
+
+    it('is off by default and asks for permission only when turned on', async () => {
+      ask.mockClear();
+      await render(<SettingsScreen />);
+      const toggle = screen.getByRole('switch', { name: n.setting });
+      expect(toggle).not.toBeChecked();
+      expect(ask).not.toHaveBeenCalled();
+
+      ask.mockResolvedValueOnce(true);
+      await act(async () => {
+        fireEvent.press(toggle);
+      });
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(useSettings.getState().alertNotifications).toBe(true);
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('switch', { name: n.setting }));
+      });
+      expect(useSettings.getState().alertNotifications).toBe(false);
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays off and says how to allow notifications when permission is refused', async () => {
+      ask.mockResolvedValueOnce(false);
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await render(<SettingsScreen />);
+      await act(async () => {
+        fireEvent.press(screen.getByRole('switch', { name: n.setting }));
+      });
+      expect(useSettings.getState().alertNotifications).toBe(false);
+      expect(alert).toHaveBeenCalledWith(n.deniedTitle, n.deniedBody, expect.any(Array));
+      alert.mockRestore();
+    });
   });
 
   it('turns the Route options on and off, all off by default', async () => {

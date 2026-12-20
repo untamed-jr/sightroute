@@ -1,7 +1,11 @@
 import { CAMERA_TYPES, type CameraType, type Units } from '@sightroute/core';
 import { router } from 'expo-router';
-import { Alert, Text } from 'react-native';
+import { Alert, Linking, Text } from 'react-native';
 import { LiveActivityModule } from '../../modules/live-activity';
+import {
+  lockScreenAlertsSupported,
+  requestLockScreenAlertPermission,
+} from '../alerts/lockScreenAlerts';
 import { CameraDataStatusRow } from '../components/CameraDataStatusRow';
 import { Card } from '../components/Card';
 import { DrivingSettings } from '../components/DrivingSettings';
@@ -12,6 +16,7 @@ import { Segmented } from '../components/Segmented';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
 import { liveActivityStrings } from '../i18n/liveActivity';
+import { notificationStrings } from '../i18n/notifications';
 import { mapStrings } from '../i18n/map';
 import { isLiveActivitySupported } from '../liveActivity/session';
 import { useCameraDataStatus } from '../state/cameraData';
@@ -47,6 +52,23 @@ export default function SettingsScreen() {
       ? CAMERA_TYPES.filter((t) => t === type || settings.alertTypes.includes(t))
       : settings.alertTypes.filter((t) => t !== type);
     set({ alertTypes: next });
+  };
+
+  // Permission is asked for only here, when the driver turns this on. If it's refused the switch
+  // stays off and says where to allow it.
+  const onLockScreenAlerts = async (on: boolean) => {
+    if (!on) {
+      set({ alertNotifications: false });
+      return;
+    }
+    if (await requestLockScreenAlertPermission()) {
+      useSettings.getState().set({ alertNotifications: true });
+      return;
+    }
+    Alert.alert(notificationStrings.deniedTitle, notificationStrings.deniedBody, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: notificationStrings.openSettings, onPress: () => void Linking.openSettings() },
+    ]);
   };
 
   const confirmClearPlaces = () =>
@@ -109,6 +131,16 @@ export default function SettingsScreen() {
           onChange={(v) => set({ alertDistanceMeters: v })}
           divider
         />
+        {lockScreenAlertsSupported() ? (
+          <Toggle
+            label={notificationStrings.setting}
+            description={notificationStrings.settingHint}
+            value={settings.alertNotifications}
+            onValueChange={(v) => void onLockScreenAlerts(v)}
+            divider
+            testID="setting-alert-notifications"
+          />
+        ) : null}
       </Card>
 
       <Card title={s.sections.cameraTypes} flush>

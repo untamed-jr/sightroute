@@ -118,3 +118,18 @@ describe('app.config Live Activity flag', () => {
     expect(JSON.stringify(ios.entitlements ?? {})).not.toMatch(/application-groups/);
   });
 });
+
+describe('app.config Lock Screen and Apple Watch alerts', () => {
+  it('adds expo-notifications for local notifications only, without the push entitlement', () => {
+    const plugin = (loadConfig().plugins ?? []).find(
+      (p) => Array.isArray(p) && p[0] === 'expo-notifications',
+    ) as [string, { enableRemoteNotifications?: boolean }] | undefined;
+    expect(plugin?.[1]).toEqual({ enableRemoteNotifications: false });
+  });
+
+  it('keeps the boot receiver permission out: no notification is ever scheduled for later', () => {
+    expect(loadConfig().android?.blockedPermissions).toContain(
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+    );
+  });
+});

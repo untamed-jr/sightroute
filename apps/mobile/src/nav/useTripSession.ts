@@ -41,6 +41,7 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
   const alertSound = useSettings((s) => s.alertSound);
   const alertVoice = useSettings((s) => s.alertVoice);
   const alertHaptics = useSettings((s) => s.alertHaptics);
+  const alertNotifications = useSettings((s) => s.alertNotifications);
   const showSpeedLimit = useSettings((s) => s.showSpeedLimit);
   const speedingThreshold = useSettings((s) => s.speedingThreshold);
   const speedingChime = useSettings((s) => s.speedingChime);
@@ -49,8 +50,24 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
   const [muted, setMuted] = useState(false);
 
   const alertSettings = useMemo(
-    () => ({ alertTypes, alertDistanceMeters, alertSound, alertVoice, alertHaptics, units }),
-    [alertTypes, alertDistanceMeters, alertSound, alertVoice, alertHaptics, units],
+    () => ({
+      alertTypes,
+      alertDistanceMeters,
+      alertSound,
+      alertVoice,
+      alertHaptics,
+      alertNotifications,
+      units,
+    }),
+    [
+      alertTypes,
+      alertDistanceMeters,
+      alertSound,
+      alertVoice,
+      alertHaptics,
+      alertNotifications,
+      units,
+    ],
   );
   const alerts = useCameraAlerts(index, alertSettings, { muted });
   // Route mode: only cameras on the route alert. Which cameras those are is decided inside the
