@@ -99,3 +99,26 @@ describe('spokenDistance', () => {
     expect(spokenDistance(12300, 'metric')).toBe('12 kilometers');
   });
 });
+
+describe('spokenDistance in Spanish', () => {
+  it('speaks feet, fractions of a mile and miles', () => {
+    expect(spokenDistance(152.4, 'imperial', 'es')).toBe('500 pies');
+    expect(spokenDistance(400, 'imperial', 'es')).toBe('un cuarto de milla');
+    expect(spokenDistance(805, 'imperial', 'es')).toBe('media milla');
+    expect(spokenDistance(1207, 'imperial', 'es')).toBe('tres cuartos de milla');
+    expect(spokenDistance(1609, 'imperial', 'es')).toBe('1 milla');
+    expect(spokenDistance(4023, 'imperial', 'es')).toBe('2.5 millas');
+    expect(spokenDistance(32187, 'imperial', 'es')).toBe('20 millas');
+  });
+  it('speaks meters and kilometers', () => {
+    expect(spokenDistance(300, 'metric', 'es')).toBe('300 metros');
+    expect(spokenDistance(1000, 'metric', 'es')).toBe('1 kilómetro');
+    expect(spokenDistance(2500, 'metric', 'es')).toBe('2.5 kilómetros');
+  });
+  it('is English by default and for en, with the same numbers', () => {
+    for (const m of [30, 152.4, 400, 805, 1609, 4023, 32187]) {
+      expect(spokenDistance(m, 'imperial', 'en')).toBe(spokenDistance(m, 'imperial'));
+    }
+    expect(spokenDistance(300, 'metric')).toBe('300 meters');
+  });
+});

@@ -42,28 +42,38 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Distance phrased for text-to-speech: "500 feet", "a quarter mile", "2.5 miles", "300 meters". */
-export function spokenDistance(meters: number, units: Units): string {
+/** Languages the app can speak. */
+export type SpokenLanguage = 'en' | 'es';
+
+/**
+ * Distance phrased for text-to-speech: "500 feet", "a quarter mile", "2.5 miles", "300 meters".
+ * In Spanish: "500 pies", "un cuarto de milla", "2.5 millas", "300 metros" (decimal point, as in
+ * US Spanish). English unless `language` is `'es'`.
+ */
+export function spokenDistance(
+  meters: number,
+  units: Units,
+  language: SpokenLanguage = 'en',
+): string {
+  const es = language === 'es';
   const m = clean(meters);
   if (units === 'imperial') {
     const feet = m * FEET_PER_METER;
     if (feet < 1000) {
-      return `${Math.max(50, roundTo(feet, feet < 200 ? 50 : 100))} feet`;
+      return `${Math.max(50, roundTo(feet, feet < 200 ? 50 : 100))} ${es ? 'pies' : 'feet'}`;
     }
     const miles = m / METERS_PER_MILE;
     const quarters = Math.round(miles * 4) / 4;
-    if (quarters <= 0.25) return 'a quarter mile';
-    if (quarters === 0.5) return 'half a mile';
-    if (quarters === 0.75) return 'three quarters of a mile';
-    if (miles < 10) return plural(Math.max(1, roundTo(miles, 0.5)), 'mile', 'miles');
-    return plural(Math.round(miles), 'mile', 'miles');
+    if (quarters <= 0.25) return es ? 'un cuarto de milla' : 'a quarter mile';
+    if (quarters === 0.5) return es ? 'media milla' : 'half a mile';
+    if (quarters === 0.75) return es ? 'tres cuartos de milla' : 'three quarters of a mile';
+    const [one, many] = es ? ['milla', 'millas'] : ['mile', 'miles'];
+    if (miles < 10) return plural(Math.max(1, roundTo(miles, 0.5)), one, many);
+    return plural(Math.round(miles), one, many);
   }
   const rounded = Math.max(10, roundTo(m, m < 100 ? 10 : 50));
-  if (rounded < 1000) return `${rounded} meters`;
+  if (rounded < 1000) return `${rounded} ${es ? 'metros' : 'meters'}`;
   const km = m / 1000;
-  return plural(
-    km < 10 ? Math.max(1, roundTo(km, 0.5)) : Math.round(km),
-    'kilometer',
-    'kilometers',
-  );
+  const [one, many] = es ? ['kilómetro', 'kilómetros'] : ['kilometer', 'kilometers'];
+  return plural(km < 10 ? Math.max(1, roundTo(km, 0.5)) : Math.round(km), one, many);
 }

@@ -75,6 +75,7 @@ const AVOID_COSTING: Record<RoadAvoid, string> = {
  */
 export function buildValhallaRequest(req: RouteRequest): Record<string, unknown> {
   const units = req.units === 'metric' ? 'kilometers' : 'miles';
+  const language = req.language ?? 'en-US';
   const via = req.via ?? [];
   const stops = req.stops ?? [];
   const heading = validHeading(req.originHeading);
@@ -92,8 +93,8 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
     ],
     costing: 'auto',
     units,
-    language: 'en-US',
-    directions_options: { units, language: 'en-US' },
+    language,
+    directions_options: { units, language },
     id: 'sightroute',
   };
   if (req.alternates && req.alternates > 0 && via.length === 0 && stops.length === 0) {

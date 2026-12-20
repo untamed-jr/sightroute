@@ -130,6 +130,11 @@ export interface RouteRequest {
   alternates?: number;
   units?: Units;
   /**
+   * BCP 47 tag the router writes its turn instructions in. Defaults to `en-US`, which is what
+   * every release before Spanish sent; the relay turns `es-US` into Geoapify's `lang=es`.
+   */
+  language?: string;
+  /**
    * Ask for the speed limits along the route (`Route.speedLimits`). Through the relay and
    * Geoapify this costs one more credit per request, so it is opt-in.
    */

@@ -37,6 +37,16 @@ describe('buildValhallaRequest', () => {
     expect(typeof body.id).toBe('string');
   });
 
+  it('asks for English instructions unless a language is given, in both places', () => {
+    const o = { lat: 1, lon: 2 };
+    const en = buildValhallaRequest({ origin: o, destination: o });
+    expect(en.language).toBe('en-US');
+    expect(en.directions_options).toEqual({ units: 'miles', language: 'en-US' });
+    const es = buildValhallaRequest({ origin: o, destination: o, language: 'es-US' });
+    expect(es.language).toBe('es-US');
+    expect(es.directions_options).toEqual({ units: 'miles', language: 'es-US' });
+  });
+
   it('uses kilometers for metric and defaults to miles', () => {
     const o = { lat: 1, lon: 2 };
     expect(buildValhallaRequest({ origin: o, destination: o, units: 'metric' })).toMatchObject({
