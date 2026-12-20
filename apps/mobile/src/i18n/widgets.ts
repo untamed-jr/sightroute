@@ -1,4 +1,6 @@
 import type { Units } from '@sightroute/core';
+import { widgetEs } from './es/widgets';
+import { localize } from './localize';
 
 /**
  * Strings for the Home Screen and Lock Screen widgets.
@@ -12,7 +14,7 @@ import type { Units } from '@sightroute/core';
  * Those live in `WidgetStrings` in `modules/widgets/targets/Widgets/NearbyWidget.swift`; they are
  * repeated here so translators have one list, and a test fails if the two disagree.
  */
-export const widgetStrings = {
+export const widgetEn = {
   /** Under the count. The count itself is drawn large, above. */
   countCaption: (count: number, units: Units) =>
     `${count === 1 ? 'camera' : 'cameras'} within ${units === 'metric' ? '1.6 km' : '1 mile'}`,
@@ -31,3 +33,6 @@ export const widgetStrings = {
     drive: 'Drive',
   },
 };
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const widgetStrings = localize(widgetEn, widgetEs);

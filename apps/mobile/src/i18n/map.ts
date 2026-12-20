@@ -1,10 +1,12 @@
 import type { CameraType, Units } from '@sightroute/core';
+import { mapEs } from './es/map';
+import { localize } from './localize';
 
 /**
  * Strings for the map home, the camera layer and the camera detail sheet. Copy is about
  * privacy and awareness, never about getting around enforcement.
  */
-export const mapStrings = {
+export const mapEn = {
   searchPlaceholder: 'Search places or addresses',
   searchLabel: 'Search',
   searchHint: 'Opens search for a place or address',
@@ -93,3 +95,6 @@ export const mapStrings = {
       facing ? `${type}, ${distance} away, facing ${facing}` : `${type}, ${distance} away`,
   },
 } as const;
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const mapStrings = localize(mapEn, mapEs);

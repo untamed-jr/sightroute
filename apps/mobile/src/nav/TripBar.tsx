@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
+import { getLanguage } from '../i18n/language';
 import { navStrings } from '../i18n/nav';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -30,10 +31,14 @@ export interface TripBarProps {
 /** Clock time of arrival, e.g. "4:52 PM", in the phone's own format. */
 export function formatArrivalTime(nowMs: number, remainingSeconds: number): string {
   const seconds = Number.isFinite(remainingSeconds) && remainingSeconds > 0 ? remainingSeconds : 0;
-  return new Date(nowMs + seconds * 1000).toLocaleTimeString([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  // English keeps the phone's own clock format; Spanish is 12-hour US style.
+  return new Date(nowMs + seconds * 1000).toLocaleTimeString(
+    getLanguage() === 'es' ? 'es-US' : [],
+    {
+      hour: 'numeric',
+      minute: '2-digit',
+    },
+  );
 }
 
 /**

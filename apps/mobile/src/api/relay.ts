@@ -15,6 +15,8 @@ import {
 } from '@sightroute/core';
 import Constants from 'expo-constants';
 
+import { getLanguage, ROUTING_LANGUAGE, type Language } from '../i18n/language';
+
 /**
  * CONTRACT (implemented by Task 10 — search & routing).
  * Client for the Sightroute privacy relay (workers/relay). Never sends anything the relay
@@ -105,8 +107,21 @@ function validPoint(p: LatLng | undefined): p is LatLng {
  * - places, `400 upstream_rejected`: `RelayUnavailableError`, since the app's own fixed category
  *   request was refused, which is not the same as nothing nearby.
  */
-export function createRelayClient(baseUrl: string, token: string): RelayClient {
+export function createRelayClient(
+  baseUrl: string,
+  token: string,
+  /** The language to ask for results and turn instructions in. English sends nothing extra. */
+  language: () => Language = () => 'en',
+): RelayClient {
   const base = baseUrl.replace(/\/+$/, '');
+
+  /**
+   * Adds `lang=es` for Spanish and nothing for English, so an English request is exactly what
+   * 0.2.1 and 0.3.0 send. The relay only passes `es` on; any other value is ignored there.
+   */
+  function withLanguage(params: Record<string, string | number>): Record<string, string | number> {
+    return language() === 'es' ? { ...params, lang: 'es' } : params;
+  }
 
   async function call(
     endpoint: Endpoint,
@@ -196,7 +211,11 @@ export function createRelayClient(baseUrl: string, token: string): RelayClient {
       params.lat = bias.lat;
       params.lon = bias.lon;
     }
-    const result = await call(endpoint, { method: 'GET', query: query(params) }, signal);
+    const result = await call(
+      endpoint,
+      { method: 'GET', query: query(withLanguage(params)) },
+      signal,
+    );
     if (result.kind === 'rejected') return [];
     if (result.kind === 'unavailable') throw unavailable(result.status);
     return parse(result.body, parsePeliasFeatures);
@@ -204,7 +223,14 @@ export function createRelayClient(baseUrl: string, token: string): RelayClient {
 
   return {
     async route(req: RouteRequest, signal?: AbortSignal): Promise<Route[]> {
-      const body = JSON.stringify(buildValhallaRequest(req));
+      // English keeps the request as it always was (`en-US`); Spanish asks for `es-US`.
+      const body = JSON.stringify(
+        buildValhallaRequest(
+          language() === 'es' && req.language === undefined
+            ? { ...req, language: ROUTING_LANGUAGE.es }
+            : req,
+        ),
+      );
       const result = await call('route', { method: 'POST', body }, signal);
       if (result.kind === 'unavailable') throw unavailable(result.status);
       if (result.kind === 'rejected') {
@@ -226,7 +252,7 @@ export function createRelayClient(baseUrl: string, token: string): RelayClient {
       const p = roundForPrivacy(point, REVERSE_DECIMALS);
       const result = await call(
         'reverse',
-        { method: 'GET', query: query({ lat: p.lat, lon: p.lon }) },
+        { method: 'GET', query: query(withLanguage({ lat: p.lat, lon: p.lon })) },
         signal,
       );
       if (result.kind === 'rejected') return null;
@@ -242,7 +268,7 @@ export function createRelayClient(baseUrl: string, token: string): RelayClient {
       const p = roundForPrivacy(near, 2);
       const result = await call(
         'places',
-        { method: 'GET', query: query({ category, lat: p.lat, lon: p.lon }) },
+        { method: 'GET', query: query(withLanguage({ category, lat: p.lat, lon: p.lon })) },
         signal,
       );
       if (result.kind === 'ok') return parse(result.body, parsePeliasFeatures);
@@ -265,6 +291,6 @@ function extraString(key: string): string {
  * URL every call fails with `RelayUnavailableError`, so the app degrades to map and alerts only.
  */
 export function getRelayClient(): RelayClient {
-  shared ??= createRelayClient(extraString('relayUrl'), extraString('relayToken'));
+  shared ??= createRelayClient(extraString('relayUrl'), extraString('relayToken'), getLanguage);
   return shared;
 }

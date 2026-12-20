@@ -1,0 +1,164 @@
+import type { Shape } from '../localize';
+import type { en } from '../en';
+
+/**
+ * Spanish for `en.ts` (US Spanish, "tú"). Same keys as the English object, checked by the type.
+ * "Sightroute", "OpenStreetMap" and the other proper names stay as they are; "Privacy route" is
+ * "Ruta privada" everywhere.
+ */
+export const appEs: Shape<typeof en> = {
+  appName: 'Sightroute',
+
+  common: {
+    back: 'Atrás',
+    close: 'Cerrar',
+    cancel: 'Cancelar',
+    opensInBrowser: 'Se abre en tu navegador',
+  },
+
+  cameraTypes: {
+    alpr: 'Lectores de placas',
+    speed: 'Cámaras de velocidad',
+    red_light: 'Cámaras de semáforo en rojo',
+  },
+
+  onboarding: {
+    cards: [
+      {
+        title: 'Ve las cámaras en tu camino.',
+        body: 'Lectores de placas, cámaras de velocidad y cámaras de semáforo en rojo de OpenStreetMap, en un mapa claro y tranquilo.',
+      },
+      {
+        title: 'Rodéalas, o solo recibe avisos.',
+        body: 'Elige una Ruta privada que rodea los lectores de placas, o conduce como siempre y escucha un aviso al acercarte a una cámara.',
+      },
+      {
+        title: 'Gratis para siempre. Sin cuenta. Tus viajes se quedan en tu teléfono.',
+        body: 'Sin anuncios, sin rastreo, nada se vende. Tus ajustes, lugares y búsquedas se guardan solo en este dispositivo.',
+      },
+    ],
+    next: 'Siguiente',
+    skip: 'Omitir introducción',
+    skipHint: 'Va al paso de ubicación',
+    step: (current: number, total: number) => `Paso ${current} de ${total}`,
+    location: {
+      title: 'Mira las cámaras cerca de ti',
+      body: 'Sightroute usa tu ubicación mientras usas la app, para mostrarte las cámaras a tu alrededor y avisarte cuando te acerques.',
+      privacy:
+        'Los avisos se calculan en tu teléfono. Tu ubicación nunca se envía a ningún lado para ellos, y nunca se guarda.',
+      continue: 'Continuar',
+      continueHint: 'Pide acceso a la ubicación mientras usas la app',
+      deniedTitle: 'La ubicación está desactivada',
+      deniedBody:
+        'No hay problema. El mapa, la búsqueda y la planificación de rutas siguen funcionando. Puedes activar la ubicación cuando quieras en los Ajustes de tu teléfono.',
+      done: 'Ir al mapa',
+    },
+  },
+
+  settings: {
+    title: 'Ajustes',
+    sections: {
+      alerts: 'Avisos',
+      cameraTypes: 'Avisarme sobre',
+      privacyRoute: 'Ruta privada',
+      routeOptions: 'Opciones de ruta',
+      display: 'Mapa y pantalla',
+      cameraData: 'Datos de cámaras',
+      yourData: 'Tus datos',
+      about: 'Acerca de',
+    },
+    alertSound: 'Sonido',
+    alertSoundHint: 'Un tono suave al acercarte a una cámara',
+    alertVoice: 'Voz',
+    alertVoiceHint: 'Dice el tipo de cámara y la distancia',
+    alertHaptics: 'Vibración',
+    alertDistance: 'Distancia del aviso',
+    alertDistanceHint: 'Más lejos en vías más rápidas',
+    alertDistanceOptions: {
+      imperial: { 300: '1,000 pies', 500: '0.3 mi', 800: '0.5 mi' },
+      metric: { 300: '300 m', 500: '500 m', 800: '800 m' },
+    },
+    privacyRouteDefault: 'Usar la Ruta privada por defecto',
+    privacyRouteDefaultHint:
+      'Una ruta sin cámaras lectoras de placas, cuando hay una lo bastante cerca',
+    avoidEnforcement: 'Evitar también cámaras de velocidad y de semáforo',
+    avoidEnforcementHint:
+      'Las cámaras de velocidad y de semáforo siempre avisan, sin importar este ajuste.',
+    avoidTolls: 'Evitar peajes',
+    avoidHighways: 'Evitar autopistas',
+    avoidFerries: 'Evitar transbordadores',
+    routeOptionsNote:
+      'Se aplica a todas las rutas, incluidas la Ruta privada y los recálculos. Si no hay otro camino, la ruta igual los usa.',
+    units: 'Unidades',
+    unitOptions: { imperial: 'Millas', metric: 'Kilómetros' },
+    theme: 'Tema del mapa',
+    themeOptions: {
+      system: 'Sistema',
+      light: 'Claro',
+      dark: 'Oscuro',
+    },
+    language: 'Idioma',
+    languageHint: 'Sistema usa el idioma de tu teléfono. La app vuelve al mapa cuando lo cambias.',
+    languageOptions: {
+      system: 'Sistema',
+      en: 'English',
+      es: 'Español',
+    },
+    keepAwake: 'Mantener la pantalla encendida al conducir',
+    clearPlaces: 'Borrar búsquedas recientes y favoritos',
+    clearPlacesHint: 'Quita de este teléfono las búsquedas recientes, Casa y Trabajo',
+    clearPlacesConfirmTitle: '¿Borrar búsquedas recientes y favoritos?',
+    clearPlacesConfirmBody: 'Esto quita de este teléfono tus búsquedas recientes, Casa y Trabajo.',
+    clearPlacesConfirm: 'Borrar',
+    resetSettings: 'Restablecer ajustes',
+    resetSettingsHint: 'Devuelve cada ajuste a su valor por defecto',
+    resetSettingsConfirmTitle: '¿Restablecer todos los ajustes?',
+    resetSettingsConfirmBody:
+      'Los avisos, la Ruta privada y los ajustes de pantalla vuelven a sus valores por defecto.',
+    resetSettingsConfirm: 'Restablecer',
+    dataStaysHere: 'Todo lo de aquí se guarda solo en este teléfono.',
+    about: 'Acerca de Sightroute',
+  },
+
+  cameraData: {
+    title: 'Datos de cámaras',
+    source: 'De OpenStreetMap',
+    refresh: 'Actualizar',
+    refreshHint: 'Busca datos de cámaras más recientes',
+    loading: 'Buscando actualizaciones…',
+    error: 'No se pudo actualizar. Se usan los datos de cámaras que ya tienes en el teléfono.',
+    bundled: 'Se usan los datos de cámaras incluidos en la app',
+    updatedToday: 'Actualizado hoy',
+    updatedYesterday: 'Actualizado ayer',
+    updatedDaysAgo: (days: number) => `Actualizado hace ${days} días`,
+    count: (count: number) =>
+      `${count.toLocaleString('es-US')} ${count === 1 ? 'cámara' : 'cámaras'}`,
+  },
+
+  about: {
+    title: 'Acerca de',
+    tagline: 'Gratis para siempre. Sin anuncios, sin rastreo, sin cuentas.',
+    version: (version: string) => `Versión ${version}`,
+    noCatch:
+      'Sightroute es gratis, sin trucos. No hay que crear una cuenta, nada se vende y tus viajes se quedan en tu teléfono.',
+    sections: {
+      openSource: 'Código abierto',
+      data: 'Datos del mapa y de las cámaras',
+      links: 'Enlaces',
+    },
+    license: 'Sightroute es de código abierto bajo la licencia Apache 2.0. Creado por untamed-jr.',
+    sourceCode: 'Código fuente',
+    // The credit line OpenStreetMap asks for, as written: kept in English.
+    osmAttribution: '© OpenStreetMap contributors',
+    osmBody:
+      'Las ubicaciones de las cámaras y los datos del mapa vienen de OpenStreetMap y están disponibles bajo la Open Database License (ODbL).',
+    osmCopyright: 'Derechos de autor y licencia de OpenStreetMap',
+    tiles: 'Mapas de OpenFreeMap',
+    routing: 'Rutas y búsqueda: con tecnología de Geoapify, usando datos de OpenStreetMap',
+    // Geoapify's free plan asks for this wording: kept in English.
+    geoapify: 'Powered by Geoapify',
+    privacyPolicy: 'Política de privacidad',
+    website: 'Sitio web',
+    websiteHint: 'El sitio web de Sightroute, con soporte y formas de ayudar',
+  },
+};

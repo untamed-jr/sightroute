@@ -1,7 +1,10 @@
-import { spokenDistance, type CameraType, type Units } from '@sightroute/core';
+import type { CameraType, Units } from '@sightroute/core';
 import * as Speech from 'expo-speech';
 
+import { getLanguage, subscribeLanguage, type Language } from '../i18n/language';
 import { navStrings } from '../i18n/nav';
+import { spokenDistance } from '../i18n/spoken';
+import { pickSpeechLanguage, type VoiceInfo } from './speechLanguage';
 import {
   createSpeechQueue,
   type SpeechDriver,
@@ -18,6 +21,42 @@ export function cameraVoiceLine(type: CameraType, distanceMeters: number, units:
 }
 
 /**
+ * The tag each language is spoken in, once the phone's voice list has been read. Until then (or if
+ * it can't be read) the first choice is used, so a line is never held up waiting for the list.
+ */
+const speechTags = new Map<Language, string>();
+
+/** Looks up which voice the phone has for the language in use, ahead of the first spoken line. */
+export async function prepareSpeechLanguage(
+  language: Language = getLanguage(),
+  listVoices: () => Promise<readonly VoiceInfo[]> = () => Speech.getAvailableVoicesAsync(),
+): Promise<string> {
+  if (language === 'en') return pickSpeechLanguage('en', undefined);
+  let voices: readonly VoiceInfo[] | undefined;
+  try {
+    voices = await listVoices();
+  } catch {
+    voices = undefined;
+  }
+  const tag = pickSpeechLanguage(language, voices);
+  speechTags.set(language, tag);
+  return tag;
+}
+
+/** The tag to speak in right now. */
+export function currentSpeechLanguage(): string {
+  const language = getLanguage();
+  return speechTags.get(language) ?? pickSpeechLanguage(language, undefined);
+}
+
+// Read the voice list when Spanish becomes the language (and at start-up if it already is).
+function prepareInBackground(): void {
+  if (getLanguage() !== 'en') prepareSpeechLanguage().catch(() => undefined);
+}
+subscribeLanguage(prepareInBackground);
+prepareInBackground();
+
+/**
  * expo-speech as a queue driver. `onDone`, `onStopped` and `onError` all end the line.
  *
  * iOS: `useApplicationAudioSession: false` lets the system run speech in its own audio session,
@@ -26,7 +65,7 @@ export function cameraVoiceLine(type: CameraType, distanceMeters: number, units:
 export const expoSpeechDriver: SpeechDriver = {
   speak(text, onEnd) {
     Speech.speak(text, {
-      language: 'en-US',
+      language: currentSpeechLanguage(),
       useApplicationAudioSession: false,
       onDone: onEnd,
       onStopped: onEnd,

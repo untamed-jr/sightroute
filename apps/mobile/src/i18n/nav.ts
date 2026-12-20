@@ -1,10 +1,12 @@
 import type { CameraType } from '@sightroute/core';
+import { navEs } from './es/nav';
+import { localize } from './localize';
 
 /**
  * Strings for navigation, Drive mode and camera alerts (Task 11). Kept apart from `en.ts` so
- * parallel work doesn't conflict; English is the only language in v0.1.
+ * parallel work doesn't conflict. Spanish is in `es/nav.ts`.
  */
-export const navStrings = {
+export const navEn = {
   /** Singular camera names, as shown on the alert card and spoken. */
   cameraNames: {
     alpr: 'License plate camera',
@@ -119,3 +121,6 @@ export const navStrings = {
     driveBody: 'Sightroute warns you as you approach a camera',
   },
 } as const;
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const navStrings = localize(navEn, navEs);

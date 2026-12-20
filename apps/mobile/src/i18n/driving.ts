@@ -1,12 +1,14 @@
 import type { CameraType, Units } from '@sightroute/core';
 
 import type { PuckStyle } from '../state/settings';
+import { drivingEs } from './es/driving';
+import { localize } from './localize';
 
 /**
  * Strings for the driving extras: the vehicle marker, the speed limit sign, sharing an arrival
  * time and the trip summary. Kept apart from `en.ts` so parallel work doesn't conflict.
  */
-export const drivingStrings = {
+export const drivingEn = {
   settings: {
     section: 'Driving',
     vehicle: 'Your vehicle on the map',
@@ -72,3 +74,6 @@ export const drivingStrings = {
     doneHint: 'Back to the map',
   },
 };
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const drivingStrings = localize(drivingEn, drivingEs);

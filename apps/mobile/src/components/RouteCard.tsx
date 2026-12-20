@@ -10,6 +10,7 @@ import {
 } from '@sightroute/core';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { formatLocale } from '../i18n/language';
 import { routingStrings } from '../i18n/routing';
 import { CameraTypeBadge } from './CameraTypeBadge';
 import { extraMinutes, fastestRoute, type RouteCameraSummary } from '../routing/cameraSummary';
@@ -36,9 +37,9 @@ export interface RouteCardProps {
   testID?: string;
 }
 
-/** "5:42 PM": the arrival clock, in the phone's 12-hour US style. */
+/** "5:42 PM" (or "5:42 p.m." in Spanish): the arrival clock, in 12-hour US style. */
 export function formatClock(date: Date): string {
-  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleTimeString(formatLocale(), { hour: 'numeric', minute: '2-digit' });
 }
 
 /** What the card says under "Couldn't finish finding a Privacy route", by why the search stopped. */

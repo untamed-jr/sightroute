@@ -1,12 +1,7 @@
-import {
-  spokenDistance,
-  type Maneuver,
-  type Route,
-  type RouteProgress,
-  type Units,
-} from '@sightroute/core';
+import { type Maneuver, type Route, type RouteProgress, type Units } from '@sightroute/core';
 
 import { navStrings } from '../i18n/nav';
+import { spokenDistance } from '../i18n/spoken';
 
 /** At or above this speed (m/s, ~45 mph) the driver gets the long highway lead distances. */
 export const HIGHWAY_SPEED_MPS = 20;

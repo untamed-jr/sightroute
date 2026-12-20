@@ -1,9 +1,11 @@
 import type { CameraType } from '@sightroute/core';
 
 import type { FacingChoice } from '../report/osmNote';
+import { reportEs } from './es/report';
+import { localize } from './localize';
 
 /** Strings for reporting cameras to OpenStreetMap and for "Where I parked". */
-export const reportStrings = {
+export const reportEn = {
   spot: {
     title: 'This spot',
     pinButton: 'Report a camera or save parking',
@@ -71,6 +73,14 @@ export const reportStrings = {
     close: 'Done',
   },
 
+  /** "just now", "35 minutes ago", "3 hours ago", "2 days ago". */
+  timeAgo: {
+    justNow: 'just now',
+    minutes: (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'} ago`,
+    hours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'} ago`,
+    days: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} ago`,
+  },
+
   errors: {
     title: 'Couldn’t send the report',
     network: 'No connection to OpenStreetMap. Check your internet and try again.',
@@ -94,6 +104,9 @@ export const reportStrings = {
     saveHint: 'Saved on your phone only. It clears itself after 7 days.',
     saved: 'Parking spot saved',
     markerLabel: 'Parked car',
+    /** The parking spot as a destination: its name, and its label (with the note, if any). */
+    placeName: 'My parked car',
+    placeLabel: (note?: string) => (note ? `My parked car, ${note}` : 'My parked car'),
     markerHint: 'Shows options for your parking spot',
     sheetTitle: 'Your parked car',
     savedAgo: (when: string) => `Saved ${when}`,
@@ -109,13 +122,16 @@ export const reportStrings = {
   },
 } as const;
 
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const reportStrings = localize(reportEn, reportEs);
+
 /** "just now", "35 minutes ago", "3 hours ago", "2 days ago". */
 export function timeAgo(savedAt: number, now: number): string {
+  const t = reportStrings.timeAgo;
   const minutes = Math.max(0, Math.floor((now - savedAt) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
+  if (minutes < 1) return t.justNow;
+  if (minutes < 60) return t.minutes(minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  if (hours < 24) return t.hours(hours);
+  return t.days(Math.floor(hours / 24));
 }

@@ -5,11 +5,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
+import { refreshLanguage, useLanguage } from '../i18n/language';
 import { useShortcutLinks } from '../shortcuts/useShortcutLinks';
 import { useSettings, useSettingsHydrated } from '../state/settings';
 import { FONT_SOURCES } from '../theme/fonts';
@@ -26,6 +27,8 @@ export default function RootLayout() {
   const ready = hydrated && (fontsLoaded || fontError !== null);
   const onboarded = useSettings((s) => s.onboarded);
   const { scheme, colors } = useTheme();
+  // Every screen reads its words when it renders, so a new language starts the screens afresh.
+  const language = useLanguage();
 
   const navigationTheme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -52,6 +55,14 @@ export default function RootLayout() {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
 
+  // "System" follows the phone: look again when the app comes back (the language may have changed).
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshLanguage();
+    });
+    return () => subscription.remove();
+  }, []);
+
   // Siri and Shortcuts hand their link over here once the screens exist.
   useShortcutLinks(ready);
 
@@ -64,6 +75,7 @@ export default function RootLayout() {
           <BottomSheetModalProvider>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
             <Stack
+              key={language}
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },

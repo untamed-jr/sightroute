@@ -1,3 +1,6 @@
+import { shortcutsEs } from './es/shortcuts';
+import { localize } from './localize';
+
 /**
  * Strings for Siri, the Shortcuts app and the links the widgets open.
  *
@@ -7,7 +10,7 @@
  * file disagree. To translate it, add an `AppShortcuts.strings` file per language to the app
  * target (docs/shortcuts-and-widgets.md).
  */
-export const shortcutsStrings = {
+export const shortcutsEn = {
   /** Shown when "Privacy route home" is asked for and no Home is saved. */
   homeNotSet: {
     title: 'Home isn’t set yet',
@@ -44,3 +47,6 @@ export const shortcutsStrings = {
     },
   },
 };
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const shortcutsStrings = localize(shortcutsEn, shortcutsEs);

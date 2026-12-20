@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 
 import { WidgetsModule, type WidgetsCommands } from '../../modules/widgets';
 import { usePlaces } from '../state/places';
+import { getLanguage, subscribeLanguage } from '../i18n/language';
 import { useSettings } from '../state/settings';
 import { buildWidgetSnapshot, isCoordinateFree } from './snapshot';
 
@@ -78,20 +79,26 @@ export function createWidgetSync(
     start() {
       let homeSet = usePlaces.getState().home !== undefined;
       let units = useSettings.getState().units;
+      let language = getLanguage();
       const changed = () => {
         const nextHomeSet = usePlaces.getState().home !== undefined;
         const nextUnits = useSettings.getState().units;
-        if (nextHomeSet === homeSet && nextUnits === units) return;
+        const nextLanguage = getLanguage();
+        if (nextHomeSet === homeSet && nextUnits === units && nextLanguage === language) return;
         homeSet = nextHomeSet;
         units = nextUnits;
+        language = nextLanguage;
         // Before the first count there is nothing on the widget for these to change.
         if (count !== undefined || last) flush();
       };
       const stopPlaces = usePlaces.subscribe(changed);
       const stopSettings = useSettings.subscribe(changed);
+      // The widget's wording is written in the snapshot, so a new language is a new snapshot.
+      const stopLanguage = subscribeLanguage(changed);
       return () => {
         stopPlaces();
         stopSettings();
+        stopLanguage();
       };
     },
   };

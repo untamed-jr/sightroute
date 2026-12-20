@@ -29,6 +29,7 @@ describe('settings store', () => {
     expect(data).toEqual({
       units: 'imperial',
       theme: 'system',
+      language: 'system',
       alertTypes: ['alpr', 'speed', 'red_light'],
       mapCameraTypes: ['alpr', 'speed', 'red_light'],
       alertSound: true,
@@ -105,7 +106,27 @@ describe('settings store', () => {
     await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state: v030, version: 1 }));
     await useSettings.persist.rehydrate();
     const state = useSettings.getState();
-    expect(state).toMatchObject({ ...v030, largeGuidance: false, shapedCameraPins: false });
+    expect(state).toMatchObject({
+      ...v030,
+      largeGuidance: false,
+      shapedCameraPins: false,
+      language: 'system',
+    });
+  });
+
+  it('keeps the language across a restart, and drops a language it does not know', async () => {
+    useSettings.getState().set({ language: 'es' });
+    const state = await storedState();
+    expect(state.language).toBe('es');
+
+    useSettings.getState().resetAll();
+    expect(useSettings.getState().language).toBe('system');
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state, version: 1 }));
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().language).toBe('es');
+    expect(sanitizeSettings({ language: 'fr' })).toEqual({});
+    expect(sanitizeSettings({ language: 7 })).toEqual({});
+    expect(sanitizeSettings({ language: 'en' })).toEqual({ language: 'en' });
   });
 
   it('keeps the accessibility options across a restart and drops bad values', async () => {

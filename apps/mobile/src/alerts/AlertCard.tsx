@@ -1,10 +1,11 @@
-import { formatDistance, spokenDistance, type Units } from '@sightroute/core';
+import { formatDistance, type Units } from '@sightroute/core';
 import { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CameraTypeBadge } from '../components/CameraTypeBadge';
 import { Icon } from '../components/Icon';
 import { navStrings } from '../i18n/nav';
+import { spokenDistance } from '../i18n/spoken';
 import { NORMAL_GUIDANCE, type GuidanceSizes } from '../nav/guidanceSizes';
 import { useSettings } from '../state/settings';
 import { fonts } from '../theme/tokens';

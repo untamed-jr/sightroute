@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { ExpoConfig } from 'expo/config';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import withLiveActivity from '../plugins/withLiveActivity.cjs';
 import withWidgets from '../plugins/withWidgets.cjs';
@@ -236,5 +238,25 @@ describe('app.config with every new flag off', () => {
       'expo-notifications',
       'expo-build-properties',
     ]);
+  });
+});
+
+describe('app.config in Spanish', () => {
+  it('translates the location prompt and says the app is in English and Spanish', () => {
+    const config = loadConfig();
+    expect(config.locales).toEqual({ es: './locales/es.json' });
+    const es = JSON.parse(
+      readFileSync(join(__dirname, '..', 'locales', 'es.json'), 'utf8'),
+    ) as Record<string, string>;
+    expect(Object.keys(es)).toEqual(['NSLocationWhenInUseUsageDescription']);
+    expect(es.NSLocationWhenInUseUsageDescription).toMatch(/Sightroute/);
+    // The English prompt is unchanged.
+    expect(config.ios?.infoPlist?.NSLocationWhenInUseUsageDescription).toMatch(
+      /^Sightroute uses your location/,
+    );
+    const localization = (config.plugins ?? []).find(
+      (p) => Array.isArray(p) && p[0] === 'expo-localization',
+    ) as [string, { supportedLocales: string[] }] | undefined;
+    expect(localization?.[1].supportedLocales).toEqual(['en', 'es']);
   });
 });

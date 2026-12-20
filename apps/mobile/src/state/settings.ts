@@ -10,6 +10,12 @@ import {
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import {
+  isLanguagePreference,
+  setLanguagePreference,
+  type LanguagePreference,
+} from '../i18n/language';
+
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 /** The driver's marker on the trip maps. `dot` is the original dot and halo. */
@@ -19,6 +25,11 @@ export type PuckStyle = (typeof PUCK_STYLES)[number];
 export interface SettingsData {
   units: Units;
   theme: ThemePreference;
+  /**
+   * The app's language: `system` follows the phone (Spanish if the phone is, English otherwise),
+   * or English / Spanish always. Added after 0.3.0, so older stored settings start at `system`.
+   */
+  language: LanguagePreference;
   /** Camera types that alert. Set in Settings; alerts read only this. */
   alertTypes: CameraType[];
   /** Camera types drawn on the maps and listed nearby. Set in Map layers; never affects alerts. */
@@ -78,6 +89,7 @@ export const ALERT_DISTANCE_OPTIONS = [300, 500, 800] as const;
 export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   units: 'imperial',
   theme: 'system',
+  language: 'system',
   alertTypes: [...CAMERA_TYPES],
   mapCameraTypes: [...CAMERA_TYPES],
   alertSound: true,
@@ -129,6 +141,7 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
   const s = stored;
   if (s.units === 'imperial' || s.units === 'metric') out.units = s.units;
   if (s.theme === 'system' || s.theme === 'light' || s.theme === 'dark') out.theme = s.theme;
+  if (isLanguagePreference(s.language)) out.language = s.language;
   for (const key of ['alertTypes', 'mapCameraTypes'] as const) {
     const v = s[key];
     // Missing (settings stored by an older version) keeps the default.
@@ -199,7 +212,7 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: pickData,
       // Defaults first, so keys added after a stored blob was written (0.3.0 had no
-      // largeGuidance or shapedCameraPins) start at their defaults. Never bump `version` without
+      // largeGuidance, shapedCameraPins or language) start at their defaults. Never bump `version` without
       // a `migrate`: zustand would drop the stored settings.
       merge: (persisted, current) => ({
         ...freshDefaults(),
@@ -210,6 +223,12 @@ export const useSettings = create<SettingsState>()(
     },
   ),
 );
+
+// The language in use follows this setting from the moment it is read (and every time it changes).
+useSettings.subscribe((state, previous) => {
+  if (state.language !== previous.language) setLanguagePreference(state.language);
+});
+setLanguagePreference(useSettings.getState().language);
 
 /**
  * True once stored settings have been read (or reading failed and defaults are in use).

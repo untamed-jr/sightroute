@@ -1,5 +1,6 @@
 import type { CameraType, Units } from '@sightroute/core';
 import type { ThemePreference } from '../state/settings';
+import type { LanguagePreference } from './language';
 
 /**
  * Every user-facing string in the app. Copy is about privacy and awareness:
@@ -94,6 +95,14 @@ export const en = {
       light: 'Light',
       dark: 'Dark',
     } satisfies Record<ThemePreference, string>,
+    language: 'Language',
+    languageHint:
+      'System follows your phone’s language. The app returns to the map when it changes.',
+    languageOptions: {
+      system: 'System',
+      en: 'English',
+      es: 'Español',
+    } satisfies Record<LanguagePreference, string>,
     keepAwake: 'Keep screen awake while driving',
     clearPlaces: 'Clear recent searches & favorites',
     clearPlacesHint: 'Removes recent searches, Home and Work from this phone',

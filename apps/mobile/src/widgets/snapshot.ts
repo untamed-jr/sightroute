@@ -42,10 +42,11 @@ export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot 
 }
 
 const UNITS: readonly Units[] = ['imperial', 'metric'];
-/** The only captions there are: singular and plural, in each unit. */
-const CAPTIONS = new Set(
-  UNITS.flatMap((units) => [1, 2].map((count) => widgetStrings.countCaption(count, units))),
-);
+/** The only captions there are, in the language in use: singular and plural, in each unit. */
+const captions = (): Set<string> =>
+  new Set(
+    UNITS.flatMap((units) => [1, 2].map((count) => widgetStrings.countCaption(count, units))),
+  );
 
 /**
  * The last check before anything is written where the widget extension can read it: exactly the
@@ -65,7 +66,7 @@ export function isCoordinateFree(value: unknown): value is WidgetSnapshot {
     wholeAndPositive(v.updatedAtEpochSeconds) &&
     typeof v.homeSet === 'boolean' &&
     typeof v.countCaption === 'string' &&
-    CAPTIONS.has(v.countCaption) &&
+    captions().has(v.countCaption) &&
     v.noCountText === widgetStrings.noCount &&
     v.routeHomeLabel === widgetStrings.routeHome &&
     v.driveLabel === widgetStrings.drive

@@ -1,4 +1,6 @@
 import type { CameraType, PlaceCategory, RoadAvoid } from '@sightroute/core';
+import { routingEs } from './es/routing';
+import { localize } from './localize';
 
 /**
  * Strings for search and route preview. Kept out of `en.ts` so parallel work on other screens
@@ -17,7 +19,7 @@ const CAMERA_TYPE_WORDS: Record<CameraType, [string, string]> = {
   red_light: ['red-light camera', 'red-light cameras'],
 };
 
-export const routingStrings = {
+export const routingEn = {
   search: {
     placeholder: 'Search for a place or address',
     /** The search field when adding a stop to a trip (Route preview → Add stop). */
@@ -154,5 +156,8 @@ export const routingStrings = {
     selectHint: 'Selects this route',
   },
 } as const;
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const routingStrings = localize(routingEn, routingEs);
 
 export type RoutingStrings = typeof routingStrings;

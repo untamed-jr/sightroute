@@ -13,6 +13,7 @@ import { cameraIconName } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
+import type { LanguagePreference } from '../i18n/language';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
 import { accessibilityStrings } from '../i18n/accessibility';
@@ -33,6 +34,7 @@ import { useTheme } from '../theme/useTheme';
 
 const UNIT_OPTIONS: readonly Units[] = ['imperial', 'metric'];
 const THEME_OPTIONS: readonly ThemePreference[] = ['system', 'light', 'dark'];
+const LANGUAGE_OPTIONS: readonly LanguagePreference[] = ['system', 'en', 'es'];
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -218,6 +220,15 @@ export default function SettingsScreen() {
           value={settings.theme}
           onChange={(v) => set({ theme: v })}
           divider
+        />
+        <Segmented
+          label={s.language}
+          description={s.languageHint}
+          options={LANGUAGE_OPTIONS.map((l) => ({ value: l, label: s.languageOptions[l] }))}
+          value={settings.language}
+          onChange={(v) => set({ language: v })}
+          divider
+          testID="settings-language"
         />
         <Toggle
           label={s.keepAwake}

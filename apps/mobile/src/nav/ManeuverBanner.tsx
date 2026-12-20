@@ -1,7 +1,8 @@
-import { formatDistance, spokenDistance, type Maneuver, type Units } from '@sightroute/core';
+import { formatDistance, type Maneuver, type Units } from '@sightroute/core';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { navStrings } from '../i18n/nav';
+import { spokenDistance } from '../i18n/spoken';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { NORMAL_GUIDANCE, type GuidanceSizes } from './guidanceSizes';

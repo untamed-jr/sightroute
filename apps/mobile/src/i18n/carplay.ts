@@ -1,9 +1,12 @@
+import { carplayEs } from './es/carplay';
+import { localize } from './localize';
+
 /**
  * Strings for the CarPlay display. CarPlay draws them in its own templates, so they are short,
  * and most come with a shorter variant for narrow screens. Wording shared with the phone (route
  * summaries, camera names, statuses) comes from `routing.ts` and `nav.ts`, not from here.
  */
-export const carplayStrings = {
+export const carplayEn = {
   buttons: {
     search: 'Search',
     places: 'Places',
@@ -61,3 +64,6 @@ export const carplayStrings = {
   /** Shown when the app has never been set up on the phone. */
   setup: ['Open Sightroute on your iPhone to finish setting it up.', 'Finish setup on iPhone'],
 } as const;
+
+/** The strings in the language in use (see `localize`). Import this, never the per-language objects. */
+export const carplayStrings = localize(carplayEn, carplayEs);

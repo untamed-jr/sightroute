@@ -3,6 +3,8 @@ import type { Place } from '@sightroute/core';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { reportStrings } from '../i18n/report';
+
 export const PARKING_STORAGE_KEY = 'sightroute.parking.v1';
 /** A saved spot clears itself after this long. */
 export const PARKING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -46,8 +48,8 @@ export function cleanParkingNote(raw: string | undefined): string | undefined {
 export function spotToPlace(spot: ParkingSpot): Place {
   return {
     id: `parking-${spot.savedAt}`,
-    name: 'My parked car',
-    label: spot.note ? `My parked car, ${spot.note}` : 'My parked car',
+    name: reportStrings.parking.placeName,
+    label: reportStrings.parking.placeLabel(spot.note),
     lat: spot.lat,
     lon: spot.lon,
     category: 'parking',
