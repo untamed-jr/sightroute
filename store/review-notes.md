@@ -27,6 +27,7 @@ How to test (any US location; in the Simulator use Features > Location > Freeway
 2. The map shows camera markers. Tap one to see its type, direction, operator (when OpenStreetMap lists one) and source. Map layers (the layers button) chooses what the map shows.
 3. Tap Drive to get alerts without a route, or search an address, review the route cards, switch Privacy route on and off, and tap Go for turn-by-turn guidance.
 4. Settings has "Alert me about", which chooses what alerts the user (separate from what the map shows), plus sound, voice, distance and a way to clear all on-device data. About shows OpenStreetMap attribution and the privacy policy.
+5. Optional, off by default: Settings > "Alert on Apple Watch and Lock Screen". Turning it on asks for notification permission. During a trip, with the phone locked or the app in the background, each camera alert is also posted as a local notification (camera type and distance), which a paired Apple Watch shows with a tap. These are local notifications made on the device; the app does not use push notifications and sends nothing to a server.
 ```
 
 Add a line if something new needs a reviewer's attention. Guideline 2.3.1(a) asks for new
