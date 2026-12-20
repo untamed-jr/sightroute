@@ -47,7 +47,51 @@ describe('settings store', () => {
       showSpeedLimit: true,
       speedingThreshold: 5,
       speedingChime: false,
+      largeGuidance: false,
+      shapedCameraPins: false,
     });
+  });
+
+  it('gives settings stored by 0.3.0 the accessibility defaults', async () => {
+    // Every key 0.3.0 wrote, and nothing newer.
+    const v030 = {
+      units: 'metric',
+      theme: 'dark',
+      alertTypes: ['alpr'],
+      mapCameraTypes: ['alpr', 'speed'],
+      alertSound: false,
+      alertVoice: true,
+      alertHaptics: true,
+      alertDistanceMeters: 800,
+      privacyRouteDefault: true,
+      avoidEnforcementCameras: false,
+      avoidTolls: true,
+      avoidHighways: false,
+      avoidFerries: false,
+      keepAwake: true,
+      liveActivity: true,
+      onboarded: true,
+      puckStyle: 'car',
+      showSpeedLimit: true,
+      speedingThreshold: 10,
+      speedingChime: true,
+    };
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state: v030, version: 1 }));
+    await useSettings.persist.rehydrate();
+    const state = useSettings.getState();
+    expect(state).toMatchObject({ ...v030, largeGuidance: false, shapedCameraPins: false });
+  });
+
+  it('keeps the accessibility options across a restart and drops bad values', async () => {
+    useSettings.getState().set({ largeGuidance: true, shapedCameraPins: true });
+    const state = await storedState();
+    expect(state).toMatchObject({ largeGuidance: true, shapedCameraPins: true });
+
+    useSettings.getState().resetAll();
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state, version: 1 }));
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState()).toMatchObject({ largeGuidance: true, shapedCameraPins: true });
+    expect(sanitizeSettings({ largeGuidance: 'yes', shapedCameraPins: 1 })).toEqual({});
   });
 
   it('persists changes to AsyncStorage under sightroute.settings.v1', async () => {
