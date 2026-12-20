@@ -201,14 +201,15 @@ store (`puckStyle`, `showSpeedLimit`, `speedingThreshold`, `speedingChime`).
 - **Follow camera** (`apps/mobile/src/nav/followCamera.ts`, pure and tested): the trip map's zoom
   goes smoothly from 17 at town speed (9 m/s) to 15 at highway speed (29 m/s), eases in toward
   17.75 within 300 m of a turn and back out after it, and never changes faster than 0.6 zoom
-  levels a second. With Reduce Motion it moves in whole steps only, with no turn zoom. The
+  levels a second. With Reduce Motion it moves in whole steps only, with no turn zoom, and holds
+  a step until the speed is clearly past the boundary. The
   phone's `NavMap` and `CarPlayMap` both use it (CarPlay half a level wider, plus its zoom
   buttons). Tilt and recenter are unchanged.
 - **Vehicle marker** (`src/map/PuckLayer.tsx`): the original dot, or an arrow, car, sports car,
   pickup or motorbike, chosen in Settings → Driving. Original SVGs in `brand/puck/`, rendered to
   `apps/mobile/assets/puck/` at @1x/@2x/@3x by `node scripts/render-icons.mjs --pucks`. Drawn as a
   MapLibre symbol turned to the course and flat on the tilted map, on the phone's trip map and
-  CarPlay. The home map uses MapLibre's native user location, which the app does not draw.
+  CarPlay; the dot while the course is unknown. The home map uses MapLibre's native user location, which the app does not draw.
 - **Speed limits.** With the sign on, route requests carry `speed_limits: true`
   (`RouteRequest.speedLimits`). The relay then adds Geoapify's `route_details` (one more credit
   per request) and returns per-leg `speed_limits` spans by shape index, which core parses into
@@ -224,10 +225,11 @@ store (`puckStyle`, `showSpeedLimit`, `speedingThreshold`, `speedingChime`).
   app sends nothing itself.
 - **Trip summary** (`src/nav/tripSummary.ts`): `useTripSession` reads the plan when the trip
   starts (arrival clears it) and feeds each snapshot to a tracker. A camera counts as passed when
-  it is within 40 m of the route being driven and the driver's position along that route is past
-  it, whatever the alert settings; off the route nothing counts, and after a reroute cameras
-  behind the join point don't. On arrival or End the phone shows the card once; Done returns to
-  the map. Not stored.
+  it is on the route being driven by the planner's own test (`camerasOnRoute`: within 25 m and
+  facing the road, any type, whatever the alert settings), so the count matches the route
+  preview's, and the driver's position along that route is past it. Off the route nothing counts,
+  and after a reroute cameras behind the join point don't. On arrival or End the phone shows the
+  card once; Done returns to the map. Not stored. A trip hosted by CarPlay shows no summary.
 
 ## Background location
 
