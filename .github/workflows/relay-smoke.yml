@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   smoke:
-    name: Route, search and reverse through the relay
+    name: Route, search, reverse and places through the relay
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -201,6 +201,14 @@ jobs:
           echo "== reverse"
           if call reverse GET '/v1/reverse?lat=37.7955&lon=-122.3937'; then
             check_places reverse 1
+          fi
+
+          echo "== places (category search)"
+          # Gas stations around San Francisco's Civic Center: Geoapify Places, 1 credit for 20.
+          if call places GET '/v1/places?category=gas&lat=37.77&lon=-122.42'; then
+            check_places places 1
+            jq -e 'all(.features[]; .properties.category == ["gas"])' "$work/places.json" \
+              >/dev/null || fail "places: results are not tagged with the category"
           fi
 
           rm -rf "$work"
