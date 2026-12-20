@@ -30,6 +30,12 @@ export interface UseNavigationOptions {
 export interface Navigation extends NavSnapshot {
   /** Where the trip is going (route mode); kept after arrival clears the trip. */
   destination?: Place;
+  /** The stops still ahead, in order (route mode). */
+  stops: Place[];
+  /** All the trip's stops as it started, reached or not: names the arrivals on the route. */
+  tripStops: Place[];
+  /** The stop reached most recently, if any: what the "arrived at stop" note names. */
+  lastStop?: Place;
   /** Ends the trip: stops location tracking and speech, and clears the trip. */
   end(): void;
 }
@@ -47,8 +53,9 @@ const defaultDeps: NavDeps = {
  * Runs a navigation or Drive session for as long as the component is mounted.
  *
  * - Route mode follows `selectedRoute(useTrip.getState())`: progress, voice guidance, rerouting
- *   when off the route (at most once per 10 s, with the trip's Privacy route choice) and arrival
- *   within 30 m of the destination, which stops tracking and clears the trip.
+ *   when off the route (at most once per 10 s, with the trip's Privacy route choice, through the
+ *   stops still ahead), each stop reached on the way (dropped from the trip, guidance carries on)
+ *   and arrival within 30 m of the destination, which stops tracking and clears the trip.
  * - Drive mode only tracks location, for camera alerts and the speed readout.
  *
  * Location tracking always stops on unmount, on `end()` and on arrival.
@@ -70,6 +77,8 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
   const [destination] = useState(() =>
     mode === 'route' ? useTrip.getState().destination : undefined,
   );
+  // The trip's stops as it started; the session counts how many have been reached.
+  const [tripStops] = useState<Place[]>(() => (mode === 'route' ? useTrip.getState().stops : []));
   const sessionRef = useRef<NavigationSession | null>(null);
   const [snapshot, setSnapshot] = useState<NavSnapshot>(() => ({
     mode,
@@ -80,6 +89,8 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
     rerouteUnavailable: false,
     rerouteDegraded: false,
     offRoute: false,
+    stopsReached: 0,
+    stopsAhead: mode === 'route' ? useTrip.getState().stops.length : 0,
   }));
 
   useEffect(() => {
@@ -93,6 +104,7 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
         mode,
         route: mode === 'route' ? selectedRoute(trip) : undefined,
         destination: mode === 'route' ? trip.destination : undefined,
+        stops: mode === 'route' ? trip.stops : [],
         privacy: trip.privacy,
         getIndex: () => live.current.index,
         getAvoidTypes: () => avoidTypes,
@@ -103,6 +115,8 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
         onFix: (fix, context) => live.current.onFix?.(fix, context),
         // Keep the trip store in step, so the rest of the app sees the route being driven.
         onReroute: (planned) => useTrip.getState().setPlanned(planned, trip.privacy),
+        // The stop just reached leaves the trip; reroutes and the other display see the rest.
+        onArriveAtStop: () => useTrip.getState().reachStop(),
         onArrive: () => {
           useTrip.getState().clear();
         },
@@ -140,5 +154,11 @@ export function useNavigation(options: UseNavigationOptions): Navigation {
     else t.clear();
   }, [mode]);
 
-  return useMemo(() => ({ ...snapshot, destination, end }), [snapshot, destination, end]);
+  const { stopsReached } = snapshot;
+  const stops = useMemo(() => tripStops.slice(stopsReached), [tripStops, stopsReached]);
+  const lastStop = stopsReached > 0 ? tripStops[stopsReached - 1] : undefined;
+  return useMemo(
+    () => ({ ...snapshot, destination, stops, tripStops, lastStop, end }),
+    [snapshot, destination, stops, tripStops, lastStop, end],
+  );
 }

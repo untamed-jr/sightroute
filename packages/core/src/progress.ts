@@ -182,6 +182,34 @@ export function snapToRoute(route: Route, p: LatLng, hintIndex?: number): RouteP
   };
 }
 
+/** Where the driver is on a route with stops: the leg being driven and how far to its stop. */
+export interface LegProgress {
+  /** Index into `route.legs`. */
+  legIndex: number;
+  /**
+   * Along the shape from the snapped position to the end of the leg, in meters: negative once
+   * the driver is past it (a stop driven by).
+   */
+  metersToLegEnd: number;
+}
+
+/**
+ * Progress towards the end of leg `legIndex` (the stop the driver is heading for). Legs are taken
+ * in order by the caller rather than from the position alone, so a route that passes a later stop
+ * early never skips one. Null when the route has no legs or no such leg.
+ */
+export function legProgress(
+  route: Route,
+  progress: RouteProgress,
+  legIndex: number,
+): LegProgress | null {
+  const leg = route.legs?.[legIndex];
+  if (!leg || route.shape.length === 0) return null;
+  const cum = cumulative(route.shape);
+  const end = cum[Math.min(Math.max(0, leg.endShapeIndex), cum.length - 1)]!;
+  return { legIndex, metersToLegEnd: end - progress.distanceAlongMeters };
+}
+
 /**
  * Off-route detector. Returns true once the snapped offset has exceeded
  * `thresholdMeters + accuracy` on `consecutive` fixes in a row, and keeps returning true while the

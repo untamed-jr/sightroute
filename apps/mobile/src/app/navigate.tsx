@@ -38,6 +38,7 @@ import { useTripHub } from '../nav/tripHub';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
 import type { Navigation } from '../nav/useNavigation';
 import { useTripSession } from '../nav/useTripSession';
+import { bannerManeuver } from '../nav/guidance';
 import { ParkingOffer } from '../nav/ParkingOffer';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
@@ -47,6 +48,8 @@ const KEEP_AWAKE_TAG = 'sightroute-trip';
 const CONTROL_SIZE = 56;
 /** How long the note about an unfinished Privacy reroute stays up. */
 const DEGRADED_NOTE_MS = 12_000;
+/** How long "Arrived at <stop> · on to <next>" stays up after a stop is reached. */
+const STOP_NOTE_MS = 15_000;
 /** Room kept under the speed limit sign for the map credits. */
 const CREDITS_CLEARANCE = 40;
 
@@ -196,6 +199,18 @@ function TripView({
   }, [nav.rerouteDegraded, navRoute]);
   const tripRunning = nav.status === 'starting' || nav.status === 'active';
 
+  // Each stop reached gets a note for a while; guidance has already moved on to the next leg.
+  const [showStopNote, setShowStopNote] = useState(false);
+  useEffect(() => {
+    if (nav.stopsReached === 0) return undefined;
+    setShowStopNote(true);
+    const timer = setTimeout(() => setShowStopNote(false), STOP_NOTE_MS);
+    return () => {
+      clearTimeout(timer);
+      setShowStopNote(false);
+    };
+  }, [nav.stopsReached]);
+
   // Keep the screen on while a trip is running, if the user wants that.
   useEffect(() => {
     if (!keepAwake || !tripRunning) return undefined;
@@ -247,28 +262,38 @@ function TripView({
     return <TripError error={nav.error ?? 'unavailable'} />;
   }
 
+  const nextStop = nav.stops[0];
   const maneuver =
     nav.route && nav.progress && nav.progress.maneuverIndex >= 0
-      ? nav.route.maneuvers[nav.progress.maneuverIndex]
+      ? bannerManeuver(nav.route, nav.progress.maneuverIndex, nav.tripStops)
       : undefined;
   const nextManeuver =
     nav.route && nav.progress && nav.progress.maneuverIndex >= 0
-      ? nav.route.maneuvers[nav.progress.maneuverIndex + 1]
+      ? bannerManeuver(nav.route, nav.progress.maneuverIndex + 1, nav.tripStops)
       : undefined;
 
+  const reachedNote =
+    showStopNote && nav.lastStop
+      ? navStrings.status.stopReached(
+          nav.lastStop.name,
+          (nextStop ?? nav.destination)?.name ?? navStrings.banner.arriving,
+        )
+      : null;
   const statusText = nav.rerouting
     ? navStrings.status.rerouting
-    : nav.rerouteUnavailable
-      ? navStrings.status.rerouteUnavailable
-      : showDegraded
-        ? navStrings.status.rerouteDegraded
-        : cameraStatus === 'error'
-          ? navStrings.status.camerasUnavailable
-          : !index
-            ? navStrings.status.camerasLoading
-            : nav.weakSignal
-              ? navStrings.status.weakGps
-              : null;
+    : reachedNote
+      ? reachedNote
+      : nav.rerouteUnavailable
+        ? navStrings.status.rerouteUnavailable
+        : showDegraded
+          ? navStrings.status.rerouteDegraded
+          : cameraStatus === 'error'
+            ? navStrings.status.camerasUnavailable
+            : !index
+              ? navStrings.status.camerasLoading
+              : nav.weakSignal
+                ? navStrings.status.weakGps
+                : null;
 
   const stats = tripStats(mode, nav, units, nextCamera);
   const covered = summary != null || nav.status === 'arrived';
@@ -296,6 +321,8 @@ function TripView({
           right: Math.max(insets.right, spacing.sm) + CONTROL_SIZE + spacing.xs,
         }}
         visibleTypes={mapCameraTypes}
+        stops={mode === 'route' ? nav.stops : undefined}
+        firstStopNumber={nav.stopsReached + 1}
       />
 
       <View
@@ -312,13 +339,34 @@ function TripView({
       >
         <View onLayout={onTopLayout} pointerEvents="box-none" style={{ gap: spacing.xs }}>
           {mode === 'route' ? (
-            <ManeuverBanner
-              maneuver={maneuver}
-              next={nextManeuver}
-              distanceMeters={nav.progress?.distanceToManeuverMeters}
-              units={units}
-              sizes={sizes.banner}
-            />
+            <>
+              <ManeuverBanner
+                maneuver={maneuver}
+                next={nextManeuver}
+                distanceMeters={nav.progress?.distanceToManeuverMeters}
+                units={units}
+                sizes={sizes.banner}
+              />
+              {nextStop ? (
+                <View
+                  style={[
+                    styles.status,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      borderRadius: radius.pill,
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xxs,
+                    },
+                  ]}
+                  testID="trip-next-stop"
+                >
+                  <Text numberOfLines={1} style={[typography.caption, { color: colors.text }]}>
+                    {navStrings.nextStop(nextStop.name)}
+                  </Text>
+                </View>
+              ) : null}
+            </>
           ) : (
             <View
               style={[
@@ -456,7 +504,12 @@ function TripView({
       testID="trip-panel"
     >
       {nav.route ? (
-        <TurnList route={nav.route} progress={nav.progress} units={units} />
+        <TurnList
+          route={nav.route}
+          progress={nav.progress}
+          units={units}
+          tripStops={nav.tripStops}
+        />
       ) : (
         <View style={[styles.fill, { padding: spacing.sm, gap: spacing.xs }]}>
           <Text style={[typography.heading, { color: colors.text }]}>{navStrings.drive.title}</Text>

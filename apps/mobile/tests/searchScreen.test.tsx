@@ -19,6 +19,7 @@ jest.mock(
 );
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
 jest.mock('expo-location', () => ({

@@ -1,4 +1,4 @@
-import type { Place, PlannedRoutes, ScoredRoute } from '@sightroute/core';
+import { MAX_TRIP_STOPS, type Place, type PlannedRoutes, type ScoredRoute } from '@sightroute/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -114,8 +114,69 @@ function PlanProblem({ error, onRetry }: { error: PlanError; onRetry: () => void
   );
 }
 
+/** The trip's stops, in order, each with earlier, later and remove buttons, then Add stop. */
+function StopList({ stops }: { stops: Place[] }) {
+  const { colors, radius, spacing, typography } = useTheme();
+  const full = stops.length >= MAX_TRIP_STOPS;
+  const { moveStop, removeStop } = useTrip.getState();
+  return (
+    <View style={{ gap: spacing.xxs }} testID="route-stops">
+      {stops.length > 0 ? (
+        <Text style={[typography.overline, styles.upper, { color: colors.textSecondary }]}>
+          {t.stops}
+        </Text>
+      ) : null}
+      {stops.map((stop, i) => (
+        <View
+          key={stop.id}
+          style={[styles.row, { gap: spacing.xxs }]}
+          testID={`route-stop-${i}`}
+          accessible={false}
+        >
+          <View
+            style={[styles.stopBadge, { backgroundColor: colors.text, borderRadius: radius.pill }]}
+            accessibilityLabel={t.stopNumber(i + 1)}
+          >
+            <Text style={[typography.caption, { color: colors.background }]}>{i + 1}</Text>
+          </View>
+          <Text numberOfLines={1} style={[typography.body, styles.flex, { color: colors.text }]}>
+            {stop.name}
+          </Text>
+          <IconButton
+            icon="chevron-up"
+            accessibilityLabel={t.moveStopUp(stop.name)}
+            disabled={i === 0}
+            onPress={() => moveStop(i, -1)}
+          />
+          <IconButton
+            icon="chevron-down"
+            accessibilityLabel={t.moveStopDown(stop.name)}
+            disabled={i === stops.length - 1}
+            onPress={() => moveStop(i, 1)}
+          />
+          <IconButton
+            icon="close"
+            accessibilityLabel={t.removeStop(stop.name)}
+            onPress={() => removeStop(i)}
+          />
+        </View>
+      ))}
+      <Button
+        label={full ? t.stopsFull : t.addStop}
+        icon="pin"
+        variant="ghost"
+        accessibilityHint={full ? undefined : t.addStopHint}
+        disabled={full}
+        onPress={() => router.push('/search?stop=1')}
+        testID="route-add-stop"
+      />
+    </View>
+  );
+}
+
 /**
- * Route preview: 1–3 routes to the chosen place, a Privacy route switch, and Go. Cards sit in
+ * Route preview: 1–3 routes to the chosen place (through the trip's stops, if any, up to 3),
+ * the stops with Add stop, a Privacy route switch, and Go. Cards sit in
  * the adaptive panel (a bottom sheet on phones, a side or lower pane on foldables and tablets),
  * the map in the rest.
  */
@@ -171,7 +232,13 @@ function RoutePreview({ destination }: { destination: Place }) {
   // A Privacy plan costs several relay requests (Geoapify credits), so it is made only with the
   // switch on or when the driver asks to compare.
   const planPrivacy = privacy || compare;
-  const { data: planned, error, loading, retry } = usePlannedRoutes(destination, planPrivacy);
+  const stops = useTrip((s) => s.stops);
+  const {
+    data: planned,
+    error,
+    loading,
+    retry,
+  } = usePlannedRoutes(destination, planPrivacy, undefined, stops);
 
   // While the Privacy route for a comparison is found, keep the fastest plan on screen.
   const fastestPlan = useRef<PlannedRoutes | undefined>(undefined);
@@ -237,6 +304,7 @@ function RoutePreview({ destination }: { destination: Place }) {
       selectedId={selectedId}
       cameraHits={selectedHits}
       destination={destination}
+      stops={stops}
       onSelectRoute={select}
       insets={mapInsets}
     />
@@ -345,6 +413,8 @@ function RoutePreview({ destination }: { destination: Place }) {
         <IconButton icon="close" accessibilityLabel={strings.common.back} onPress={goBack} />
       </View>
 
+      <StopList stops={stops} />
+
       <View
         style={[
           styles.toggleCard,
@@ -387,5 +457,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1, flexGrow: 0 },
   upper: { textTransform: 'uppercase' },
+  stopBadge: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   toggleCard: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
 });

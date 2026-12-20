@@ -12,6 +12,7 @@ import { maneuverSymbol } from '../carplay/maneuvers';
 import { liveActivityStrings } from '../i18n/liveActivity';
 import { navStrings } from '../i18n/nav';
 import type { NavSnapshot } from '../nav/navigationSession';
+import { bannerManeuver } from '../nav/guidance';
 
 /** SF Symbols for the camera warning. */
 const CAMERA_SYMBOLS: Record<CameraType, string> = {
@@ -31,7 +32,10 @@ const SYMBOLS = {
 export type TripForActivity = Pick<
   NavSnapshot,
   'mode' | 'status' | 'route' | 'progress' | 'rerouting'
->;
+> & {
+  /** The trip's stops, so an arrival at one is shown as that stop (see `bannerManeuver`). */
+  tripStops?: readonly { name: string }[];
+};
 
 export const LIVE_ACTIVITY_TEXT: LiveActivityText = {
   arrivalLabel: navStrings.tripBar.arrival,
@@ -99,7 +103,7 @@ export function liveActivityStateFor(
   const { route, progress } = trip;
   const maneuver =
     route && progress && progress.maneuverIndex >= 0
-      ? route.maneuvers[progress.maneuverIndex]
+      ? bannerManeuver(route, progress.maneuverIndex, trip.tripStops)
       : undefined;
   if (!route || !progress) {
     return { symbol: SYMBOLS.starting, instruction: navStrings.banner.starting, ...camera };

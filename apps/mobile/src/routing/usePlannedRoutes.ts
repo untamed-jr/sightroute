@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useCameraIndex } from '../data/useCameraIndex';
 import { roadAvoidsOf, useSettings } from '../state/settings';
+import { stopsKey } from '../state/trip';
 import { planTrip, type PlanError } from './planTrip';
 
 export { classifyPlanError, type PlanError } from './planTrip';
@@ -29,11 +30,16 @@ interface PlanState {
   loading: boolean;
 }
 
+const NO_STOPS: readonly Place[] = [];
+
 /**
- * Plans routes from the current location to `destination` with core's `planRoutes`, through the
+ * Plans routes from the current location to `destination`, through `stops` in order, with core's `planRoutes`, through the
  * relay. With `privacy` on it plans around plate readers (plus speed and red-light cameras when
  * the user asked for that in Settings). Re-plans when `privacy`, those settings or the camera
  * index change; plans already made on this screen are reused when toggling back.
+ *
+ * Stops are compared by place and position, not by array identity, so the same stops in a new
+ * array don't re-plan.
  *
  * Waits while the camera dataset is still loading, so camera counts are never shown as zero by
  * mistake. If the dataset failed to load, plans without cameras.
@@ -42,6 +48,7 @@ export function usePlannedRoutes(
   destination: Place | undefined,
   privacy: boolean,
   deps: PlannerDeps = {},
+  stops: readonly Place[] = NO_STOPS,
 ): PlannedRoutesState {
   const camera = useCameraIndex();
   const units = useSettings((s) => s.units);
@@ -67,6 +74,10 @@ export function usePlannedRoutes(
   const destId = destination?.id;
   const destLat = destination?.lat;
   const destLon = destination?.lon;
+  const stopKey = stopsKey(stops);
+  // The stops of the latest render, read when `stopKey` changes.
+  const stopList = useRef(stops);
+  stopList.current = stops;
 
   useEffect(() => {
     if (destLat === undefined || destLon === undefined) {
@@ -82,7 +93,7 @@ export function usePlannedRoutes(
       cacheIndex.current = index;
     }
     const roadAvoids = roadAvoidsOf({ avoidTolls, avoidHighways, avoidFerries });
-    const key = `${destId}|${destLat},${destLon}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}`;
+    const key = `${destId}|${destLat},${destLon}|${stopKey}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}`;
     const cached = cache.current.get(key);
     if (cached) {
       setState({ data: cached, loading: false });
@@ -96,6 +107,7 @@ export function usePlannedRoutes(
     const run = async (): Promise<void> => {
       const result = await planTrip({
         destination: { lat: destLat, lon: destLon },
+        stops: stopList.current.map((s) => ({ lat: s.lat, lon: s.lon })),
         privacy,
         index,
         units,
@@ -124,6 +136,7 @@ export function usePlannedRoutes(
     destId,
     destLat,
     destLon,
+    stopKey,
     privacy,
     avoidEnforcement,
     avoidTolls,

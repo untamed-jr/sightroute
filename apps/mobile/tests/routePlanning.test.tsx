@@ -105,6 +105,42 @@ describe('usePlannedRoutes', () => {
     expect(req.units).toBe('imperial');
   });
 
+  it('plans the whole trip through its stops, and re-plans when the stops change', async () => {
+    const { provider, route } = fakeProvider(async () => [FAST]);
+    const d = deps(provider);
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas, Town', lat: 0.001, lon: 0.005 };
+    const cafe: Place = { id: 'cafe', name: 'Cafe', label: 'Cafe, Town', lat: 0.002, lon: 0.01 };
+    const { result, rerender } = await renderHook(
+      ({ stops }: { stops: Place[] }) => usePlannedRoutes(DEST, true, d, stops),
+      { initialProps: { stops: [gas] } },
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    for (const [req] of route.mock.calls) {
+      expect(req.stops).toEqual([{ lat: gas.lat, lon: gas.lon }]);
+    }
+
+    const calls = route.mock.calls.length;
+    // A new array with the same stops is the same trip: no new plan.
+    await rerender({ stops: [{ ...gas }] });
+    expect(route.mock.calls.length).toBe(calls);
+
+    await rerender({ stops: [cafe, gas] });
+    await waitFor(() => expect(route.mock.calls.length).toBeGreaterThan(calls));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(route.mock.calls.at(-1)![0].stops).toEqual([
+      { lat: cafe.lat, lon: cafe.lon },
+      { lat: gas.lat, lon: gas.lon },
+    ]);
+  });
+
+  it('sends no stops on a trip without them', async () => {
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, false, d));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(route.mock.calls[0]![0]).not.toHaveProperty('stops');
+  });
+
   it('re-plans when the Privacy route toggle changes and reuses plans when toggling back', async () => {
     const { provider, route } = fakeProvider();
     const d = deps(provider);

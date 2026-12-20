@@ -3,6 +3,7 @@ import {
   createOffRouteDetector,
   NoRouteError,
   haversineMeters,
+  legProgress,
   planRoutes as corePlanRoutes,
   snapToRoute,
   type CameraType,
@@ -27,7 +28,7 @@ import {
 } from './locationTask';
 import type { SpeechLine } from './speechQueue';
 
-/** Arrive when this close to the destination. */
+/** Arrive when this close to the destination (or to a stop). */
 export const ARRIVAL_RADIUS_METERS = 30;
 /**
  * ...and only on the last stretch of the route, so a route that passes the destination early
@@ -65,6 +66,10 @@ export interface NavSnapshot {
   rerouteDegraded: boolean;
   /** True while the driver is off the route (2 consecutive fixes beyond the threshold). */
   offRoute: boolean;
+  /** Stops reached so far on this trip. */
+  stopsReached: number;
+  /** Stops still ahead, before the destination. */
+  stopsAhead: number;
 }
 
 /**
@@ -95,6 +100,11 @@ export interface NavConfig {
   route?: Route;
   /** Where the trip ends; defaults to the end of the route. */
   destination?: LatLng;
+  /**
+   * Stops before the destination, in order: `route`'s legs end at them. Each is reached on the
+   * way (`onArriveAtStop`) without ending the trip; reroutes go through the ones still ahead.
+   */
+  stops?: readonly LatLng[];
   /** Whether the plan was made with Privacy route on; reroutes keep the same choice. */
   privacy: boolean;
   getIndex(): CameraIndex | null;
@@ -113,6 +123,8 @@ export interface NavConfig {
   onFix?(fix: Fix, context: FixContext): void;
   onReroute?(planned: PlannedRoutes): void;
   onArrive?(): void;
+  /** The driver reached stop `index` of `stops` (0 for the first). Guidance carries on. */
+  onArriveAtStop?(index: number): void;
 }
 
 export interface NavigationSession {
@@ -141,6 +153,8 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     rerouteUnavailable: false,
     rerouteDegraded: false,
     offRoute: false,
+    stopsReached: 0,
+    stopsAhead: config.mode === 'route' ? (config.stops?.length ?? 0) : 0,
   };
   const listeners = new Set<() => void>();
   let started = false;
@@ -155,6 +169,11 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
   let lastRerouteAt = Number.NEGATIVE_INFINITY;
   let rerouteAbort: AbortController | null = null;
   let currentManeuver = -1;
+  /** Stops not reached yet, in order. The route's legs from `legIndex` end at them. */
+  let stopsAhead: LatLng[] = config.mode === 'route' ? [...(config.stops ?? [])] : [];
+  let stopsReached = 0;
+  /** The leg of `route` being driven. A new route starts at its first leg. */
+  let legIndex = 0;
 
   const update = (patch: Partial<NavSnapshot>): void => {
     snapshot = { ...snapshot, ...patch };
@@ -173,6 +192,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     offRoute = createOffRouteDetector();
     announcer.reset();
     currentManeuver = -1;
+    legIndex = 0;
   };
 
   const reroute = (from: Fix, destination: LatLng): void => {
@@ -199,6 +219,8 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
         : {};
 
     const roadAvoids = config.getRoadAvoids?.() ?? [];
+    // Only the stops still ahead: the ones reached are behind the driver.
+    const stops = stopsAhead.map((p) => ({ lat: p.lat, lon: p.lon }));
     const plan = (withCourse: boolean) =>
       deps.planRoutes(
         deps.getRelayClient(),
@@ -206,6 +228,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
           origin: { lat: from.lat, lon: from.lon },
           ...(withCourse ? course : {}),
           destination: { lat: destination.lat, lon: destination.lon },
+          ...(stops.length > 0 ? { stops } : {}),
           units: config.getUnits(),
           ...(config.getSpeedLimits?.() ? { speedLimits: true } : {}),
           ...(roadAvoids.length > 0 ? { avoid: roadAvoids } : {}),
@@ -245,6 +268,7 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
           rerouteUnavailable: false,
           rerouteDegraded: planned.degraded === true || loaded === null,
           offRoute: false,
+          stopsAhead: stopsAhead.length,
         });
         config.onReroute?.(planned);
       })
@@ -271,6 +295,56 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
       });
     }
     config.onArrive?.();
+  };
+
+  /**
+   * Whether this fix reaches the next stop: `'reached'` within `ARRIVAL_RADIUS_METERS` of it (or
+   * of the end of the leg that goes to it) on that leg's last stretch; `'passed'` on the route and
+   * more than that radius past the leg's end, when no fix came close enough (a GPS gap, a quick
+   * stop). Without the second, a missed stop would hold the trip on its leg and it could never
+   * arrive.
+   */
+  const reachesStop = (
+    fix: Fix,
+    progress: RouteProgress,
+    offRoute: boolean,
+  ): 'reached' | 'passed' | null => {
+    const stop = stopsAhead[0];
+    if (!stop || !route) return null;
+    // The route's legs line up with the stops ahead only if it has one leg per stop left plus
+    // one to the destination; otherwise go by the stop's own position.
+    const aligned =
+      route.legs !== undefined && route.legs.length - legIndex === stopsAhead.length + 1;
+    const leg = aligned ? legProgress(route, progress, legIndex) : null;
+    const legEnd = leg ? route.shape[route.legs![legIndex]!.endShapeIndex] : undefined;
+    const near =
+      haversineMeters(fix, stop) <= ARRIVAL_RADIUS_METERS ||
+      (legEnd !== undefined && haversineMeters(fix, legEnd) <= ARRIVAL_RADIUS_METERS);
+    if (near && (!leg || leg.metersToLegEnd <= ARRIVAL_MAX_REMAINING_METERS)) return 'reached';
+    if (leg && !offRoute && leg.metersToLegEnd < -ARRIVAL_RADIUS_METERS) return 'passed';
+    return null;
+  };
+
+  const arriveAtStop = (spoken: boolean): void => {
+    // A reroute in flight was planned through this stop: it would send the driver back to it.
+    if (rerouteAbort) {
+      rerouteAbort.abort();
+      rerouteAbort = null;
+      update({ rerouting: false });
+    }
+    const index = stopsReached;
+    stopsAhead = stopsAhead.slice(1);
+    stopsReached += 1;
+    legIndex += 1;
+    if (spoken && !config.isMuted()) {
+      deps.say({
+        priority: 'navigation',
+        key: 'arrived',
+        text: navStrings.stopReachedSpoken,
+        expiresAt: deps.now() + GUIDANCE_TTL_MS,
+      });
+    }
+    config.onArriveAtStop?.(index);
   };
 
   const handleFix = (fix: Fix): void => {
@@ -309,7 +383,25 @@ export function createNavigationSession(config: NavConfig, deps: NavDeps): Navig
     const nearEnd =
       (routeEnd !== undefined && haversineMeters(fix, routeEnd) <= ARRIVAL_RADIUS_METERS) ||
       (destination !== undefined && haversineMeters(fix, destination) <= ARRIVAL_RADIUS_METERS);
-    if (nearEnd && progress.remainingMeters <= ARRIVAL_MAX_REMAINING_METERS) {
+    const atStop = reachesStop(fix, progress, isOff);
+    if (atStop) {
+      arriveAtStop(atStop === 'reached');
+      update({
+        fix,
+        heading,
+        progress,
+        weakSignal: false,
+        stopsReached,
+        stopsAhead: stopsAhead.length,
+      });
+      return;
+    }
+    // The trip only ends at the destination once every stop is behind the driver.
+    if (
+      nearEnd &&
+      stopsAhead.length === 0 &&
+      progress.remainingMeters <= ARRIVAL_MAX_REMAINING_METERS
+    ) {
       update({ fix, heading, progress, weakSignal: false });
       arrive();
       return;

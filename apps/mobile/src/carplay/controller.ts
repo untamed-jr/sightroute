@@ -287,7 +287,12 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
             run(native.pauseNavigation(nav.rerouting ? 'rerouting' : 'loading', pause));
           }
         } else if (nav.route && nav.progress) {
-          const guidance = guidanceFor(nav.route, nav.progress, useSettings.getState().units);
+          const guidance = guidanceFor(
+            nav.route,
+            nav.progress,
+            useSettings.getState().units,
+            nav.tripStops,
+          );
           const nextKey = JSON.stringify(guidance);
           if (guidanceKey !== nextKey) {
             guidanceKey = nextKey;

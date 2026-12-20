@@ -19,6 +19,12 @@ export const navStrings = {
   /** Spoken ahead of the end of the trip: "Your destination is a quarter mile ahead." */
   destinationAhead: (distance: string) => `Your destination is ${distance} ahead.`,
   arrivedSpoken: 'You have arrived.',
+  /** Spoken at a stop on the way; guidance to the next stop or the destination follows. */
+  stopReachedSpoken: 'You have reached your stop.',
+  /** Spoken ahead of a stop: "Your stop is a quarter mile ahead." */
+  stopAhead: (distance: string) => `Your stop is ${distance} ahead.`,
+  /** Under the turn banner while a stop is ahead. */
+  nextStop: (name: string) => `Next stop: ${name}`,
 
   alertCard: {
     ahead: 'ahead',
@@ -29,6 +35,8 @@ export const navStrings = {
   banner: {
     then: 'Then',
     arriving: 'Arriving',
+    /** The banner's title for the arrival at a stop before the destination. */
+    arrivingAtStop: (name?: string) => (name ? `Stop: ${name}` : 'Your stop'),
     starting: 'Finding your location…',
     continueOn: (street: string) => `Continue on ${street}`,
     accessibility: (distance: string, instruction: string) => `In ${distance}, ${instruction}`,
@@ -60,6 +68,8 @@ export const navStrings = {
   },
 
   status: {
+    /** Shown for a while after reaching a stop; guidance has moved on to the next leg. */
+    stopReached: (stop: string, next: string) => `Arrived at ${stop} · on to ${next}`,
     rerouting: 'Rerouting…',
     rerouteUnavailable: 'Offline — rerouting unavailable',
     rerouteDegraded: 'Couldn’t finish the Privacy route — using the best route found',

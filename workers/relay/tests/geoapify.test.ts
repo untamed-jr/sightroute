@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   decodePolyline,
   isValhallaNoRouteCode,
+  MAX_TRIP_STOPS,
   parsePeliasFeatures,
   parseValhallaResponse,
 } from '../../../packages/core/src/index';
@@ -28,11 +29,12 @@ import {
 } from '../src/geoapify';
 import worker, { type Env } from '../src/index';
 import { encodePolyline } from '../src/polyline';
-import { MAX_EXCLUDE_LOCATIONS, PLACE_CATEGORIES } from '../src/sanitize';
+import { MAX_EXCLUDE_LOCATIONS, MAX_LOCATIONS, PLACE_CATEGORIES } from '../src/sanitize';
 import autocompleteFixture from './fixtures/geoapify-autocomplete.json';
 import placesFixture from './fixtures/geoapify-places.json';
 import reverseFixture from './fixtures/geoapify-reverse.json';
 import routeFixture from './fixtures/geoapify-route.json';
+import twoLegFixture from './fixtures/geoapify-route-two-legs.json';
 
 const TOKEN = 'test-app-token';
 const KEY = 'secret-geoapify-key';
@@ -882,5 +884,99 @@ describe('places (category search)', () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'upstream_unavailable' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('trips with stops', () => {
+  /**
+   * Bodies the released apps send (0.2.1, and 0.3.0 with Route options and speed limits): two
+   * break locations. The upstream URL must stay byte for byte what it was before stops existed.
+   */
+  const V021_BODY = { ...ROUTE_BODY, units: 'miles', directions_options: { units: 'miles' } };
+  const V030_BODY = {
+    ...V021_BODY,
+    directions_options: { units: 'miles', language: 'en-US' },
+    speed_limits: true,
+    costing_options: { auto: { use_tolls: 0, use_ferry: 0 } },
+  };
+
+  it('sends the same upstream URL as before for the two-location bodies of 0.2.1 and 0.3.0', async () => {
+    await worker.fetch(route(V021_BODY), makeEnv());
+    await worker.fetch(route(V030_BODY), makeEnv());
+    expect(upstreamCall(0).url.toString()).toBe(
+      'https://api.geoapify.com/v1/routing?waypoints=37.785%2C-122.40571%7C37.7896%2C-122.40418&mode=drive&units=imperial&lang=en&details=instruction_details&format=json&apiKey=secret-geoapify-key&avoid=location%3A37.78612%2C-122.40499%7Clocation%3A37.7881%2C-122.4059',
+    );
+    expect(upstreamCall(1).url.toString()).toBe(
+      'https://api.geoapify.com/v1/routing?waypoints=37.785%2C-122.40571%7C37.7896%2C-122.40418&mode=drive&units=imperial&lang=en&details=instruction_details%2Croute_details&format=json&apiKey=secret-geoapify-key&avoid=tolls%7Cferries%7Clocation%3A37.78612%2C-122.40499%7Clocation%3A37.7881%2C-122.4059',
+    );
+  });
+
+  const stop = (i: number) => ({ lat: 37.786 + i / 1000, lon: -122.405, type: 'break' });
+  const withStops = (n: number) => ({
+    ...ROUTE_BODY,
+    alternates: undefined,
+    locations: [
+      ROUTE_BODY.locations[0],
+      ...Array.from({ length: n }, (_, i) => stop(i)),
+      ROUTE_BODY.locations[1],
+    ],
+  });
+
+  it(`sends up to ${MAX_TRIP_STOPS} stops as stopover waypoints, in order`, async () => {
+    const res = await worker.fetch(route(withStops(MAX_TRIP_STOPS)), makeEnv());
+    expect(res.status).toBe(200);
+    const p = upstreamCall().url.searchParams;
+    expect(p.get('waypoints')).toBe(
+      '37.785,-122.40571|37.786,-122.405|37.787,-122.405|37.788,-122.405|37.7896,-122.40418',
+    );
+    expect(p.has('intermediate_waypoint_mode')).toBe(false);
+    expect(p.get('avoid')).toBe('location:37.78612,-122.40499|location:37.7881,-122.4059');
+  });
+
+  it(`refuses more than ${MAX_LOCATIONS} locations without calling Geoapify`, async () => {
+    expect(MAX_LOCATIONS).toBe(MAX_TRIP_STOPS + 2);
+    const res = await worker.fetch(route(withStops(MAX_TRIP_STOPS + 1)), makeEnv());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_request' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns one Valhalla leg per Geoapify leg, which core reads as the legs of the trip', async () => {
+    const result = routeFixture.results[0]!;
+    const twoLegs = {
+      results: [
+        {
+          ...result,
+          legs: [result.legs[0], result.legs[0]],
+          geometry: [result.geometry[0], result.geometry[0]],
+        },
+      ],
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(twoLegs));
+    const res = await worker.fetch(route(withStops(1)), makeEnv());
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { trip: { legs: unknown[] } };
+    expect(json.trip.legs).toHaveLength(2);
+    const [r] = parseValhallaResponse(json);
+    expect(r!.legs).toHaveLength(2);
+    expect(r!.legs![1]!.endShapeIndex).toBe(r!.shape.length - 1);
+  });
+  it('translates Geoapify’s own two-leg example (OpenAPI spec 1.2.2) into one trip with two legs', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(twoLegFixture));
+    const res = await worker.fetch(route(withStops(1)), makeEnv());
+    expect(res.status).toBe(200);
+    const [r] = parseValhallaResponse(await res.json());
+    const geometry = twoLegFixture.results[0]!.geometry;
+    // Geometry comes per leg, and step indexes restart in each leg.
+    expect(r!.shape).toHaveLength(geometry[0]!.length + geometry[1]!.length - 1);
+    expect(r!.legs!.map((l) => l.endShapeIndex)).toEqual([
+      geometry[0]!.length - 1,
+      r!.shape.length - 1,
+    ]);
+    // The first leg ends in an arrival at the stop, and the second starts there.
+    const atStop = r!.maneuvers.findIndex((m) => m.type === 'arrive');
+    expect(r!.maneuvers[atStop]!.beginShapeIndex).toBe(geometry[0]!.length - 1);
+    expect(atStop).toBeLessThan(r!.maneuvers.length - 1);
+    expect(r!.maneuvers.at(-1)!.type).toBe('arrive');
   });
 });

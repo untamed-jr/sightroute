@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cumulativeDistances, destinationPoint } from '../src/geo';
-import { createOffRouteDetector, snapToRoute } from '../src/progress';
+import { createOffRouteDetector, legProgress, snapToRoute } from '../src/progress';
 import type { LatLng, Maneuver, Route, RouteProgress } from '../src/index';
 
 const start = { lat: 39.7392, lon: -104.9903 };
@@ -242,5 +242,47 @@ describe('createOffRouteDetector', () => {
     expect(isOff(progress(25), Number.NaN)).toBe(false);
     expect(isOff(progress(25), -5)).toBe(false);
     expect(isOff(progress(25), 0)).toBe(true);
+  });
+});
+
+describe('legProgress', () => {
+  const legged: Route = {
+    ...route,
+    maneuvers: [
+      man('depart', 0, 10, 100),
+      man('arrive', 10, 10, 0),
+      man('depart', 10, 20, 100),
+      man('arrive', 20, 20, 0),
+    ],
+    legs: [
+      { endShapeIndex: 10, distanceMeters: 1000, durationSeconds: 100 },
+      { endShapeIndex: 20, distanceMeters: 1000, durationSeconds: 100 },
+    ],
+  };
+
+  it('finds the leg being driven and the distance to its end', () => {
+    const p = snapToRoute(legged, at(750));
+    expect(legProgress(legged, p, 0)).toEqual({
+      legIndex: 0,
+      metersToLegEnd: expect.closeTo(250, 0) as number,
+    });
+  });
+
+  it('measures to the end of the leg asked for', () => {
+    const p = snapToRoute(legged, at(1200));
+    const leg = legProgress(legged, p, 1);
+    expect(leg?.legIndex).toBe(1);
+    expect(leg?.metersToLegEnd).toBeCloseTo(800, 0);
+  });
+
+  it('goes negative past the end of the leg', () => {
+    const p = snapToRoute(legged, at(1100));
+    expect(legProgress(legged, p, 0)?.metersToLegEnd).toBeCloseTo(-100, 0);
+  });
+
+  it('is null for a route without legs or a leg it does not have', () => {
+    const p = snapToRoute(route, at(750));
+    expect(legProgress(route, p, 0)).toBeNull();
+    expect(legProgress(legged, p, 2)).toBeNull();
   });
 });

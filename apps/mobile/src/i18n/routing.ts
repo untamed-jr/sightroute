@@ -20,6 +20,11 @@ const CAMERA_TYPE_WORDS: Record<CameraType, [string, string]> = {
 export const routingStrings = {
   search: {
     placeholder: 'Search for a place or address',
+    /** The search field when adding a stop to a trip (Route preview → Add stop). */
+    stopPlaceholder: 'Search for a stop on the way',
+    stopResultHint: 'Adds this place as a stop on your trip.',
+    stopNotAddedTitle: 'Couldn’t add this stop',
+    stopNotAddedBody: 'It’s already on your trip, or the trip has 3 stops.',
     inputLabel: 'Search',
     clear: 'Clear search',
     home: 'Home',
@@ -109,6 +114,15 @@ export const routingStrings = {
     /** Names the list of route cards for screen readers. */
     listLabel: 'Routes',
     mapLabel: 'Map of the routes',
+    stops: 'Stops',
+    /** A stop's number on the list and on the map. */
+    stopNumber: (n: number) => `Stop ${n}`,
+    addStop: 'Add stop',
+    addStopHint: 'Search for a place to stop at on the way, like gas or food',
+    stopsFull: 'Up to 3 stops',
+    removeStop: (name: string) => `Remove stop ${name}`,
+    moveStopUp: (name: string) => `Move ${name} earlier`,
+    moveStopDown: (name: string) => `Move ${name} later`,
   },
 
   /** The fastest route and the Privacy route side by side, above the route cards. */

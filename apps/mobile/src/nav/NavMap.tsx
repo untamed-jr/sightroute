@@ -19,6 +19,7 @@ import { CameraLayer } from '../map/CameraLayer';
 import { Attribution } from '../map/overlays';
 import { RouteLayer } from '../map/RouteLayer';
 import { PuckLayer } from '../map/PuckLayer';
+import { StopsLayer } from '../map/StopsLayer';
 import { MAP_STYLES } from '../map/styles';
 import { useSettings } from '../state/settings';
 import type { ColorScheme } from '../theme/tokens';
@@ -59,6 +60,9 @@ export interface NavMapProps {
   attributionInsets?: { left: number; right: number };
   /** Camera types to show; defaults to the types of `cameras`. */
   visibleTypes?: readonly CameraType[];
+  /** The trip's stops still ahead, in order, drawn numbered from `firstStopNumber`. */
+  stops?: readonly LatLng[];
+  firstStopNumber?: number;
 }
 
 const NO_TYPES: readonly CameraType[] = [];
@@ -103,6 +107,8 @@ export const NavMap = memo(function NavMap({
   padding,
   attributionInsets = DEFAULT_ATTRIBUTION_INSETS,
   visibleTypes,
+  stops,
+  firstStopNumber,
 }: NavMapProps) {
   // NavMap re-renders on every fix: keep the layer inputs stable between fixes.
   const routes = useMemo(() => (route && route.shape.length > 1 ? [route] : []), [route]);
@@ -160,6 +166,10 @@ export const NavMap = memo(function NavMap({
         <Camera initialViewState={initialViewState} {...follow} />
 
         {routes.length > 0 ? <RouteLayer routes={routes} selectedId={route?.id} /> : null}
+
+        {stops && stops.length > 0 ? (
+          <StopsLayer id="trip-stops" stops={stops} firstNumber={firstStopNumber} />
+        ) : null}
 
         <CameraLayer
           id="trip-cameras"

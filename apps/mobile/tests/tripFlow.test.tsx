@@ -13,7 +13,7 @@ import { routingStrings } from '../src/i18n/routing';
 import { usePlaces } from '../src/state/places';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
-import { eastRoute } from './navFixtures';
+import { eastRoute, eastRouteWithStops } from './navFixtures';
 
 /*
  * The trip flow through the real screens and the real router: home → search → route preview →
@@ -282,5 +282,90 @@ describe('trip flow', () => {
     const trip = useTrip.getState();
     expect(trip.planned).toBeUndefined();
     expect(trip.selectedRouteId).toBeUndefined();
+  });
+
+  describe('stops', () => {
+    const GAS: Place = {
+      id: 'gas',
+      name: 'Corner Gas',
+      label: 'Corner Gas, Oakland, CA',
+      lat: 0,
+      lon: ROUTE.shape[1]!.lon / 2,
+    };
+    const stopAt = (n: number): Place => ({
+      ...GAS,
+      id: `s${n}`,
+      name: `Stop ${n}`,
+      lat: n / 1000,
+    });
+
+    beforeEach(() => {
+      mockAutocomplete.mockImplementation(async (text: string) =>
+        text.startsWith('gas') ? [GAS] : [LIBRARY],
+      );
+    });
+
+    it('route → Add stop → search → pick a place: back on the preview, planned through it', async () => {
+      useTrip.getState().setDestination(LIBRARY);
+      await renderRouter(routes, { initialUrl: '/route' });
+      await waitFor(() => expect(screen.getByTestId('route-go')).toBeEnabled());
+
+      await fireEvent.press(screen.getByTestId('route-add-stop'));
+      expect(screen).toHavePathname('/search');
+      expect(screen.getByPlaceholderText(routingStrings.search.stopPlaceholder)).toBeOnTheScreen();
+      await fireEvent.changeText(screen.getByTestId('search-input'), 'gas');
+      await waitFor(() => expect(screen.getByText(GAS.name)).toBeOnTheScreen());
+      await fireEvent.press(screen.getByText(GAS.name));
+
+      expect(screen).toHavePathname('/route');
+      expect(useTrip.getState().destination).toEqual(LIBRARY);
+      expect(useTrip.getState().stops).toEqual([GAS]);
+      expect(screen.getByTestId('route-stop-0')).toHaveTextContent(GAS.name, { exact: false });
+      await waitFor(() => expect(screen.getByTestId('route-go')).toBeEnabled());
+      expect(mockRoute.mock.calls.at(-1)![0].stops).toEqual([{ lat: GAS.lat, lon: GAS.lon }]);
+
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.route.removeStop(GAS.name) }),
+      );
+      expect(useTrip.getState().stops).toEqual([]);
+      // Back to the trip without stops: the plan made for it first is shown again.
+      const calls = mockRoute.mock.calls.length;
+      await waitFor(() => expect(screen.getByTestId('route-go')).toBeEnabled());
+      expect(mockRoute.mock.calls.length).toBe(calls);
+      expect(mockRoute.mock.calls[0]![0]).not.toHaveProperty('stops');
+    });
+
+    it('reorders stops, and offers no more once the trip has 3', async () => {
+      useTrip.getState().setDestination(LIBRARY);
+      for (const n of [1, 2, 3]) useTrip.getState().addStop(stopAt(n));
+      await renderRouter(routes, { initialUrl: '/route' });
+      await waitFor(() => expect(screen.getByTestId('route-go')).toBeEnabled());
+
+      expect(screen.getByTestId('route-add-stop')).toBeDisabled();
+      expect(screen.getByText(routingStrings.route.stopsFull)).toBeOnTheScreen();
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.route.moveStopUp('Stop 3') }),
+      );
+      expect(useTrip.getState().stops.map((s) => s.name)).toEqual(['Stop 1', 'Stop 3', 'Stop 2']);
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.route.moveStopDown('Stop 1') }),
+      );
+      expect(useTrip.getState().stops.map((s) => s.name)).toEqual(['Stop 3', 'Stop 1', 'Stop 2']);
+    });
+
+    it('Go starts guidance through the stops', async () => {
+      const legged = eastRouteWithStops([1000], 'legged', 2000);
+      mockRoute.mockImplementation(async () => [legged]);
+      useTrip.getState().setDestination(LIBRARY);
+      useTrip.getState().addStop(GAS);
+      await renderRouter(routes, { initialUrl: '/route' });
+      await waitFor(() => expect(screen.getByTestId('route-go')).toBeEnabled());
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(screen).toHavePathname('/navigate');
+      await waitFor(() => expect(mockLocation.started).toBe(true));
+      // The trip screen names the next stop under the turn banner.
+      expect(screen.getByTestId('trip-next-stop')).toHaveTextContent(navStrings.nextStop(GAS.name));
+      mockRoute.mockImplementation(async () => [ROUTE]);
+    });
   });
 });

@@ -17,7 +17,7 @@ import {
   tripPreviewFor,
 } from '../src/carplay/summaries';
 import { MAX_ZOOM_OFFSET, MIN_ZOOM_OFFSET, useCarPlayUi } from '../src/carplay/uiStore';
-import { DEG_PER_METER, eastRoute, planOf } from './navFixtures';
+import { DEG_PER_METER, eastRoute, eastRouteWithStops, planOf } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -94,6 +94,18 @@ describe('maneuvers', () => {
     expect(metric.maneuvers.map((m) => m.key)).toEqual(['east:0', 'east:1']);
     expect(metric.maneuvers[1]!.distance).toEqual({ value: 2, unit: 'kilometers' });
     expect(metric.trip.timeSeconds).toBe(180);
+  });
+
+  it('titles the arrival at a stop with the stop, and the final one as the router does', () => {
+    const route = eastRouteWithStops([1000]);
+    const atStop = guidanceFor(route, progressAt(1, 300, 1300, 130), 'imperial', [
+      { name: 'Corner Gas' },
+    ]);
+    expect(atStop.maneuvers[0]!.instructionVariants).toEqual(['Stop: Corner Gas']);
+    const atEnd = guidanceFor(route, progressAt(3, 300, 300, 30), 'imperial');
+    expect(atEnd.maneuvers[0]!.instructionVariants).toEqual([
+      'You have arrived at your destination.',
+    ]);
   });
 
   it('gives the same guidance for fixes a driver could not tell apart', () => {

@@ -1,4 +1,10 @@
-import { spokenDistance, type Route, type RouteProgress, type Units } from '@sightroute/core';
+import {
+  spokenDistance,
+  type Maneuver,
+  type Route,
+  type RouteProgress,
+  type Units,
+} from '@sightroute/core';
 
 import { navStrings } from '../i18n/nav';
 
@@ -42,7 +48,8 @@ function withoutFinalStop(text: string): string {
  *   mile, turn right onto Main Street."); the near cue is the instruction alone.
  * - Each cue is spoken once. If a maneuver first appears inside a cue distance (short blocks),
  *   only the nearest matching cue is spoken.
- * - The final "arrive" maneuver gets only the far cue; arrival itself is announced separately.
+ * - An "arrive" maneuver gets only the far cue ("Your destination is…", or "Your stop is…" for an
+ *   arrival before the last one); arrival itself is announced separately.
  */
 export function createGuidanceAnnouncer(): GuidanceAnnouncer {
   let departed = false;
@@ -87,8 +94,11 @@ export function createGuidanceAnnouncer(): GuidanceAnnouncer {
       const isNearCue = cue === cues[cues.length - 1];
       if (upcoming.type === 'arrive') {
         if (isNearCue) return null;
+        // An arrival before the last one is a stop on the way.
+        const ahead =
+          index < route.maneuvers.length - 1 ? navStrings.stopAhead : navStrings.destinationAhead;
         return {
-          text: navStrings.destinationAhead(spokenDistance(distance, units)),
+          text: ahead(spokenDistance(distance, units)),
           maneuverIndex: index,
         };
       }
@@ -108,4 +118,31 @@ export function createGuidanceAnnouncer(): GuidanceAnnouncer {
       spokenAt = Number.POSITIVE_INFINITY;
     },
   };
+}
+
+/**
+ * Maneuver `index` of `route` as the turn banner (and CarPlay, the turn list and the Live
+ * Activity) shows it: an arrival before the last one is a stop on the way, titled with the stop's
+ * name instead of the router's "Your destination is…".
+ *
+ * `tripStops` are all the trip's stops, reached or not. A route always runs through the stops
+ * still ahead when it was planned and ends at the destination, so its arrivals are matched to
+ * stops counting back from the destination: right after a stop is reached, and after a reroute,
+ * each arrival still gets its own stop's name.
+ */
+export function bannerManeuver(
+  route: Route,
+  index: number,
+  tripStops: readonly { name: string }[] = [],
+): Maneuver | undefined {
+  const maneuver = route.maneuvers[index];
+  if (!maneuver || maneuver.type !== 'arrive' || index >= route.maneuvers.length - 1) {
+    return maneuver;
+  }
+  let arrivalsAfter = 0;
+  for (let k = index + 1; k < route.maneuvers.length; k++) {
+    if (route.maneuvers[k]!.type === 'arrive') arrivalsAfter++;
+  }
+  const stop = tripStops[tripStops.length - arrivalsAfter];
+  return { ...maneuver, instruction: navStrings.banner.arrivingAtStop(stop?.name) };
 }

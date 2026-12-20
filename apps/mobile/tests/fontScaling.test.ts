@@ -67,8 +67,13 @@ describe('text follows the system text size', () => {
 
   it('leaves map symbol text at a fixed size, inside its marker', () => {
     // MapLibre draws these into the map, outside React Native's text scaling. Each is a short
-    // label inside a fixed-size marker (a cluster's count, the parking "P") that would spill out
-    // if it grew; the cameras and the parking spot are also listed and named outside the map.
-    expect(matches(/'text-size'/)).toEqual({ 'map/styles.ts': 1, 'map/ParkingLayer.tsx': 1 });
+    // label inside a fixed-size marker (a cluster's count, the parking "P", a stop's number) that would spill out
+    // if it grew; the cameras, the parking spot and the stops are also listed and named outside the
+    // map.
+    expect(matches(/'text-size'/)).toEqual({
+      'map/styles.ts': 1,
+      'map/ParkingLayer.tsx': 1,
+      'map/StopsLayer.tsx': 1,
+    });
   });
 });
