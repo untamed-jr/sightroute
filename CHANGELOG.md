@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.3.0](https://github.com/untamed-jr/sightroute/compare/v0.2.1...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **core:** add place categories and sort places by distance ([94d1329](https://github.com/untamed-jr/sightroute/commit/94d1329920f066fc0c78387628289eae232db672))
+* **core:** carry optional speed limits on routes ([de53f78](https://github.com/untamed-jr/sightroute/commit/de53f78730af8b8088cdf069d21500268cc4efd8))
+* **core:** let a route request avoid tolls, highways and ferries ([ee244ee](https://github.com/untamed-jr/sightroute/commit/ee244ee122c7d579db69e4f4b2091837e0985bca))
+* **mobile:** add driving settings and ask for speed limits when the sign is on ([3a7f7ed](https://github.com/untamed-jr/sightroute/commit/3a7f7ede998a9439405dd2c0f69684f299e7f492))
+* **mobile:** add on-device parking spot and report stores ([6e376f5](https://github.com/untamed-jr/sightroute/commit/6e376f51f3d1f2ffed5c64b6635dacca6ebff2b1))
+* **mobile:** add OSM note client and report rate limit ([6ce7224](https://github.com/untamed-jr/sightroute/commit/6ce7224d3e367e0df0d8a8b5b8426fc2a2aba20c))
+* **mobile:** add Route options to avoid tolls, highways and ferries ([1b51ea8](https://github.com/untamed-jr/sightroute/commit/1b51ea82c50839cfabd85a8e56b070e90135527f))
+* **mobile:** add the CarPlay native module, scene and build flag ([a5773a4](https://github.com/untamed-jr/sightroute/commit/a5773a43a343bb8c2c06b8ee5cb472d67e80959f))
+* **mobile:** add the Live Activity native module, widget extension and build flag ([56d944f](https://github.com/untamed-jr/sightroute/commit/56d944fc5616cad2581230040319c5b7d1e63c72))
+* **mobile:** bundle the Daylight and Night drive map styles ([f85bb22](https://github.com/untamed-jr/sightroute/commit/f85bb22855b01e672da0a4411d2255eab5b132f9))
+* **mobile:** camera pins, route and turn banner in the new looks ([f3a3a4d](https://github.com/untamed-jr/sightroute/commit/f3a3a4d672c3f53a0f1d27dd1d97207832f02cfd))
+* **mobile:** choose a vehicle marker and speed limit warnings in Settings ([1419a0e](https://github.com/untamed-jr/sightroute/commit/1419a0e02429aa6298ca95d643bf6019f874ac66))
+* **mobile:** Daylight and Night drive theme colors ([ab7ce2d](https://github.com/untamed-jr/sightroute/commit/ab7ce2d5263623b7c07266d343d544d3a570285d))
+* **mobile:** decide what the Live Activity shows and when to update it ([1582606](https://github.com/untamed-jr/sightroute/commit/1582606a455a104d22d4421aac12cafc8133856d))
+* **mobile:** drive CarPlay from the app's search, planner and trip ([3a093af](https://github.com/untamed-jr/sightroute/commit/3a093af08e8b4d6dac3046df85af9a37a97bd6d2))
+* **mobile:** report cameras to OpenStreetMap and save where I parked ([f129b58](https://github.com/untamed-jr/sightroute/commit/f129b58f8a0379d72680bb7b422969003cb9c9b8))
+* **mobile:** search nearby places by category ([fc11921](https://github.com/untamed-jr/sightroute/commit/fc11921a49be467621b3ad78273f6e4793a613e0))
+* **mobile:** share route planning, search and guidance helpers for CarPlay ([2faff4a](https://github.com/untamed-jr/sightroute/commit/2faff4a5365c860522c982568ad1b041bfa0007b))
+* **mobile:** share your arrival time from the trip screen ([5421c0a](https://github.com/untamed-jr/sightroute/commit/5421c0a3269cbd6bbbb4e73334a3a3b17e4cdf53))
+* **mobile:** show a trip summary when a trip ends ([a699060](https://github.com/untamed-jr/sightroute/commit/a699060480f529f60b6dc5245e78fe246e2785eb))
+* **mobile:** show the speed limit and your speed while navigating ([ba1c3f6](https://github.com/untamed-jr/sightroute/commit/ba1c3f622502daf5db0d76e91ee197fef9d90627))
+* **mobile:** show the trip as a Live Activity, with a setting to turn it off ([af6ae4c](https://github.com/untamed-jr/sightroute/commit/af6ae4c9222837de086aaad8dd8fd9d0d12376f0))
+* **mobile:** use Inter in both looks ([21ea860](https://github.com/untamed-jr/sightroute/commit/21ea860531ceb31a1a1af548f516eb9614764057))
+* **mobile:** zoom the trip maps by speed and turns, and draw the chosen vehicle ([80a88d2](https://github.com/untamed-jr/sightroute/commit/80a88d2230bde92c60e237e8b9dac2af5cd8897d))
+* **relay:** add /v1/places for category search near a point ([e6b4bda](https://github.com/untamed-jr/sightroute/commit/e6b4bda35664ba789fcbafc8fc583d9e7fd7c91f))
+* **relay:** pass tolls, highways and ferries avoids to Geoapify ([0759f77](https://github.com/untamed-jr/sightroute/commit/0759f77c968870a10f3f627027f1e3185dd237ed))
+* **relay:** return speed limits when the app asks for them ([93a6767](https://github.com/untamed-jr/sightroute/commit/93a6767b71ac2e4afe16f61a9285e4df04e3854a))
+
+
+### Bug Fixes
+
+* **mobile:** count passed cameras the way the route preview counts them ([664c123](https://github.com/untamed-jr/sightroute/commit/664c123d87e2e0e2248891c3e5fb00ede93f5499))
+* **mobile:** draw the dot until the vehicle's course is known ([b875953](https://github.com/untamed-jr/sightroute/commit/b87595362837e21c58cea7d7b630ae736f006e4d))
+* **mobile:** find nearby places from a recent or fresh fix ([6e3e734](https://github.com/untamed-jr/sightroute/commit/6e3e7343f25dd4cd4cf86e7a2cc1892bddc813ee))
+* **mobile:** hold the zoom step under Reduce Motion while speed jitters ([3941e23](https://github.com/untamed-jr/sightroute/commit/3941e232a682516fd19fd677024063d9cc58b5e0))
+* **mobile:** import the CarPlay pod internally and format the Swift ([6133ea0](https://github.com/untamed-jr/sightroute/commit/6133ea0cbb1297ca4e907713edff363cd61598c4))
+* **mobile:** keep a newer trip's Live Activity when an older trip's session ends ([a254ba6](https://github.com/untamed-jr/sightroute/commit/a254ba67250e695882c385f06a6387c8cfc00ff4))
+* **mobile:** keep the report pin visible on a rotated map ([9d69077](https://github.com/untamed-jr/sightroute/commit/9d6907765afd259a94e66bc97ff4662b38973000))
+* **mobile:** legible pins, puck, splash and speed readout in both looks ([3243387](https://github.com/untamed-jr/sightroute/commit/32433873e86b8a47b1dd8e7875c44d14bdee1b99))
+* **mobile:** let CarPlay start a trip while the phone shows the last arrival ([481e012](https://github.com/untamed-jr/sightroute/commit/481e01233ce27787dac18c90724dcf825ff8f5e0))
+* **mobile:** pin camera reports at the map's middle, never the user's own location ([deb7d17](https://github.com/untamed-jr/sightroute/commit/deb7d17efeb14607d8c0d9eda0f87f817b99df0f))
+* **mobile:** re-plan the preview when the speed limit sign is turned on ([5faa6e0](https://github.com/untamed-jr/sightroute/commit/5faa6e09c509134eb2d6721be487c04c89d9cb39))
+* **mobile:** remove an expired parking spot from storage when the app loads ([d9da99f](https://github.com/untamed-jr/sightroute/commit/d9da99ff36ae0e5e4a2e37e4d55d2c527b1323b9))
+* **mobile:** save the parking spot where the car stopped, not the destination's point ([56125d9](https://github.com/untamed-jr/sightroute/commit/56125d9a877799c887189776591b943b24f92f2a))
+* **mobile:** start CarPlay only in builds made with the CarPlay flag ([2e9eb48](https://github.com/untamed-jr/sightroute/commit/2e9eb489d4d270d9c14ab349707cd1b3515eb9a6))
+* **relay:** convert Geoapify's km/h speed limits to posted mph ([53339d0](https://github.com/untamed-jr/sightroute/commit/53339d06f1af1783fd1790154f25bc066be2ed10))
+
 ## [0.2.1](https://github.com/untamed-jr/sightroute/compare/v0.2.0...v0.2.1) (2026-12-19)
 
 
