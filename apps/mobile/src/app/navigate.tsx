@@ -229,6 +229,8 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
         position={position}
         heading={nav.heading}
         speedMps={nav.fix?.speed}
+        maneuverType={maneuver?.type}
+        distanceToManeuverMeters={nav.progress?.distanceToManeuverMeters}
         cameras={mapCameras}
         highlightedCameraId={alert?.camera.id}
         following={following}

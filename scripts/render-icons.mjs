@@ -3,6 +3,9 @@
 //
 //   node scripts/render-icons.mjs
 //
+// With --pucks, renders only the trip map's driver markers from brand/puck/ into
+// apps/mobile/assets/puck/ at @1x, @2x and @3x.
+//
 // Outputs exact sizes with @resvg/resvg-js (no system fonts, no network) and
 // checks each result: the iOS icon must be opaque RGB with no alpha channel,
 // the Android foreground must keep the mark inside the 66/108 safe circle.
@@ -126,8 +129,20 @@ const solid = (rgb) => (img) => {
   return undefined;
 };
 
+/** Driver markers (Settings → Driving → Your vehicle), 40 pt on the map. */
+const PUCKS = ['arrow', 'car', 'sports', 'pickup', 'motorbike'];
+const PUCK_POINTS = 40;
+const puckJobs = PUCKS.flatMap((name) =>
+  [1, 2, 3].map((scale) => ({
+    source: join('..', 'puck', `${name}.svg`),
+    out: [app(join('puck', `${name}${scale === 1 ? '' : `@${scale}x`}.png`))],
+    size: PUCK_POINTS * scale,
+  })),
+);
+const onlyPucks = process.argv.includes('--pucks');
+
 /** @type {Job[]} */
-const jobs = [
+const appJobs = [
   { source: 'ios.svg', out: [app('icon.png')], size: 1024, opaque: true },
   {
     source: 'android-foreground.svg',
@@ -153,6 +168,8 @@ const jobs = [
   { source: 'ios.svg', out: [site('apple-touch-icon.png')], size: 180, opaque: true },
   { source: 'social-card.svg', out: [site('social-card.png')], size: 1200, opaque: true },
 ];
+/** @type {Job[]} */
+const jobs = onlyPucks ? puckJobs : [...appJobs, ...puckJobs];
 
 let failed = false;
 for (const job of jobs) {
@@ -182,7 +199,7 @@ const siteSvgs = [
   ['brand/logo-horizontal-on-light.svg', 'logo-horizontal-on-light.svg'],
   ['brand/icon/favicon.svg', 'favicon.svg'],
 ];
-for (const [from, to] of siteSvgs) {
+for (const [from, to] of onlyPucks ? [] : siteSvgs) {
   copyFileSync(join(root, from), site(to));
   process.stdout.write(`copy ${from} -> ${relative(root, site(to))}\n`);
 }
