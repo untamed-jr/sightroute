@@ -55,10 +55,11 @@ function goBack() {
 
 /**
  * Opens the route preview for a place. When adding a stop (`asStop`), adds it to the trip being
- * planned instead and goes back to that preview.
+ * planned instead and goes back to that preview. A stop is never saved to recent searches: it
+ * lives with the trip and goes with it (docs/privacy-data-flows.md).
  */
 function choose(place: Place, remember: boolean, asStop = false) {
-  if (remember) usePlaces.getState().addRecent(place);
+  if (remember && !asStop) usePlaces.getState().addRecent(place);
   if (asStop) {
     if (useTrip.getState().addStop(place)) goBack();
     else Alert.alert(t.stopNotAddedTitle, t.stopNotAddedBody);

@@ -17,9 +17,10 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default,
 );
+const mockSearchParams: { stop?: string } = {};
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockSearchParams,
 }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
 jest.mock('expo-location', () => ({
@@ -83,7 +84,21 @@ describe('search screen', () => {
     mockPlaces.mockReset();
     usePlaces.getState().clearAll();
     useTrip.getState().clear();
+    delete mockSearchParams.stop;
     jest.mocked(router.push).mockClear();
+  });
+
+  it('adds a stop without saving it to recent searches', async () => {
+    // docs/privacy-data-flows.md: stops live with the trip and are never saved.
+    useTrip.getState().setDestination(HOME);
+    mockSearchParams.stop = '1';
+    mockAutocomplete.mockImplementation(async () => [CAFE]);
+    await render(<SearchScreen />);
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'blue ca');
+    await waitFor(() => expect(screen.getByText(CAFE.name)).toBeOnTheScreen());
+    await fireEvent.press(screen.getByText(CAFE.name));
+    expect(useTrip.getState().stops).toEqual([CAFE]);
+    expect(usePlaces.getState().recents).toEqual([]);
   });
 
   it('shows Home, Work and recent searches before typing', async () => {
