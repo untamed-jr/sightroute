@@ -320,25 +320,63 @@ Widgets (press and hold the Home Screen → Edit → Add Widget → Sightroute):
 
 ## Translation
 
-The app's own messages are in `apps/mobile/src/i18n/shortcuts.ts` and `src/i18n/widgets.ts`. The
-widget's captions and labels are sent by the app with each snapshot, so they follow those files.
+The app is written in English and Spanish (`apps/mobile/src/i18n`, one `es/` file per English file).
+The app's own messages for Siri and the widgets are in `src/i18n/shortcuts.ts` and
+`src/i18n/widgets.ts`, with their Spanish in `src/i18n/es/`. The widget's captions and labels are
+sent by the app with each snapshot, so they already follow the language in use, and a change of
+language writes a new snapshot.
 
 Some wording has to live in Swift, because iOS reads it without running the app. It is in one
 place in each file, and is listed again under `native` in the two i18n files, where a test keeps
-the copies equal:
+the English copies equal to the Swift. The Swift has not been translated, because this repository's
+CI and the container it is developed in cannot compile Swift, and a broken `.strings` file or
+`LocalizedStringResource` would only show up in an EAS build.
 
-- `modules/shortcuts/app-target/SightrouteAppShortcuts.swift`: the four action titles and their
-  Siri phrases. To translate them, add an `AppShortcuts.strings` file per language to the app
-  target with the same phrases as keys. Each phrase must keep the app's name in it.
-- `modules/widgets/targets/Widgets/NearbyWidget.swift`, `WidgetStrings`: the gallery name and
-  description, and what the widget says before the app has written anything.
+### Native strings to translate
+
+Proposed Spanish (the same text is in `src/i18n/es/shortcuts.ts` and `src/i18n/es/widgets.ts`).
+
+Siri and Shortcuts, `modules/shortcuts/app-target/SightrouteAppShortcuts.swift`. Add an
+`AppShortcuts.strings` (phrases) and a `Localizable.strings` (titles) for `es` to the app target.
+Every phrase must keep `${applicationName}` in it, as the English ones do:
+
+| Action                | English title         | Spanish title               | Spanish phrases                                                                                                |
+| --------------------- | --------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Privacy route home    | Privacy route home    | Ruta privada a casa         | Ruta privada a casa con ${applicationName}; Llévame a casa por una ruta privada con ${applicationName}         |
+| Privacy route to work | Privacy route to work | Ruta privada al trabajo     | Ruta privada al trabajo con ${applicationName}; Llévame al trabajo por una ruta privada con ${applicationName} |
+| Drive                 | Drive                 | Conducir                    | Conducir con ${applicationName}; Empezar a conducir con ${applicationName}                                     |
+| Cameras nearby        | Show cameras near me  | Mostrar cámaras cerca de mí | Mostrar cámaras cerca de mí con ${applicationName}; Mostrar cámaras cercanas con ${applicationName}            |
+
+The short titles in `AppShortcutsProvider` (`shortTitle:`) are the same four titles.
+
+Widget, `modules/widgets/targets/Widgets/NearbyWidget.swift`, `WidgetStrings`. These are what the
+widget shows before the app has written a snapshot, and its gallery entry. Add a
+`Localizable.strings` for `es` to the widget extension:
+
+| Key                  | English                                                                                      | Spanish                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `galleryName`        | Cameras near you                                                                             | Cámaras cerca de ti                                                                                                       |
+| `galleryDescription` | Cameras within a mile when Sightroute was last open. One tap to Drive or Privacy route home. | Cámaras a menos de una milla la última vez que se abrió Sightroute. Un toque para Conducir o para la Ruta privada a casa. |
+| `countCaption`       | cameras within 1 mile                                                                        | cámaras a menos de 1 milla                                                                                                |
+| `noCount`            | Open Sightroute to count cameras near you                                                    | Abre Sightroute para contar las cámaras cerca de ti                                                                       |
+| `routeHome`          | Privacy route home                                                                           | Ruta privada a casa                                                                                                       |
+| `drive`              | Drive                                                                                        | Conducir                                                                                                                  |
+
+Until then, Siri phrases and the widget gallery text stay in English on a Spanish phone, and the
+widget's live text (the count and the two buttons) is in Spanish, because the app sends it.
+
+Two more things stay in English on purpose: "Powered by Geoapify" and the OpenStreetMap credit
+line, because their licenses and plans ask for those words as written.
+
+The iOS location permission prompt is translated (`apps/mobile/locales/es.json`, through Expo's
+`locales` setting, which writes `es.lproj/InfoPlist.strings`).
 
 ## Known limits
 
 - The count is from the last time the app showed the map. The widget does not update by itself,
   because doing so would mean reading location in the background, which Sightroute does not do.
 - "Within a mile" is fixed at 1 mile (1.6 km), the distance the map's own line uses.
-- Siri understands the listed phrases, in English. It does not take a destination ("route to the
+- Siri understands the listed phrases, in English (Spanish once the native strings above are added). It does not take a destination ("route to the
   airport").
 - The count follows the Map layers choice, like the map's own line: camera types the driver has
   hidden are not counted.

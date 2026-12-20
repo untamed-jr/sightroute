@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resumen de privacidad | Sightroute</title>
+    <meta
+      name="description"
+      content="Resumen en español de cómo Sightroute maneja los datos: sin cuentas, sin análisis, sin anuncios. Lo que se queda en tu teléfono y lo que sale."
+    />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="../assets/favicon.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../assets/site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="Inicio de Sightroute">
+          <picture>
+            <source srcset="../assets/logo-horizontal.svg" media="(prefers-color-scheme: dark)" />
+            <img
+              src="../assets/logo-horizontal-on-light.svg"
+              alt="Sightroute"
+              width="131"
+              height="30"
+            />
+          </picture>
+        </a>
+        <nav class="site-nav" aria-label="Principal">
+          <ul>
+            <li><a href="privacidad.html" aria-current="page">Privacidad</a></li>
+            <li><a href="../privacy.html" hreflang="en" lang="en">Privacy policy (English)</a></li>
+            <li><a href="../support.html" hreflang="en" lang="en">Support</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <article class="wrap prose">
+        <h1>Resumen de privacidad</h1>
+        <p class="meta">Vigente desde el 18 de diciembre de 2026</p>
+
+        <p>
+          Este es un resumen en español, para que sea fácil de leer. La
+          <a href="../privacy.html" hreflang="en" lang="en">política de privacidad completa</a>
+          está en inglés y es la que rige; si algo no coincide, vale lo que dice esa.
+        </p>
+
+        <h2>Lo esencial</h2>
+        <ul>
+          <li>
+            Sightroute no tiene cuentas, ni identificadores de usuario, de dispositivo o de
+            publicidad, y no arma perfiles.
+          </li>
+          <li>
+            La app no tiene análisis, publicidad, reportes de fallas ni otro software de rastreo.
+            Este sitio no usa cookies ni scripts.
+          </li>
+          <li>
+            Los avisos de cámaras, los tonos, la voz y las vibraciones se generan en tu teléfono. Tu
+            ubicación no se envía a ningún lado para ellos.
+          </li>
+          <li>
+            Tus ajustes, Casa, Trabajo y búsquedas recientes se guardan solo en tu teléfono. Puedes
+            borrarlos en Ajustes o desinstalando la app.
+          </li>
+          <li>
+            Sightroute pide la ubicación solo “Al usar la app”, nunca “Siempre”. Durante un viaje
+            que inicias, la guía y los avisos siguen con la pantalla apagada, y tu teléfono muestra
+            que se está usando la ubicación.
+          </li>
+        </ul>
+
+        <h2>Lo que sale de tu teléfono</h2>
+        <p>
+          Como cualquier app de mapas, Sightroute tiene que hacer algunas solicitudes por internet,
+          todas con conexiones cifradas (HTTPS):
+        </p>
+        <ul>
+          <li>
+            <strong>Rutas:</strong> el punto de salida, el destino y las paradas, como coordenadas
+            (el punto de salida suele ser tu ubicación actual). Una Ruta privada también envía las
+            posiciones de las cámaras públicas que debe rodear. Van a nuestro relé y de ahí a
+            Geoapify, que calcula la ruta. Si usas la app en español, también va el idioma, para que
+            las instrucciones lleguen en español.
+          </li>
+          <li>
+            <strong>Búsqueda:</strong> el texto que escribes y el centro del mapa redondeado a unos
+            1 km, para que los lugares cercanos salgan primero. También va el idioma.
+          </li>
+          <li>
+            <strong>Lugares cercanos</strong> (Gasolina, Café…): el tipo de lugar y tu ubicación
+            aproximada, redondeada a unos 1 km. Las distancias se calculan en tu teléfono.
+          </li>
+          <li>
+            <strong>Mapa:</strong> las imágenes del mapa (mosaicos) las pide tu teléfono
+            directamente a OpenFreeMap, que ve tu dirección IP y qué mosaicos cargas.
+          </li>
+          <li>
+            <strong>Lista de cámaras:</strong> un archivo nacional igual para todos, desde GitHub
+            Pages. No revela dónde estás.
+          </li>
+        </ul>
+
+        <h2>Nuestro relé</h2>
+        <p>
+          Las rutas y las búsquedas pasan por un pequeño relé que operamos en Cloudflare Workers.
+          Existe para que Geoapify no vea tu dirección IP (ve la de Cloudflare) y para que la clave
+          de rutas no esté en la app. El relé arma una solicitud nueva con solo lo necesario,
+          descarta tu IP y los demás encabezados, no guarda nada y no lleva registros. Geoapify dice
+          que generalmente conserva los datos de las solicitudes exitosas por no más de 24 horas.
+        </p>
+
+        <h2>Tus opciones</h2>
+        <ul>
+          <li>
+            Puedes negar o desactivar la ubicación en los ajustes de tu teléfono: Sightroute sigue
+            funcionando como mapa y planificador de rutas.
+          </li>
+          <li>Si no buscas ni planificas rutas, no pasa nada por el relé.</li>
+          <li>El idioma se elige en Ajustes: Sistema, English o Español.</li>
+        </ul>
+
+        <h2>Contacto</h2>
+        <p>
+          Preguntas o solicitudes sobre tu información:
+          <a href="mailto:support@sightroute.app">support@sightroute.app</a>.
+        </p>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <p>
+            Datos del mapa y de las cámaras &copy;
+            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
+            disponibles bajo la
+            <a href="https://opendatacommons.org/licenses/odbl/">Open Database License (ODbL)</a>.
+          </p>
+          <p>
+            Sightroute es de código abierto bajo la
+            <a href="https://github.com/untamed-jr/sightroute/blob/main/LICENSE"
+              >licencia Apache 2.0</a
+            >.
+          </p>
+        </div>
+        <nav aria-label="Pie de página">
+          <ul>
+            <li><a href="../privacy.html" hreflang="en" lang="en">Privacy policy</a></li>
+            <li><a href="../terms.html" hreflang="en" lang="en">Terms of use</a></li>
+            <li><a href="https://github.com/untamed-jr/sightroute">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

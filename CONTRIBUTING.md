@@ -76,7 +76,10 @@ the [versioned docs](https://docs.expo.dev/versions/v58.0.0/) rather than memory
 2. Create a branch from `main`.
 3. Write a failing test first where there is logic, then make it pass.
 4. Keep UI strings in `apps/mobile/src/i18n/` (`en.ts`, and the per-area files `map.ts`, `nav.ts`
-   and `routing.ts`). No inline string literals in components.
+   and `routing.ts`). No inline string literals in components. Every English object has a
+   Spanish one in `apps/mobile/src/i18n/es/`, typed to have exactly the same keys, so a string
+   you add fails `npm run typecheck` until it is translated. Don't change the English wording
+   to fit the Spanish; the app follows the phone's language (Settings → Language).
 5. Run `npm run check`. Format with `npm run format` if the check complains. CI also exports the
    JS bundles on every pull request, and builds the Android debug app and the iOS simulator app
    on pushes to `main` (and on manual runs), so a native build problem shows up there.
