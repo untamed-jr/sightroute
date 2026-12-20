@@ -260,6 +260,7 @@ function TripView({
               : null;
 
   const stats = tripStats(mode, nav, units, nextCamera);
+  const covered = summary != null || nav.status === 'arrived';
   // In the overlay arrangement the trip bar covers the bottom of the map.
   const mapBottomCover = wide ? insets.bottom : barHeight;
 
@@ -466,7 +467,16 @@ function TripView({
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]} testID="navigate-screen">
-      <AdaptiveShell map={map} panel={panel} />
+      {/* Behind the summary or arrived sheet, the trip is hidden from screen readers:
+          accessibilityViewIsModal on the sheet only works on iOS. */}
+      <View
+        style={styles.fill}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={covered}
+        testID="trip-behind-sheet"
+      >
+        <AdaptiveShell map={map} panel={panel} />
+      </View>
       {summary ? (
         <TripSummaryCard
           summary={summary}

@@ -1,6 +1,6 @@
 import type { Units } from '@sightroute/core';
-import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
@@ -26,6 +26,13 @@ export function TripSummaryCard({ summary, units, onDone, footer }: TripSummaryC
   const insets = useSafeAreaInsets();
   const text = tripSummaryText(summary, units);
   const arrived = summary.outcome === 'arrived';
+  // The card replaces the guidance without moving focus, so read it out once when it appears.
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(
+      [text.title, text.destination, text.stats, text.cameras].filter(Boolean).join('. '),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View style={[styles.scrim, { backgroundColor: colors.overlay }]}>
       <View

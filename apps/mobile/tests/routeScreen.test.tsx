@@ -123,6 +123,10 @@ describe('route preview screen', () => {
     expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
     expect(screen.getByRole('switch', { name: t.privacyRoute })).toBeChecked();
     expect(screen.getByText('Avoids 3 of 3 cameras · +5 min')).toBeOnTheScreen();
+    expect(screen.getByTestId('route-options').props).toMatchObject({
+      accessibilityRole: 'radiogroup',
+      accessibilityLabel: t.listLabel,
+    });
 
     await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
     expect(mockPlan).toHaveBeenLastCalledWith(DEST, false);

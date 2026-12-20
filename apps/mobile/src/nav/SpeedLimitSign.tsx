@@ -50,6 +50,7 @@ export function SpeedLimitSign({
   return (
     <View
       accessible
+      accessibilityRole="text"
       accessibilityLabel={drivingStrings.speed.label(limit, speed, unit, over)}
       style={[styles.row, { gap: spacing.xs }]}
       testID="speed-readout"

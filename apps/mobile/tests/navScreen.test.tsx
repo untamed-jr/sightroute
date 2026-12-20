@@ -218,6 +218,14 @@ describe('navigate screen', () => {
 
     expect(screen.getByTestId('arrived-sheet')).toBeOnTheScreen();
     expect(screen.getByText(navStrings.arrived.title)).toBeOnTheScreen();
+    // TalkBack can't reach the finished trip behind the sheet.
+    expect(
+      screen.getByTestId('trip-behind-sheet', { includeHiddenElements: true }).props,
+    ).toMatchObject({
+      importantForAccessibility: 'no-hide-descendants',
+      accessibilityElementsHidden: true,
+    });
+    expect(screen.queryByTestId('trip-bar')).toBeNull();
     expect(screen.getByText('Library')).toBeOnTheScreen();
     expect(screen.getByTestId('trip-summary-cameras')).toHaveTextContent(
       '0 plate readers were near the fastest route; you passed 0.',

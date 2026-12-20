@@ -99,6 +99,8 @@ export const routingStrings = {
     },
     cardLabel: (parts: string[]) => parts.filter(Boolean).join(', '),
     selectHint: 'Selects this route',
+    /** Names the list of route cards for screen readers. */
+    listLabel: 'Routes',
     mapLabel: 'Map of the routes',
   },
 } as const;

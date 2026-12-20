@@ -1,7 +1,7 @@
 import { BottomSheetScrollView, BottomSheetTextInput, BottomSheetView } from '@gorhom/bottom-sheet';
 import type { Camera } from '@sightroute/core';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
@@ -96,8 +96,11 @@ export function SpotSheet({
           </Text>
           <Button
             label={t.parking.save}
+            accessibilityHint={t.parking.saveHint}
             onPress={() => {
               useParking.getState().save({ lat: park.lat, lon: park.lon, note });
+              // The sheet closes, so say it worked.
+              AccessibilityInfo.announceForAccessibility(t.parking.saved);
               onClose();
             }}
             testID="parking-save"
@@ -183,6 +186,8 @@ export function ParkingSheet({
           }}
           testID="parking-clear"
         />
+        {/* A way out without dragging the sheet, which a screen reader can't do. */}
+        <Button label={t.parking.close} variant="ghost" onPress={onClose} testID="parking-close" />
       </BottomSheetView>
     </Sheet>
   );
