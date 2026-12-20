@@ -588,6 +588,76 @@ describe('route preview screen', () => {
       expect(screen.getByTestId('route-go')).toBeDisabled();
     });
 
+    it('at Go during a comparison still being found, waits for the Privacy route', async () => {
+      let privacyReady = false;
+      mockPlan.mockImplementation((dest, privacy) =>
+        privacy && !privacyReady ? { loading: true, retry } : byPrivacy(dest, privacy),
+      );
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.compare.compareButton }),
+      );
+      expect(screen.getByTestId('route-go')).toBeEnabled();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      // Not the fastest plan kept on screen: the switch is on.
+      expect(router.push).not.toHaveBeenCalled();
+      privacyReady = true;
+      await act(async () =>
+        useSettings.getState().set({ mapCameraTypes: [...useSettings.getState().mapCameraTypes] }),
+      );
+      expect(router.push).toHaveBeenCalledWith('/navigate');
+      expect(useTrip.getState().privacy).toBe(true);
+      expect(useTrip.getState().selectedRouteId).toBe('private');
+    });
+
+    it('at Go after a comparison failed, tries the Privacy route again instead of the fastest', async () => {
+      let fail = true;
+      const again = jest.fn(() => {
+        fail = false;
+      });
+      mockPlan.mockImplementation((dest, privacy) => {
+        if (!privacy) return { data: FASTEST, loading: false, retry: again };
+        return fail
+          ? { error: 'unavailable', loading: false, retry: again }
+          : { data: PLAN, loading: false, retry: again };
+      });
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(
+        screen.getByRole('button', { name: routingStrings.compare.compareButton }),
+      );
+      expect(screen.getByText(routingStrings.compare.compareFailed)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(again).toHaveBeenCalled();
+      await act(async () =>
+        useSettings.getState().set({ mapCameraTypes: [...useSettings.getState().mapCameraTypes] }),
+      );
+      expect(useTrip.getState().planned).toBe(PLAN);
+      expect(useTrip.getState().privacy).toBe(true);
+    });
+
+    it('forgets a Go it was waiting on once the switch or the stops change', async () => {
+      let privacyReady = false;
+      mockPlan.mockImplementation((dest, privacy) =>
+        privacy && !privacyReady ? { loading: true, retry } : byPrivacy(dest, privacy),
+      );
+      await render(<RoutePreviewScreen />);
+      await addGas();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      // Off and on again: a new choice, not the Go from before.
+      await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
+      await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
+      await fireEvent.press(screen.getByTestId('route-go'));
+      await act(async () => useTrip.getState().removeStop(0));
+      await addGas();
+      privacyReady = true;
+      await act(async () =>
+        useSettings.getState().set({ mapCameraTypes: [...useSettings.getState().mapCameraTypes] }),
+      );
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
     it('plans the Privacy route again once the stops are gone', async () => {
       mockPlan.mockImplementation(byPrivacy);
       await render(<RoutePreviewScreen />);

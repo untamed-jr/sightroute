@@ -246,10 +246,13 @@ function RoutePreview({
   // with Compare, by turning the switch on, or with Go. Without stops nothing changes: with the
   // switch on, the Privacy route is planned straight away.
   const [privacyFor, setPrivacyFor] = useState(stopsNow);
+  // The stops Go is waiting on a Privacy route for (see onGo below).
+  const [goFor, setGoFor] = useState<string | null>(null);
   const privacyNow = stops.length === 0 || privacyFor === stopsNow;
   const onPrivacyChange = (value: boolean) => {
     setPrivacy(value);
     setCompareFor(null);
+    setGoFor(null);
     if (value) setPrivacyFor(stopsNow);
     useSettings.getState().set({ privacyRouteDefault: value });
   };
@@ -334,12 +337,22 @@ function RoutePreview({
     router.push('/navigate');
   };
 
-  // Go with the switch on after a stop edit: the Privacy route is planned first, then started.
-  const [goFor, setGoFor] = useState<string | null>(null);
+  // Go with the switch on through stops, while only the fastest plan is on screen (after a stop
+  // edit, or with a comparison still being found or failed): the Privacy route is planned
+  // first, then started. A fastest plan would turn the trip's Privacy route off.
+  const goSawLoading = useRef(false);
   const goWaiting = goFor === stopsNow && privacy;
+  // Any change of stops ends the wait: the same stops again later are a new choice.
+  useEffect(() => setGoFor(null), [stopsNow]);
   useEffect(() => {
-    if (!goWaiting || loading) return;
+    if (!goWaiting) return;
+    if (loading) {
+      goSawLoading.current = true;
+      return;
+    }
+    // A failure from before Go (a failed comparison being tried again) is not the answer.
     if (error) {
+      if (!goSawLoading.current) return;
       // Stay on the preview, which says what went wrong and offers to try again.
       setGoFor(null);
       return;
@@ -355,9 +368,11 @@ function RoutePreview({
 
   const onGo = () => {
     if (!data || !selectedId) return;
-    if (privacy && !planPrivacy && data.mode === 'fastest') {
+    if (privacy && stops.length > 0 && data.mode === 'fastest') {
+      goSawLoading.current = false;
       setPrivacyFor(stopsNow);
       setGoFor(stopsNow);
+      if (compareFailed) retry();
       return;
     }
     start(data, selectedId);
