@@ -24,6 +24,8 @@ import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { ManeuverBanner } from '../nav/ManeuverBanner';
+import { SpeedLimitSign } from '../nav/SpeedLimitSign';
+import type { SpeedReadout } from '../nav/speedReadout';
 import { NavMap } from '../nav/NavMap';
 import { formatArrivalTime, TripBar, type TripStat } from '../nav/TripBar';
 import { TurnList } from '../nav/TurnList';
@@ -39,6 +41,8 @@ const KEEP_AWAKE_TAG = 'sightroute-trip';
 const CONTROL_SIZE = 56;
 /** How long the note about an unfinished Privacy reroute stays up. */
 const DEGRADED_NOTE_MS = 12_000;
+/** Room kept under the speed limit sign for the map credits. */
+const CREDITS_CLEARANCE = 40;
 
 function leave(): void {
   if (router.canDismiss()) router.dismissTo('/');
@@ -76,6 +80,7 @@ function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
       onDismissAlert={trip.alerts.dismiss}
       muted={trip.muted}
       onMuted={trip.setMuted}
+      speed={trip.speed}
     />
   );
 }
@@ -97,6 +102,7 @@ function CarTripScreen() {
       onDismissAlert={view.dismissAlert}
       muted={view.muted}
       onMuted={view.setMuted}
+      speed={view.speed}
     />
   );
 }
@@ -108,9 +114,11 @@ interface TripViewProps {
   onDismissAlert: () => void;
   muted: boolean;
   onMuted: (muted: boolean) => void;
+  /** The speed limit sign's numbers, from the trip's host. */
+  speed?: SpeedReadout;
 }
 
-function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripViewProps) {
+function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted, speed }: TripViewProps) {
   const theme = useTheme();
   const { colors, spacing, typography, radius } = theme;
   const insets = useSafeAreaInsets();
@@ -307,6 +315,21 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
         </View>
         {alert ? <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} /> : null}
       </View>
+
+      {speed ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.speed,
+            {
+              left: Math.max(insets.left, spacing.sm),
+              bottom: mapBottomCover + spacing.xs + CREDITS_CLEARANCE,
+            },
+          ]}
+        >
+          <SpeedLimitSign readout={speed} units={units} />
+        </View>
+      ) : null}
 
       <View
         pointerEvents="box-none"
@@ -529,6 +552,7 @@ const styles = StyleSheet.create({
   },
   status: { alignSelf: 'center', borderWidth: StyleSheet.hairlineWidth },
   controls: { position: 'absolute', alignItems: 'center' },
+  speed: { position: 'absolute' },
   scrim: {
     position: 'absolute',
     top: 0,
