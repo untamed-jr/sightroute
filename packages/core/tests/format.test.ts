@@ -106,14 +106,24 @@ describe('spokenDistance in Spanish', () => {
     expect(spokenDistance(400, 'imperial', 'es')).toBe('un cuarto de milla');
     expect(spokenDistance(805, 'imperial', 'es')).toBe('media milla');
     expect(spokenDistance(1207, 'imperial', 'es')).toBe('tres cuartos de milla');
-    expect(spokenDistance(1609, 'imperial', 'es')).toBe('1 milla');
+    // Exactly one is said as a word: a Spanish voice may read "1" as "uno".
+    expect(spokenDistance(1609, 'imperial', 'es')).toBe('una milla');
+    expect(spokenDistance(1500, 'imperial', 'es')).toBe('una milla');
     expect(spokenDistance(4023, 'imperial', 'es')).toBe('2.5 millas');
     expect(spokenDistance(32187, 'imperial', 'es')).toBe('20 millas');
   });
   it('speaks meters and kilometers', () => {
     expect(spokenDistance(300, 'metric', 'es')).toBe('300 metros');
-    expect(spokenDistance(1000, 'metric', 'es')).toBe('1 kilómetro');
+    expect(spokenDistance(1000, 'metric', 'es')).toBe('un kilómetro');
+    expect(spokenDistance(990, 'metric', 'es')).toBe('un kilómetro');
+    expect(spokenDistance(1200, 'metric', 'es')).toBe('un kilómetro');
     expect(spokenDistance(2500, 'metric', 'es')).toBe('2.5 kilómetros');
+  });
+  it('keeps the digit for other numbers, and in English', () => {
+    expect(spokenDistance(2414, 'imperial', 'es')).toBe('1.5 millas');
+    expect(spokenDistance(11265, 'imperial', 'es')).toBe('7 millas');
+    expect(spokenDistance(1609, 'imperial', 'en')).toBe('1 mile');
+    expect(spokenDistance(1000, 'metric', 'en')).toBe('1 kilometer');
   });
   it('is English by default and for en, with the same numbers', () => {
     for (const m of [30, 152.4, 400, 805, 1609, 4023, 32187]) {

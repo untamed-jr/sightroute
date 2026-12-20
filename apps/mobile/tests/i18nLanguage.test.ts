@@ -131,7 +131,7 @@ describe('what the driver hears and reads in Spanish', () => {
     expect(cameraVoiceLine('red_light', 300, 'metric')).toBe(
       'Cámara de semáforo en rojo adelante, a 300 metros',
     );
-    expect(spokenDistance(1609, 'imperial')).toBe('1 milla');
+    expect(spokenDistance(1609, 'imperial')).toBe('una milla');
     setLanguagePreference('en');
     expect(spokenDistance(1609, 'imperial')).toBe('1 mile');
   });
