@@ -6,6 +6,7 @@ import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { useEffect } from 'react';
 import { Alert, Text } from 'react-native';
 
+import * as nativeIntent from '../src/app/+native-intent';
 import DriveLinkScreen from '../src/app/drive';
 import ShortcutScreen from '../src/app/shortcut/[action]';
 import { shortcutsStrings } from '../src/i18n/shortcuts';
@@ -179,5 +180,51 @@ describe('links into the app', () => {
   it('an unknown action opens the map', async () => {
     await renderRouter(routes, { initialUrl: '/shortcut/whatever' });
     await waitFor(() => expect(screen).toHavePathname('/'));
+  });
+});
+
+describe('links the system opens, through src/app/+native-intent.ts', () => {
+  const withIntent = { ...routes, '+native-intent': nativeIntent } as typeof routes;
+  let alert: jest.SpiedFunction<typeof Alert.alert>;
+
+  beforeEach(() => {
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
+    useSettings.getState().resetAll();
+    useSettings.getState().set({ onboarded: true });
+    usePlaces.getState().clearAll();
+    useTrip.getState().clear();
+    useTrip.getState().setDriving(false);
+  });
+
+  it('sightroute://navigate?mode=drive opens the map, not Drive', async () => {
+    await renderRouter(withIntent, { initialUrl: '/navigate?mode=drive' });
+    await waitFor(() => expect(screen.getByText('map')).toBeOnTheScreen());
+    expect(screen).toHavePathname('/');
+  });
+
+  it('sightroute://drive asks before starting Drive', async () => {
+    await renderRouter(withIntent, { initialUrl: '/drive' });
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.calls.at(-1)?.[0]).toBe(shortcutsStrings.confirmDrive.title);
+    expect(screen).not.toHavePathname('/navigate');
+  });
+
+  it('a route link lands on the preview with nothing planned yet', async () => {
+    usePlaces.getState().setHome(HOME);
+    await renderRouter(withIntent, { initialUrl: '/shortcut/privacy-home?plan=1' });
+    await waitFor(() => expect(screen).toHavePathname('/route'));
+    expect(screen.getByText('route to Home privacy=1 tap=true')).toBeOnTheScreen();
+  });
+
+  it('Siri’s hand-off, navigating inside the app, still starts Drive in one step', async () => {
+    await renderRouter(withIntent, { initialUrl: '/' });
+    await act(async () => {
+      grantShortcut('drive');
+      router.navigate('/shortcut/drive');
+    });
+    await waitFor(() => expect(screen).toHavePathname('/navigate'));
+    expect(screen.getByText('navigate mode=drive')).toBeOnTheScreen();
+    expect(alert).not.toHaveBeenCalled();
   });
 });
