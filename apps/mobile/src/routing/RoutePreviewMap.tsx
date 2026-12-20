@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { routingStrings } from '../i18n/routing';
 import { Attribution } from '../map/overlays';
 import { RouteLayer } from '../map/RouteLayer';
+import { StopsLayer } from '../map/StopsLayer';
 import { MAP_STYLES } from '../map/styles';
 import { useTheme } from '../theme/useTheme';
 
@@ -22,23 +23,31 @@ export interface RoutePreviewMapProps {
   /** Cameras on the selected route (every alert type), drawn highlighted. */
   cameraHits: RouteCameraHit[];
   destination: Place;
+  /** The trip's stops, in order, drawn numbered. */
+  stops?: readonly LatLng[];
   onSelectRoute: (id: string) => void;
   /** Map area covered by other UI, in points: routes are framed inside the rest. */
   insets: { top: number; bottom: number; left: number; right: number };
 }
 
+const NO_STOPS: readonly LatLng[] = [];
+
 function coords(p: LatLng): [number, number] {
   return [p.lon, p.lat];
 }
 
-/** West, south, east, north around every route and the destination. */
-export function boundsOf(routes: ScoredRoute[], destination: LatLng): LngLatBounds {
+/** West, south, east, north around every route, the destination and any stops. */
+export function boundsOf(
+  routes: ScoredRoute[],
+  destination: LatLng,
+  stops: readonly LatLng[] = [],
+): LngLatBounds {
   let west = destination.lon;
   let east = destination.lon;
   let south = destination.lat;
   let north = destination.lat;
-  for (const route of routes) {
-    for (const p of route.shape) {
+  for (const points of [stops, ...routes.map((r) => r.shape)]) {
+    for (const p of points) {
       if (p.lon < west) west = p.lon;
       if (p.lon > east) east = p.lon;
       if (p.lat < south) south = p.lat;
@@ -58,6 +67,7 @@ export function RoutePreviewMap({
   selectedId,
   cameraHits,
   destination,
+  stops = NO_STOPS,
   onSelectRoute,
   insets,
 }: RoutePreviewMapProps) {
@@ -94,9 +104,9 @@ export function RoutePreviewMap({
       right: right + spacing.md,
     };
     return routes.length > 0
-      ? { bounds: boundsOf(routes, destination), padding, duration: 600, easing: 'ease' }
+      ? { bounds: boundsOf(routes, destination, stops), padding, duration: 600, easing: 'ease' }
       : { center: coords(destination), zoom: 13, padding, duration: 600, easing: 'ease' };
-  }, [routes, destination, top, bottom, left, right, spacing.md]);
+  }, [routes, destination, stops, top, bottom, left, right, spacing.md]);
 
   const casing = colors.background;
 
@@ -136,6 +146,8 @@ export function RoutePreviewMap({
             }}
           />
         </GeoJSONSource>
+
+        <StopsLayer id="route-preview-stops" stops={stops} />
       </MapView>
 
       {/* Map data and tiles credit, clear of the panel (Global Constraints). */}

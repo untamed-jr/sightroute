@@ -1,4 +1,10 @@
-import { spokenDistance, type Route, type RouteProgress, type Units } from '@sightroute/core';
+import {
+  spokenDistance,
+  type Maneuver,
+  type Route,
+  type RouteProgress,
+  type Units,
+} from '@sightroute/core';
 
 import { navStrings } from '../i18n/nav';
 
@@ -112,4 +118,20 @@ export function createGuidanceAnnouncer(): GuidanceAnnouncer {
       spokenAt = Number.POSITIVE_INFINITY;
     },
   };
+}
+
+/**
+ * Maneuver `index` of `route` as the turn banner shows it: an arrival before the last one is a
+ * stop on the way, titled with the stop's name instead of the router's "Your destination is…".
+ */
+export function bannerManeuver(
+  route: Route,
+  index: number,
+  stopName?: string,
+): Maneuver | undefined {
+  const maneuver = route.maneuvers[index];
+  if (!maneuver || maneuver.type !== 'arrive' || index >= route.maneuvers.length - 1) {
+    return maneuver;
+  }
+  return { ...maneuver, instruction: navStrings.banner.arrivingAtStop(stopName) };
 }

@@ -13,6 +13,7 @@ import { mapStrings } from '../i18n/map';
 import { CameraLayer } from '../map/CameraLayer';
 import { PuckLayer } from '../map/PuckLayer';
 import { RouteLayer } from '../map/RouteLayer';
+import { StopsLayer } from '../map/StopsLayer';
 import { MAP_STYLES } from '../map/styles';
 import { useTripHub } from '../nav/tripHub';
 import { useFollowZoom } from '../nav/useFollowZoom';
@@ -66,6 +67,8 @@ export function CarPlayMap() {
   const heading = tripRunning ? nav.heading : undefined;
   const speedMps = tripRunning ? nav.fix?.speed : undefined;
   const route = tripRunning ? nav.route : undefined;
+  // A trip started on the phone can have stops; the car draws the ones still ahead.
+  const stops = tripRunning && view?.mode === 'route' ? nav.stops : undefined;
   const maneuverIndex = nav?.progress?.maneuverIndex ?? -1;
   const maneuver = route && maneuverIndex >= 0 ? route.maneuvers[maneuverIndex] : undefined;
   const puckStyle = useSettings((s) => s.puckStyle);
@@ -205,6 +208,10 @@ export function CarPlayMap() {
         />
 
         {showsRoutes ? <RouteLayer routes={routes} selectedId={selectedId} /> : null}
+
+        {stops && stops.length > 0 ? (
+          <StopsLayer id="carplay-stops" stops={stops} firstNumber={nav!.stopsReached + 1} />
+        ) : null}
 
         <CameraLayer
           id="carplay-cameras"

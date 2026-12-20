@@ -5,7 +5,7 @@ import {
   type Place,
   type PlaceCategory,
 } from '@sightroute/core';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -52,9 +52,17 @@ function goBack() {
   else router.replace('/');
 }
 
-/** Opens the route preview for a place. */
-function choose(place: Place, remember: boolean) {
+/**
+ * Opens the route preview for a place. When adding a stop (`asStop`), adds it to the trip being
+ * planned instead and goes back to that preview.
+ */
+function choose(place: Place, remember: boolean, asStop = false) {
   if (remember) usePlaces.getState().addRecent(place);
+  if (asStop) {
+    if (useTrip.getState().addStop(place)) goBack();
+    else Alert.alert(t.stopNotAddedTitle, t.stopNotAddedBody);
+    return;
+  }
   useTrip.getState().setDestination(place);
   router.push('/route');
 }
@@ -87,6 +95,9 @@ function offerRemove(which: 'home' | 'work') {
  * Search: Home, Work and recent searches until the user types, then debounced autocomplete
  * through the relay, biased to roughly where the phone is (rounded to about 1 km).
  *
+ * Opened with `?stop=1` from the route preview's Add stop, a chosen place becomes a stop on the
+ * trip being planned instead of a new destination.
+ *
  * Full-screen on phones. On wide, unfolded and tabletop screens it sits in the adaptive panel
  * beside (or below) a map of the area being searched, like route preview and navigation.
  */
@@ -99,6 +110,7 @@ export default function SearchScreen() {
   const [text, setText] = useState('');
   const [near, setNear] = useState<LatLng | undefined>();
   const input = useRef<TextInputInstance>(null);
+  const asStop = useLocalSearchParams<{ stop?: string }>().stop === '1';
 
   const recents = usePlaces((s) => s.recents);
   const home = usePlaces((s) => s.home);
@@ -187,7 +199,7 @@ export default function SearchScreen() {
         subtitle={place.label}
         glyph={which}
         glyphColor={colors.accentText}
-        onPress={() => choose(place, false)}
+        onPress={() => choose(place, false, asStop)}
         onLongPress={() => offerRemove(which)}
         longPressLabel={t.removeTitle(title)}
         divider={divider}
@@ -203,10 +215,10 @@ export default function SearchScreen() {
         title={place.name}
         subtitle={place.label !== place.name ? place.label : undefined}
         glyph={glyph}
-        onPress={() => choose(place, true)}
+        onPress={() => choose(place, true, asStop)}
         onLongPress={() => offerSave(place)}
         longPressLabel={t.saveTitle(place.name)}
-        accessibilityHint={t.resultHint}
+        accessibilityHint={asStop ? t.stopResultHint : t.resultHint}
         divider={i > 0}
         testID={`${prefix}-${i}`}
       />
@@ -264,10 +276,10 @@ export default function SearchScreen() {
                   place.label !== place.name ? place.label : undefined,
                 )}
                 glyph="place"
-                onPress={() => choose(place, true)}
+                onPress={() => choose(place, true, asStop)}
                 onLongPress={() => offerSave(place)}
                 longPressLabel={t.saveTitle(place.name)}
-                accessibilityHint={t.resultHint}
+                accessibilityHint={asStop ? t.stopResultHint : t.resultHint}
                 divider={i > 0}
                 testID={`category-result-${i}`}
               />
@@ -408,7 +420,7 @@ export default function SearchScreen() {
               autoCapitalize="none"
               returnKeyType="search"
               clearButtonMode="never"
-              placeholder={t.placeholder}
+              placeholder={asStop ? t.stopPlaceholder : t.placeholder}
               placeholderTextColor={colors.textSecondary}
               accessibilityLabel={t.inputLabel}
               style={[typography.body, styles.fill, styles.input, { color: colors.text }]}

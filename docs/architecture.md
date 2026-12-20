@@ -198,6 +198,21 @@ flowchart TD
   `costing_options.auto.use_tolls` / `use_highways` / `use_ferry` = 0, and the relay turns them
   into Geoapify's `avoid=tolls|highways|ferries` ahead of the camera points. Each one adds 1
   Geoapify credit to every request. The route cards say "Avoiding tolls and ferries" and so on.
+- **Stops** (Route preview → Add stop; up to 3, `MAX_TRIP_STOPS`): the search screen opens in
+  "add a stop" mode (`/search?stop=1`), so a search or category result (gas, food, ...) is added
+  to `useTrip`'s `stops` instead of replacing the destination. Stops can be removed and moved
+  earlier or later; each change re-plans. The trip is planned as one multi-leg route:
+  `RouteRequest.stops` become Valhalla `break` locations (Geoapify `stopover` waypoints), every
+  avoidance round carries them, and cameras are counted and excluded along all the legs. Core
+  keeps the leg boundaries in `Route.legs`. Stops live in memory with the trip and are never
+  stored. Each stop adds Geoapify credits to every request (see `workers/relay/README.md`).
+- **Through the stops** the navigation session tracks the leg being driven. Within 30 m of the
+  next stop on that leg's last 200 m it says "You have reached your stop.", drops the stop from
+  the trip (`reachStop`), shows "Arrived at <stop> · on to <next>" for 15 s and carries on; the
+  trip only ends (arrival sheet, summary) at the destination once every stop is behind. Voice
+  says "Your stop is … ahead" for an arrival before the last, and the banner titles it "Stop:
+  <name>". Reroutes go through the stops still ahead, and a reroute still planning through a stop
+  just reached is dropped. Stops are numbered on the preview map, the trip map and CarPlay.
 
 ## Category search
 

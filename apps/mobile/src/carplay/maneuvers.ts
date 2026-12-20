@@ -9,6 +9,7 @@ import {
 } from '@sightroute/core';
 
 import type { CarPlayGuidance, CarPlayManeuver } from '../../modules/carplay';
+import { bannerManeuver } from '../nav/guidance';
 
 /** SF Symbols for each kind of maneuver. CarPlay draws them in its guidance panel. */
 const SYMBOLS: Record<ManeuverType, string> = {
@@ -58,10 +59,18 @@ function roundTo(seconds: number, step: number): number {
  * What CarPlay's guidance panel shows for this point of the trip: the next maneuver with its
  * distance counting down, the one after it, and the trip's remaining distance and time.
  */
-export function guidanceFor(route: Route, progress: RouteProgress, units: Units): CarPlayGuidance {
+export function guidanceFor(
+  route: Route,
+  progress: RouteProgress,
+  units: Units,
+  /** The next stop of a trip with stops: its arrival is titled with it, as on the phone. */
+  stopName?: string,
+): CarPlayGuidance {
   const maneuvers: CarPlayManeuver[] = upcomingManeuvers(route, progress, 2).map((u) => ({
     key: `${route.id}:${u.index}`,
-    instructionVariants: instructionVariants(u.maneuver),
+    instructionVariants: instructionVariants(
+      bannerManeuver(route, u.index, stopName) ?? u.maneuver,
+    ),
     symbol: maneuverSymbol(u.maneuver.type),
     distance: displayDistance(u.distanceMeters, units),
     timeSeconds: roundTo(u.timeSeconds, MANEUVER_TIME_STEP_SECONDS),

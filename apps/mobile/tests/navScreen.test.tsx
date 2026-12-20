@@ -11,7 +11,7 @@ import { useParking } from '../src/state/parking';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
 import { colors, radius } from '../src/theme/tokens';
-import { eastRoute, fixAt, planOf } from './navFixtures';
+import { eastRoute, eastRouteWithStops, fixAt, planOf, pointAt } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -234,6 +234,34 @@ describe('navigate screen', () => {
 
     await fireEvent.press(screen.getByTestId('arrived-done'));
     expect(router.dismissTo).toHaveBeenCalledWith('/');
+  });
+
+  it('route mode with a stop: names it, titles its arrival, then notes it and moves on', async () => {
+    const gas: Place = { id: 'gas', name: 'Corner Gas', label: 'Corner Gas', ...pointAt(1000) };
+    const trip = useTrip.getState();
+    trip.setDestination(destination);
+    trip.addStop(gas);
+    trip.setPlanned(planOf(eastRouteWithStops([1000])), true);
+
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(900));
+    expect(screen.getByTestId('trip-next-stop')).toHaveTextContent(
+      navStrings.nextStop('Corner Gas'),
+    );
+    expect(screen.getByTestId('maneuver-title')).toHaveTextContent(
+      navStrings.banner.arrivingAtStop('Corner Gas'),
+    );
+
+    await deliver(fixAt(995));
+    await settle();
+    expect(screen.getByTestId('trip-status')).toHaveTextContent(
+      navStrings.status.stopReached('Corner Gas', 'Library'),
+    );
+    expect(screen.queryByTestId('trip-next-stop')).toBeNull();
+    expect(screen.queryByTestId('arrived-sheet')).toBeNull();
+    expect(mockLocation.started).toBe(true);
+    expect(useTrip.getState().stops).toEqual([]);
   });
 
   it('route mode without a route explains and never starts location', async () => {

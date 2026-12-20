@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { Camera, Place, RouteProgress } from '@sightroute/core';
 
-import type { CarPlayEventName, CarPlayState } from '../modules/carplay';
+import type { CarPlayEventName, CarPlayGuidance, CarPlayState } from '../modules/carplay';
 import {
   createCarPlayController,
   type CarPlayControllerDeps,
@@ -14,7 +14,7 @@ import type { PlanTripResult } from '../src/routing/planTrip';
 import { usePlaces } from '../src/state/places';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
-import { eastRoute, planOf } from './navFixtures';
+import { eastRoute, eastRouteWithStops, planOf } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -560,6 +560,43 @@ describe('a running trip', () => {
     ).toBe('search');
     useTripHub.getState().retract('phone');
     expect(s.car.count('finishNavigation')).toBe(1);
+  });
+
+  it('keeps guiding through a stop of a phone trip: the stop is named, and nothing finishes', async () => {
+    const s = setup();
+    stop = s.stop;
+    await flush();
+    const gas: Place = { id: 'gas', name: 'Corner Gas', label: 'Corner Gas', lat: 0, lon: 0.01 };
+    const route = eastRouteWithStops([1000]);
+    const nav = navOf({
+      route,
+      destination: LIBRARY,
+      stops: [gas],
+      stopsAhead: 1,
+      progress: progress(200, 1200),
+    });
+    useTripHub.getState().publish(viewOf('phone', nav));
+    expect(s.car.count('startNavigation')).toBe(1);
+    const guidance = () => s.car.last('updateGuidance')![1] as CarPlayGuidance;
+    expect(guidance().maneuvers[0]).toMatchObject({
+      key: 'east-stops:1',
+      instructionVariants: ['Stop: Corner Gas'],
+    });
+
+    // The stop is reached: the trip goes on to the destination, on the same CarPlay session.
+    useTripHub.getState().publish(
+      viewOf('phone', {
+        ...nav,
+        stops: [],
+        stopsAhead: 0,
+        stopsReached: 1,
+        lastStop: gas,
+        progress: { ...progress(900, 900), maneuverIndex: 3 },
+      }),
+    );
+    expect(s.car.count('finishNavigation')).toBe(0);
+    expect(s.car.count('startNavigation')).toBe(1);
+    expect(guidance().maneuvers[0]!.key).toBe('east-stops:3');
   });
 
   it('marks arrival, and lets go of a trip the car was hosting', async () => {

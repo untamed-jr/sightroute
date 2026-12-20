@@ -225,6 +225,12 @@ What to check:
 - The Privacy route switch is not on CarPlay: planning uses the phone's "Privacy route by
   default" setting.
 - Home and Work are set on the phone.
+- Trips with stops are planned on the phone only. A trip started in the car has a single
+  destination (picking a place in the car starts a new trip without stops). A trip with stops
+  started on the phone does show in the car: its numbered stop markers on the map, each stop's
+  arrival titled "Stop: <name>" in the guidance panel, and one `CPNavigationSession` that carries
+  on through each stop and finishes only at the destination. The trip's estimates count to the
+  destination, not to the next stop.
 - When the car hosts the trip, the phone leaves its trip screen on arrival without the "You've
   arrived" sheet.
 - The route line and camera markers take their colours from the phone's light or dark
