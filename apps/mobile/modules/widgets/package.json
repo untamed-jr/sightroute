@@ -1,0 +1,8 @@
+{
+  "name": "sightroute-widgets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module: writes the Home Screen and Lock Screen widgets' snapshot to the App Group.",
+  "main": "index.ts",
+  "license": "Apache-2.0"
+}

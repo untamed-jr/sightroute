@@ -7,7 +7,10 @@ import 'expo-router/entry';
 import { LiveActivityModule } from './modules/live-activity';
 import { registerCarPlay } from './src/carplay/register';
 import { endLeftoverLiveActivity } from './src/liveActivity/session';
+import { registerWidgets } from './src/widgets/sync';
 
 registerCarPlay();
 // No trip survives a restart of the app, so neither does its Live Activity.
 endLeftoverLiveActivity(LiveActivityModule);
+// The Home Screen and Lock Screen widgets' count (only in builds made with the widgets flag).
+registerWidgets();

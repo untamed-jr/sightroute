@@ -35,12 +35,14 @@ import {
 } from './cameraFeatures';
 import { LayersSheet } from './LayersSheet';
 import { NearbyPanel } from './NearbyPanel';
+import { useRecenterRequests } from './recenterRequests';
 import { ParkingLayer } from './ParkingLayer';
 import { SpotPinLayer } from './SpotPinLayer';
 import { GoneReportSheet, ParkingSheet, SpotSheet } from './SpotSheets';
 import { reportStrings } from '../i18n/report';
 import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
 import { MAP_STYLES, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
+import { reportNearbyCount } from '../widgets/sync';
 import { useUserLocation } from './useUserLocation';
 
 interface Feed {
@@ -180,6 +182,15 @@ export function MapScreen() {
     [position, view?.zoom],
   );
 
+  // "Show cameras near me" (Siri, Shortcuts): back to the driver, however the map was left.
+  const recenterRequests = useRecenterRequests((s) => s.count);
+  const handledRecenter = useRef(recenterRequests);
+  useEffect(() => {
+    if (handledRecenter.current === recenterRequests || !mapReady || !position) return;
+    handledRecenter.current = recenterRequests;
+    showUser(USER_ZOOM);
+  }, [recenterRequests, mapReady, position, showUser]);
+
   // Follow the user once their first position arrives and the map can move.
   useEffect(() => {
     if (!mapReady || !position || centeredOnUser.current || !cameraRef.current) return;
@@ -209,6 +220,9 @@ export function MapScreen() {
     () => (index && position ? countNearby(index, position, types) : undefined),
     [index, position, types],
   );
+
+  // The widgets show the same count. Only the number leaves this screen, never the position.
+  useEffect(() => reportNearbyCount(nearby), [nearby]);
 
   const granted = location.permission === 'granted';
   const edge = {
