@@ -267,7 +267,9 @@ What to check:
 - That swiping the app away reaches `applicationWillTerminate` in time to remove the activity.
 - The stale state after a kill, and the cleanup on the next start.
 - Signing: the EAS credentials steps above, and App Store Connect accepting the build with the
-  extension inside (its version and build number are generated to match the app's).
+  extension inside. Its version is generated to match the app's; whether EAS's automatic build
+  number reaches the extension as well has not been checked (a mismatch is an App Store Connect
+  warning, not a rejection).
 
 ## Known limits
 

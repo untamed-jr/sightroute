@@ -199,6 +199,30 @@ describe('Live Activity session', () => {
     expect(calls[2]).toBe('end null 0');
   });
 
+  it('leaves a newer trip’s activity alone when an older trip’s session ends', async () => {
+    // A trip started in the car while the phone's trip screen is still closing, or the reverse.
+    const { native, calls } = fakeNative();
+    const older = createLiveActivitySession(native, deps);
+    const newer = createLiveActivitySession(native, deps);
+    older.sync(turn, true);
+    await settle();
+    newer.sync({ ...turn, instruction: 'Head north' }, true);
+    await settle();
+    older.finish();
+    await settle();
+    expect(calls).toEqual(['start Turn right onto Main Street', 'start Head north']);
+
+    // The older session is silent from then on; the newer one still updates and ends.
+    older.sync({ ...turn, instruction: 'Stale' }, true);
+    newer.sync({ ...turn, instruction: 'Turn left' }, true);
+    await settle();
+    expect(calls[2]).toBe('update 0.3 mi');
+    newer.finish();
+    await settle();
+    expect(calls).toHaveLength(4);
+    expect(calls[3]).toBe('end null 0');
+  });
+
   it('does not start while the driver has Live Activities off in the Settings app', async () => {
     const { native, calls } = fakeNative({ enabled: false });
     const session = createLiveActivitySession(native, deps);

@@ -34,6 +34,23 @@ export interface LiveActivitySessionDeps {
 type Phase = 'idle' | 'starting' | 'live' | 'finished';
 
 /**
+ * There is one activity on the phone but there can briefly be two sessions: a trip started in
+ * the car begins while the phone's trip screen is still closing, or the other way round. The
+ * session that started last owns the activity, and only the owner may end it. Native `start`
+ * already replaces whatever was showing, and native `end` ends everything, so without this the
+ * older session's goodbye would remove the newer trip's activity.
+ */
+let owner: object | null = null;
+/** Native calls from every session run one after another, in the order they were asked for. */
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(call: () => Promise<T>): Promise<T | undefined> {
+  const result = queue.then(call).catch(() => undefined);
+  queue = result;
+  return result;
+}
+
+/**
  * One trip's Live Activity. Everything goes through here, so the native calls stay in order and
  * there is never more than one activity. With no native module (Android, Jest) or a build
  * without the widget extension, every call does nothing.
@@ -49,14 +66,7 @@ export function createLiveActivitySession(
   let last: { state: LiveActivityState; sentAtMs: number } | null = null;
   let retryAtMs = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
-  /** Native calls run one after another, in the order they were asked for. */
-  let queue: Promise<unknown> = Promise.resolve();
-
-  function enqueue<T>(call: () => Promise<T>): Promise<T | undefined> {
-    const result = queue.then(call).catch(() => undefined);
-    queue = result;
-    return result;
-  }
+  const me = {};
 
   function stopTimer(): void {
     if (timer !== null) clearInterval(timer);
@@ -64,7 +74,7 @@ export function createLiveActivitySession(
   }
 
   function flush(): void {
-    if (phase !== 'live' || !native || !desired || !last) return;
+    if (phase !== 'live' || owner !== me || !native || !desired || !last) return;
     const nowMs = deps.now();
     if (decideUpdate(last, desired, nowMs) !== 'now') return;
     const state = desired;
@@ -81,11 +91,13 @@ export function createLiveActivitySession(
       return;
     }
     phase = 'starting';
+    owner = me;
     const mine = ++generation;
     void enqueue(() => native.start(LIVE_ACTIVITY_TEXT, state, STALE_AFTER_SECONDS)).then(
       (started) => {
         if (mine !== generation) return;
         if (!started) {
+          if (owner === me) owner = null;
           phase = 'idle';
           retryAtMs = deps.now() + START_RETRY_MS;
           return;
@@ -99,11 +111,13 @@ export function createLiveActivitySession(
   }
 
   function end(state: LiveActivityState | null, dismissAfterSeconds: number): void {
-    const wasShowing = phase === 'starting' || phase === 'live';
+    const mine = owner === me && (phase === 'starting' || phase === 'live');
     generation++;
     stopTimer();
     last = null;
-    if (wasShowing && native) void enqueue(() => native.end(state, dismissAfterSeconds));
+    if (!mine || !native) return;
+    owner = null;
+    void enqueue(() => native.end(state, dismissAfterSeconds));
   }
 
   return {
@@ -142,5 +156,6 @@ export function isLiveActivitySupported(native: LiveActivityCommands | null): bo
  */
 export function endLeftoverLiveActivity(native: LiveActivityCommands | null): void {
   if (!native || !isLiveActivitySupported(native)) return;
-  native.end(null, 0).catch(() => undefined);
+  owner = null;
+  void enqueue(() => native.end(null, 0));
 }
