@@ -36,9 +36,38 @@ const CARPLAY_ENABLED = process.env.SIGHTROUTE_CARPLAY === '1';
  * it. Off by default until that profile exists (docs/live-activity.md).
  */
 const LIVE_ACTIVITY_ENABLED = process.env.SIGHTROUTE_LIVE_ACTIVITY === '1';
-// The Apple team the app and its extension are signed for (also in eas.json; not a secret).
+
+/**
+ * Siri and Shortcuts ("Privacy route home with Sightroute") are built in only when
+ * `SIGHTROUTE_SHORTCUTS=1`. The flag compiles the App Intents into the app target. It adds no
+ * entitlement and no target, so signing does not change; it is off by default because the Swift
+ * has not run on a device yet (docs/shortcuts-and-widgets.md).
+ */
+const SHORTCUTS_ENABLED = process.env.SIGHTROUTE_SHORTCUTS === '1';
+
+/**
+ * The Home Screen and Lock Screen widgets are built in only when `SIGHTROUTE_WIDGETS=1`. The
+ * flag adds an App Group to the app, which needs a regenerated provisioning profile, and a
+ * widget extension, a second bundle (`app.sightroute.Widgets`) that needs a profile of its own.
+ * Off by default until both exist (docs/shortcuts-and-widgets.md).
+ */
+const WIDGETS_ENABLED = process.env.SIGHTROUTE_WIDGETS === '1';
+
+// The Apple team the app and its extensions are signed for (also in eas.json; not a secret).
 // APPLE_TEAM_ID overrides it for a fork that builds under its own Apple account.
 const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || '33T57SC7TM';
+
+/**
+ * The folder the build's widget extension is generated from, if it has one. A build has at most
+ * one (plugins/withExtensionTargets.cjs): the widgets' extension, which also draws the Live
+ * Activity, or else the Live Activity's own. The same paths as `TARGETS_ROOT` in
+ * `plugins/withWidgets.cjs` and `plugins/withLiveActivity.cjs` (a test checks).
+ */
+const EXTENSION_TARGETS_ROOT = WIDGETS_ENABLED
+  ? './modules/widgets/targets'
+  : LIVE_ACTIVITY_ENABLED
+    ? './modules/live-activity/targets'
+    : null;
 
 // The project on expo.dev, owned by the sightroute organization. EAS_PROJECT_ID overrides it
 // for a fork that builds under its own Expo account.
@@ -136,9 +165,21 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ['expo-build-properties', { ios: { deploymentTarget: '16.4' } }],
       // Entitlement, CarPlay scene and scene delegate, all or nothing.
       ...(CARPLAY_ENABLED ? ['./plugins/withCarPlay.cjs'] : []),
-      // NSSupportsLiveActivities and the widget extension target, both or neither.
-      ...(LIVE_ACTIVITY_ENABLED
-        ? [['./plugins/withLiveActivity.cjs', { appleTeamId: APPLE_TEAM_ID }] as [string, object]]
+      // NSSupportsLiveActivities, which lets the app start the activity.
+      ...(LIVE_ACTIVITY_ENABLED ? ['./plugins/withLiveActivity.cjs'] : []),
+      // The App Intents, compiled into the app target. No entitlement.
+      ...(SHORTCUTS_ENABLED ? ['./plugins/withShortcuts.cjs'] : []),
+      // The App Group on the app, which the widgets read their snapshot from.
+      ...(WIDGETS_ENABLED ? ['./plugins/withWidgets.cjs'] : []),
+      // The widget extension target that goes with either of the two above. Not applied at all
+      // without them, so a build without those flags has one target, as before.
+      ...(EXTENSION_TARGETS_ROOT
+        ? [
+            [
+              './plugins/withExtensionTargets.cjs',
+              { appleTeamId: APPLE_TEAM_ID, root: EXTENSION_TARGETS_ROOT },
+            ] as [string, object],
+          ]
         : []),
     ],
     experiments: { typedRoutes: true },
@@ -150,5 +191,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       relayToken: process.env.EXPO_PUBLIC_RELAY_TOKEN ?? 'dev',
       // Read by src/carplay/register.ts: the native module links into every iOS build.
       carplay: CARPLAY_ENABLED,
+      // Read by src/shortcuts/useShortcutLinks.ts and src/widgets/sync.ts, for the same reason.
+      shortcuts: SHORTCUTS_ENABLED,
+      widgets: WIDGETS_ENABLED,
     },
   });

@@ -1,0 +1,10 @@
+{
+  "type": "widget",
+  "name": "Widgets",
+  "displayName": "Sightroute",
+  "bundleIdentifier": ".Widgets",
+  "deploymentTarget": "16.4",
+  "entitlements": {
+    "com.apple.security.application-groups": ["group.app.sightroute"]
+  }
+}

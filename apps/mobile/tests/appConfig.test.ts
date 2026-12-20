@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { ExpoConfig } from 'expo/config';
 
+import withLiveActivity from '../plugins/withLiveActivity.cjs';
+import withWidgets from '../plugins/withWidgets.cjs';
+
 const ENV_KEYS = [
   'EXPO_PUBLIC_RELAY_URL',
   'EXPO_PUBLIC_RELAY_TOKEN',
   'SIGHTROUTE_CARPLAY',
   'SIGHTROUTE_LIVE_ACTIVITY',
+  'SIGHTROUTE_SHORTCUTS',
+  'SIGHTROUTE_WIDGETS',
   'APPLE_TEAM_ID',
 ] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
@@ -80,27 +85,33 @@ describe('app.config splash screen', () => {
   });
 });
 
+const TARGETS_PLUGIN = './plugins/withExtensionTargets.cjs';
+/** The plugin that generates the widget extension target, with what it was given. */
+const targetsEntry = (config: ExpoConfig) =>
+  (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === TARGETS_PLUGIN) as
+    [string, { appleTeamId: string; root: string }] | undefined;
+
 describe('app.config Live Activity flag', () => {
   const PLUGIN = './plugins/withLiveActivity.cjs';
-  const entry = (config: ExpoConfig) =>
-    (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === PLUGIN) as
-      [string, { appleTeamId: string }] | undefined;
 
   it('leaves the Live Activity out unless the build asks for it, so builds have one target to sign', () => {
-    delete process.env.SIGHTROUTE_LIVE_ACTIVITY;
-    expect(entry(loadConfig())).toBeUndefined();
-    process.env.SIGHTROUTE_LIVE_ACTIVITY = '0';
-    expect(entry(loadConfig())).toBeUndefined();
-    process.env.SIGHTROUTE_LIVE_ACTIVITY = 'true';
-    expect(entry(loadConfig())).toBeUndefined();
+    for (const value of [undefined, '0', 'true']) {
+      if (value === undefined) delete process.env.SIGHTROUTE_LIVE_ACTIVITY;
+      else process.env.SIGHTROUTE_LIVE_ACTIVITY = value;
+      expect(loadConfig().plugins).not.toContain(PLUGIN);
+      expect(targetsEntry(loadConfig())).toBeUndefined();
+    }
   });
 
-  it('adds the Live Activity plugin with SIGHTROUTE_LIVE_ACTIVITY=1', () => {
+  it('adds the Live Activity plugin and its extension target with SIGHTROUTE_LIVE_ACTIVITY=1', () => {
     process.env.SIGHTROUTE_LIVE_ACTIVITY = '1';
+    delete process.env.SIGHTROUTE_WIDGETS;
     delete process.env.APPLE_TEAM_ID;
-    expect(entry(loadConfig())?.[1].appleTeamId).toMatch(/^[A-Z0-9]{10}$/);
+    expect(loadConfig().plugins).toContain(PLUGIN);
+    expect(targetsEntry(loadConfig())?.[1].root).toBe(withLiveActivity.TARGETS_ROOT);
+    expect(targetsEntry(loadConfig())?.[1].appleTeamId).toMatch(/^[A-Z0-9]{10}$/);
     process.env.APPLE_TEAM_ID = 'FORKTEAM01';
-    expect(entry(loadConfig())?.[1].appleTeamId).toBe('FORKTEAM01');
+    expect(targetsEntry(loadConfig())?.[1].appleTeamId).toBe('FORKTEAM01');
   });
 
   it('is independent of the CarPlay flag', () => {
@@ -108,7 +119,7 @@ describe('app.config Live Activity flag', () => {
     delete process.env.SIGHTROUTE_CARPLAY;
     const plugins = loadConfig().plugins ?? [];
     expect(plugins).not.toContain('./plugins/withCarPlay.cjs');
-    expect(entry(loadConfig())).toBeDefined();
+    expect(plugins).toContain(PLUGIN);
   });
 
   it('never declares Live Activity support or an app group in the static config', () => {
@@ -116,5 +127,89 @@ describe('app.config Live Activity flag', () => {
     const ios = loadConfig().ios ?? {};
     expect(JSON.stringify(ios.infoPlist ?? {})).not.toMatch(/NSSupportsLiveActivities/);
     expect(JSON.stringify(ios.entitlements ?? {})).not.toMatch(/application-groups/);
+  });
+});
+
+describe('app.config Shortcuts flag', () => {
+  const PLUGIN = './plugins/withShortcuts.cjs';
+
+  it('leaves Siri and Shortcuts out unless the build asks for them', () => {
+    for (const value of [undefined, '0', 'true']) {
+      if (value === undefined) delete process.env.SIGHTROUTE_SHORTCUTS;
+      else process.env.SIGHTROUTE_SHORTCUTS = value;
+      expect(loadConfig().plugins).not.toContain(PLUGIN);
+      expect(loadConfig().extra?.shortcuts).toBe(false);
+    }
+  });
+
+  it('adds the App Intents with SIGHTROUTE_SHORTCUTS=1, and no extension target', () => {
+    process.env.SIGHTROUTE_SHORTCUTS = '1';
+    expect(loadConfig().plugins).toContain(PLUGIN);
+    // The app reads this to decide whether to listen for a link from an intent.
+    expect(loadConfig().extra?.shortcuts).toBe(true);
+    expect(targetsEntry(loadConfig())).toBeUndefined();
+    expect(loadConfig().plugins).not.toContain('./plugins/withWidgets.cjs');
+  });
+});
+
+describe('app.config widgets flag', () => {
+  const PLUGIN = './plugins/withWidgets.cjs';
+
+  it('leaves the widgets out unless the build asks for them, so today’s profiles still sign the app', () => {
+    for (const value of [undefined, '0', 'true']) {
+      if (value === undefined) delete process.env.SIGHTROUTE_WIDGETS;
+      else process.env.SIGHTROUTE_WIDGETS = value;
+      expect(loadConfig().plugins).not.toContain(PLUGIN);
+      expect(targetsEntry(loadConfig())).toBeUndefined();
+      expect(loadConfig().extra?.widgets).toBe(false);
+    }
+  });
+
+  it('adds the App Group plugin and the widget extension target with SIGHTROUTE_WIDGETS=1', () => {
+    process.env.SIGHTROUTE_WIDGETS = '1';
+    delete process.env.APPLE_TEAM_ID;
+    expect(loadConfig().plugins).toContain(PLUGIN);
+    expect(targetsEntry(loadConfig())?.[1].root).toBe(withWidgets.TARGETS_ROOT);
+    expect(targetsEntry(loadConfig())?.[1].appleTeamId).toMatch(/^[A-Z0-9]{10}$/);
+    // The app reads this to decide whether to write the widgets' snapshot.
+    expect(loadConfig().extra?.widgets).toBe(true);
+    expect(loadConfig().plugins).not.toContain('./plugins/withShortcuts.cjs');
+  });
+
+  it('builds one extension, the widgets’, when the Live Activity is on too', () => {
+    process.env.SIGHTROUTE_WIDGETS = '1';
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = '1';
+    const config = loadConfig();
+    expect(config.plugins).toContain('./plugins/withLiveActivity.cjs');
+    expect(config.plugins).toContain(PLUGIN);
+    const targets = (config.plugins ?? []).filter(
+      (p) => Array.isArray(p) && p[0] === TARGETS_PLUGIN,
+    );
+    expect(targets).toHaveLength(1);
+    expect(targetsEntry(config)?.[1].root).toBe(withWidgets.TARGETS_ROOT);
+  });
+
+  it('never declares the App Group in the static config', () => {
+    process.env.SIGHTROUTE_WIDGETS = '1';
+    const ios = loadConfig().ios ?? {};
+    expect(JSON.stringify(ios.entitlements ?? {})).not.toMatch(/application-groups/);
+    expect(JSON.stringify(ios.infoPlist ?? {})).not.toMatch(/SightrouteAppGroup/);
+  });
+});
+
+describe('app.config with every new flag off', () => {
+  it('has exactly the plugins it had before Shortcuts and widgets existed', () => {
+    for (const key of ENV_KEYS) delete process.env[key];
+    const names = (loadConfig().plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
+    expect(names).toEqual([
+      'expo-router',
+      'expo-audio',
+      'expo-localization',
+      'expo-asset',
+      'expo-splash-screen',
+      'expo-location',
+      '@maplibre/maplibre-react-native',
+      'expo-build-properties',
+    ]);
   });
 });
