@@ -34,6 +34,8 @@ export interface SettingsData {
   avoidHighways: boolean;
   avoidFerries: boolean;
   keepAwake: boolean;
+  /** iOS: show the trip on the Lock Screen and in the Dynamic Island (a Live Activity). */
+  liveActivity: boolean;
   onboarded: boolean;
   /** Driver marker on the trip maps. */
   puckStyle: PuckStyle;
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   avoidHighways: false,
   avoidFerries: false,
   keepAwake: true,
+  liveActivity: true,
   onboarded: false,
   puckStyle: 'dot',
   showSpeedLimit: true,
@@ -122,6 +125,7 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'avoidHighways',
     'avoidFerries',
     'keepAwake',
+    'liveActivity',
     'onboarded',
   ] as const;
   for (const key of booleans) {

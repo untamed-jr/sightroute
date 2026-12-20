@@ -41,6 +41,7 @@ describe('settings store', () => {
       avoidHighways: false,
       avoidFerries: false,
       keepAwake: true,
+      liveActivity: true,
       onboarded: false,
       puckStyle: 'dot',
       showSpeedLimit: true,

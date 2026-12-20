@@ -1,6 +1,7 @@
 import { CAMERA_TYPES, type CameraType, type Units } from '@sightroute/core';
 import { router } from 'expo-router';
 import { Alert, Text } from 'react-native';
+import { LiveActivityModule } from '../../modules/live-activity';
 import { CameraDataStatusRow } from '../components/CameraDataStatusRow';
 import { Card } from '../components/Card';
 import { DrivingSettings } from '../components/DrivingSettings';
@@ -10,7 +11,9 @@ import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
+import { liveActivityStrings } from '../i18n/liveActivity';
 import { mapStrings } from '../i18n/map';
+import { isLiveActivitySupported } from '../liveActivity/session';
 import { useCameraDataStatus } from '../state/cameraData';
 import { usePlaces } from '../state/places';
 import {
@@ -36,6 +39,8 @@ export default function SettingsScreen() {
   const settings = useSettings();
   const set = (partial: Partial<SettingsData>) => settings.set(partial);
   const cameraData = useCameraDataStatus();
+  // Only builds with the Live Activity extension (iOS) offer the switch.
+  const liveActivitySupported = isLiveActivitySupported(LiveActivityModule);
 
   const toggleType = (type: CameraType, on: boolean) => {
     const next = on
@@ -186,6 +191,16 @@ export default function SettingsScreen() {
           onValueChange={(v) => set({ keepAwake: v })}
           divider
         />
+        {liveActivitySupported ? (
+          <Toggle
+            label={liveActivityStrings.setting}
+            description={liveActivityStrings.settingHint}
+            value={settings.liveActivity}
+            onValueChange={(v) => set({ liveActivity: v })}
+            divider
+            testID="setting-live-activity"
+          />
+        ) : null}
       </Card>
 
       <Card title={s.sections.cameraData} flush>

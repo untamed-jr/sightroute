@@ -4,6 +4,10 @@
 // while the phone's screens are never shown, and then nothing under `src/app` runs.
 import 'expo-router/entry';
 
+import { LiveActivityModule } from './modules/live-activity';
 import { registerCarPlay } from './src/carplay/register';
+import { endLeftoverLiveActivity } from './src/liveActivity/session';
 
 registerCarPlay();
+// No trip survives a restart of the app, so neither does its Live Activity.
+endLeftoverLiveActivity(LiveActivityModule);

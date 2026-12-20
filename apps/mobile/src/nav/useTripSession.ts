@@ -5,6 +5,7 @@ import { createRouteAlertFilter } from '../alerts/nearest';
 import { playAlertSound, prepareAlertAudio, releaseAlertAudio } from '../alerts/sounds';
 import { useCameraAlerts, type CameraAlerts } from '../alerts/useCameraAlerts';
 import { useCameraIndex } from '../data/useCameraIndex';
+import { useTripLiveActivity } from '../liveActivity/useTripLiveActivity';
 import { avoidTypesFor } from '../routing/cameraSummary';
 import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
@@ -27,7 +28,8 @@ export interface TripSession {
 
 /**
  * Runs a trip for as long as the component is mounted: location, guidance, rerouting, camera
- * alerts and their sounds, and publishes it to the trip hub for the other display.
+ * alerts and their sounds, the Live Activity, and publishes it to the trip hub for the other
+ * display.
  *
  * Used by exactly one component at a time: the phone's trip screen, or the CarPlay map for a
  * trip started in the car.
@@ -123,6 +125,9 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
     });
   }, [host, mode, nav, alert, muted, dismiss, speed]);
   useEffect(() => () => useTripHub.getState().retract(host), [host]);
+
+  // The trip on the Lock Screen and in the Dynamic Island, whichever display hosts it.
+  useTripLiveActivity(nav, alert, units);
 
   return { nav, alerts, muted, setMuted, speed, summary };
 }
