@@ -10,7 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseValhallaResponse } from '../../../packages/core/src/index';
-import { geoapifyRouteUrl } from '../src/geoapify';
+import { geoapifyRouteUrl, kmhToPostedMph } from '../src/geoapify';
 import worker, { type Env } from '../src/index';
 import { sanitizeRouteBody } from '../src/sanitize';
 import detailsFixture from './fixtures/geoapify-route-details.json';
@@ -144,13 +144,23 @@ describe('speed limit response', () => {
     ]);
   });
 
-  it('reads limits as mph when the result is in miles', async () => {
+  it('converts limits to posted mph when the result is in miles', async () => {
+    // Geoapify answers in km/h whatever `units` asks for: on I-5 (posted 70 mph) it said 113 for
+    // both units=imperial and units=metric (relay smoke test, 2026-12-20).
     const result = detailsFixture.results[0]!;
     const json = await through({
       results: [{ ...result, units: 'imperial', distance_units: 'miles', distance: 0.298 }],
     });
     const [r] = parseValhallaResponse(json);
-    expect(r!.speedLimits?.[0]).toMatchObject({ value: 40, unit: 'mph' });
+    expect(r!.speedLimits).toEqual([
+      { beginShapeIndex: 0, endShapeIndex: 3, value: 25, unit: 'mph' },
+      { beginShapeIndex: 4, endShapeIndex: 7, value: 20, unit: 'mph' },
+    ]);
+  });
+
+  it('rounds km/h to the US posted limit it came from', () => {
+    // The values Geoapify returned on I-5 and in San Francisco.
+    expect([113, 89, 80, 72, 48, 40].map(kmhToPostedMph)).toEqual([70, 55, 50, 45, 30, 25]);
   });
 
   it('leaves out missing, zero and implausible limits instead of guessing', async () => {

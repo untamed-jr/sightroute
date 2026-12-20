@@ -177,8 +177,8 @@ jobs:
           fi
 
           echo "== speed limits on a rural freeway (I-5, posted 70 mph)"
-          # Geoapify doesn't document the unit of speed_limit. Ask for the same stretch in miles and
-          # in kilometers: mph values near 70 and km/h values near 113 mean the relay reads it right.
+          # Geoapify answers in km/h whatever units asks for; the relay converts to posted mph for miles.
+          # Expect about 70 mph in miles and about 113 km/h in kilometers.
           # Kettleman City to Buttonwillow, both towns beside I-5; then the San Francisco route above.
           for u in miles kilometers; do
             body="$(jq -nc --arg u "$u" '{locations: [{lat: 36.0086, lon: -119.9618, type: "break"},

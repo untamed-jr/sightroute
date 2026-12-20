@@ -346,13 +346,21 @@ const MIN_SPEED_LIMIT = 5;
 const MAX_SPEED_LIMIT = 160;
 
 /**
+ * A km/h limit as the US mph sign it came from: OpenStreetMap stores "70 mph" as 113 km/h, and US
+ * limits are posted in steps of 5 mph, so the nearest multiple of 5 recovers the sign exactly.
+ */
+export function kmhToPostedMph(kmh: number): number {
+  return Math.round(kmh / 1.609344 / 5) * 5;
+}
+
+/**
  * Speed limits from `route_details` steps as shape-index spans, `{begin_shape_index,
  * end_shape_index, speed_limit, unit}`, merging neighbours with the same limit. A step without a
  * plausible `speed_limit` leaves a gap (unknown), never a guessed value.
  *
- * Geoapify does not document the unit of `speed_limit`. Its `max_speed` parameter is in mph with
- * `units=imperial` and km/h with `units=metric`, so the limit is read the same way: mph when the
- * result's distances are miles, km/h otherwise. Not yet checked against a live response.
+ * Geoapify does not document the unit of `speed_limit`, and it is km/h whatever `units` asks for:
+ * on I-5, posted 70 mph, it returned 113 with both units=imperial and units=metric (relay smoke
+ * test, 2026-12-20). So a result in miles gets the limit converted to mph with `kmhToPostedMph`.
  */
 function legSpeedLimits(steps: Json[], last: number, miles: boolean): Json[] {
   const unit = miles ? 'mph' : 'km/h';
@@ -375,7 +383,7 @@ function legSpeedLimits(steps: Json[], last: number, miles: boolean): Json[] {
       joinable = false;
       continue;
     }
-    const value = Math.round(limit);
+    const value = miles ? kmhToPostedMph(limit) : Math.round(limit);
     const previous = spans[spans.length - 1];
     if (joinable && previous && previous.limit === value && previous.end === begin) {
       previous.end = end;
