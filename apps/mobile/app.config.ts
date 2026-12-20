@@ -70,7 +70,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     android: {
       package: 'app.sightroute',
       adaptiveIcon: {
-        backgroundColor: '#0B0F14',
+        backgroundColor: '#0E1520',
         foregroundImage: './assets/android-icon-foreground.png',
         monochromeImage: './assets/android-icon-monochrome.png',
       },
@@ -148,5 +148,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       relayUrl: RELAY_URL,
       dataBaseUrl: DATA_BASE_URL,
       relayToken: process.env.EXPO_PUBLIC_RELAY_TOKEN ?? 'dev',
+      // Read by src/carplay/register.ts: the native module links into every iOS build.
+      carplay: CARPLAY_ENABLED,
     },
   });

@@ -55,6 +55,10 @@ describe('app.config CarPlay flag', () => {
   it('adds the CarPlay plugin with SIGHTROUTE_CARPLAY=1', () => {
     process.env.SIGHTROUTE_CARPLAY = '1';
     expect(loadConfig().plugins).toContain(CARPLAY_PLUGIN);
+    // The app reads this to decide whether to start CarPlay at all.
+    expect(loadConfig().extra?.carplay).toBe(true);
+    delete process.env.SIGHTROUTE_CARPLAY;
+    expect(loadConfig().extra?.carplay).toBe(false);
   });
 
   it('never declares a CarPlay entitlement in the static config', () => {
