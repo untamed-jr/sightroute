@@ -6,7 +6,12 @@
 export const MAX_TEXT_LENGTH = 200;
 export const MAX_BODY_BYTES = 32 * 1024;
 export const MAX_EXCLUDE_LOCATIONS = 50;
-export const MAX_LOCATIONS = 20;
+/**
+ * Most route locations: the start, up to 3 stops (core's `MAX_TRIP_STOPS`) and the destination.
+ * Geoapify takes up to 1,000 waypoints, but each pair of neighbouring waypoints costs a credit, so
+ * the relay takes no more than the app can send. Apps up to 0.3.0 always send 2.
+ */
+export const MAX_LOCATIONS = 5;
 /** Search bias: 0.01° is about 1 km. */
 export const BIAS_DECIMALS = 2;
 /** Reverse geocoding: 0.0001° is about 11 m, enough to name the tapped place. */

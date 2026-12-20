@@ -194,7 +194,9 @@ export interface RouteUrlResult {
  * `location:lat,lon|...` from `exclude_locations`, joined with `|` as Geoapify's docs show
  * (`avoid=tolls:1|ferries|location:35.234045,-80.836392`). With the app's `speed_limits: true`,
  * `details` also has `route_details` (road attributes, including speed limits), which costs
- * Geoapify one more credit per waypoint pair.
+ * Geoapify one more credit per waypoint pair. A trip's stops (intermediate `break` locations)
+ * keep Geoapify's default `stopover`, one leg each; every waypoint pair costs a credit, which is
+ * why `sanitize.ts` caps the locations at `MAX_LOCATIONS`.
  *
  * Not forwarded, because Geoapify has no equivalent: `alternates` (one route per request),
  * `heading` and the other per-waypoint options.
