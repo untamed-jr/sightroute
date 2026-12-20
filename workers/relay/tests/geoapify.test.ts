@@ -19,6 +19,7 @@ import {
   geoapifyRouteUrl,
   MAX_ROUTE_URL_LENGTH,
   NO_ROUTE_CODE,
+  roadAvoidRules,
   routingLang,
   valhallaManeuverType,
 } from '../src/geoapify';
@@ -243,6 +244,51 @@ describe('route request', () => {
     // The key and the route itself are never cut.
     expect(cut.url.searchParams.get('apiKey')).toBe(KEY);
     expect(cut.url.searchParams.get('waypoints')).toBe(full.url.searchParams.get('waypoints'));
+  });
+
+  it('adds tolls, highways and ferries to the avoid list before the excluded points', async () => {
+    await worker.fetch(
+      route({
+        ...ROUTE_BODY,
+        costing_options: { auto: { use_ferry: 0, use_tolls: 0, use_highways: 0 } },
+      }),
+      makeEnv(),
+    );
+    expect(upstreamCall().url.searchParams.get('avoid')).toBe(
+      'tolls|highways|ferries|location:37.78612,-122.40499|location:37.7881,-122.4059',
+    );
+  });
+
+  it('avoids road features without any excluded points, and only the ones set to 0', async () => {
+    const { exclude_locations: _omit, ...without } = ROUTE_BODY;
+    await worker.fetch(
+      route({ ...without, costing_options: { auto: { use_tolls: 0, use_highways: 0.5 } } }),
+      makeEnv(),
+    );
+    const p = upstreamCall().url.searchParams;
+    expect(p.getAll('avoid')).toEqual(['tolls']);
+    expect(roadAvoidRules({ auto: { use_tolls: 1, use_ferry: 0 } })).toEqual(['ferries']);
+    expect(roadAvoidRules(undefined)).toEqual([]);
+  });
+
+  it('never cuts the road-feature rules to fit the URL cap', () => {
+    const body = {
+      locations: ROUTE_BODY.locations,
+      directions_options: { units: 'miles', language: 'en-US' },
+      costing_options: { auto: { use_tolls: 0, use_highways: 0, use_ferry: 0 } },
+      exclude_locations: Array.from({ length: 30 }, (_, i) => ({ lat: 40 + i / 100, lon: -74 })),
+    };
+    const cfg = { UPSTREAM_BASE: BASE, UPSTREAM_API_KEY: KEY };
+    const full = geoapifyRouteUrl(cfg, body);
+    const cut = geoapifyRouteUrl(cfg, body, full.url.toString().length - 200);
+    expect(cut.avoidCount).toBeLessThan(30);
+    const sent = cut.url.searchParams.get('avoid')?.split('|') ?? [];
+    expect(sent.slice(0, 3)).toEqual(['tolls', 'highways', 'ferries']);
+    expect(sent).toHaveLength(3 + cut.avoidCount);
+    // Even with no room for any point, the road rules stay.
+    const none = geoapifyRouteUrl(cfg, body, 0);
+    expect(none.avoidCount).toBe(0);
+    expect(none.url.searchParams.get('avoid')).toBe('tolls|highways|ferries');
   });
 
   it('still validates the body before calling Geoapify', async () => {

@@ -463,14 +463,37 @@ describe('route', () => {
     expect(await forwarded(app)).toEqual(app);
   });
 
-  it('drops costing_options and date_time, which the app never sends', async () => {
+  it('drops date_time, which the app never sends', async () => {
     const sent = await forwarded({
       ...ROUTE_BODY,
-      costing_options: { auto: { use_highways: 0, device_id: 'abc' } },
       date_time: { type: 1, value: '2026-12-18T08:00' },
     });
-    expect(sent).not.toHaveProperty('costing_options');
     expect(sent).not.toHaveProperty('date_time');
+  });
+
+  it('keeps only the road-avoid costing options the app sends, as numbers from 0 to 1', async () => {
+    const sent = await forwarded({
+      ...ROUTE_BODY,
+      costing_options: {
+        auto: { use_tolls: 0, use_highways: 0.5, use_ferry: 0, device_id: 'abc', top_speed: 90 },
+        truck: { use_tolls: 0 },
+      },
+    });
+    expect(sent.costing_options).toEqual({
+      auto: { use_tolls: 0, use_highways: 0.5, use_ferry: 0 },
+    });
+
+    for (const costing_options of [
+      { auto: { use_tolls: '0', use_highways: -1, use_ferry: 2, extra: 0 } },
+      { auto: { use_tolls: Number.NaN } },
+      { auto: [0] },
+      { truck: { use_tolls: 0 } },
+      'tolls',
+      [{ auto: { use_tolls: 0 } }],
+    ]) {
+      const dropped = await forwarded({ ...ROUTE_BODY, costing_options });
+      expect(dropped, JSON.stringify(costing_options)).not.toHaveProperty('costing_options');
+    }
   });
 
   it('keeps id only when it is a short plain string', async () => {

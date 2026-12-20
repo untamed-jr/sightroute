@@ -137,9 +137,8 @@ function isObject(v: unknown): v is JsonObject {
 
 /**
  * Valhalla request keys the relay forwards as they are. Anything else (device info, extras) is
- * dropped; `id` and `directions_options` are checked separately. `costing_options` and
- * `date_time` are not forwarded: the app never sends them, and they would carry nested
- * client data upstream unchecked.
+ * dropped; `id`, `directions_options` and `costing_options` are checked separately. `date_time`
+ * is not forwarded: the app never sends it.
  */
 const ROUTE_KEYS = [
   'locations',
@@ -181,6 +180,29 @@ const WAYPOINT_KEYS = [
   'preferred_side',
 ] as const;
 
+/**
+ * The `auto` costing options the app sends to avoid road features (Settings → Route options).
+ * Valhalla reads each as a preference from 0 (avoid if at all possible) to 1.
+ */
+export const AVOID_COSTING_KEYS = ['use_tolls', 'use_highways', 'use_ferry'] as const;
+
+/**
+ * Rebuilds `costing_options` from the keys the app sends: `auto.use_tolls`, `auto.use_highways`
+ * and `auto.use_ferry`, each a number from 0 to 1. Every other costing, option or nested value is
+ * dropped, so no client data travels upstream inside it. `null` when nothing is left.
+ */
+function sanitizeCostingOptions(v: unknown): JsonObject | null {
+  if (!isObject(v) || !isObject(v.auto)) return null;
+  const auto: JsonObject = {};
+  for (const key of AVOID_COSTING_KEYS) {
+    const value = v.auto[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1) {
+      auto[key] = value;
+    }
+  }
+  return Object.keys(auto).length > 0 ? { auto } : null;
+}
+
 function sanitizeWaypoint(v: unknown): JsonObject {
   if (!isObject(v) || !isLat(v.lat) || !isLon(v.lon)) throw new InputError('invalid_coordinates');
   const out: JsonObject = {};
@@ -221,6 +243,8 @@ export function sanitizeRouteBody(text: string): JsonObject {
   if (typeof parsed.id === 'string' && ROUTE_ID.test(parsed.id)) out.id = parsed.id;
   const directions = sanitizeDirectionsOptions(parsed.directions_options);
   if (directions) out.directions_options = directions;
+  const costing = sanitizeCostingOptions(parsed.costing_options);
+  if (costing) out.costing_options = costing;
   out.locations = locations.map(sanitizeWaypoint);
   if (Array.isArray(exclude)) out.exclude_locations = exclude.map(sanitizeWaypoint);
   // Sightroute's own flag (not Valhalla's): ask for speed limits. Only a literal true passes.

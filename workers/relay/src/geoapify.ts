@@ -160,6 +160,25 @@ export function avoidRules(excludes: unknown): string[] {
   return rules;
 }
 
+/**
+ * Valhalla `auto` costing options to Geoapify's road-feature avoid rules. A value of 0 (what the
+ * app sends) becomes the rule at full importance; any other value is not sent.
+ */
+const ROAD_AVOIDS: ReadonlyArray<readonly [key: string, rule: string]> = [
+  ['use_tolls', 'tolls'],
+  ['use_highways', 'highways'],
+  ['use_ferry', 'ferries'],
+];
+
+/**
+ * Avoid rules for road features: `tolls`, `highways` and `ferries`, in that order, for each
+ * `costing_options.auto` option set to 0. Each one adds 1 Geoapify credit to the request.
+ */
+export function roadAvoidRules(costingOptions: unknown): string[] {
+  const auto = isObject(costingOptions) && isObject(costingOptions.auto) ? costingOptions.auto : {};
+  return ROAD_AVOIDS.filter(([key]) => auto[key] === 0).map(([, rule]) => rule);
+}
+
 export interface RouteUrlResult {
   url: URL;
   /** Avoid points sent. Fewer than requested only when the URL cap cut the list. */
@@ -169,16 +188,18 @@ export interface RouteUrlResult {
 /**
  * Builds the Geoapify routing GET for a sanitized Valhalla body:
  * `waypoints=lat,lon|lat,lon`, `mode=drive`, `format=json`, `details=instruction_details`
- * (maneuver types, street names and spoken instructions), `units`, `lang`, and
- * `avoid=location:lat,lon|...` from `exclude_locations`. With the app's `speed_limits: true`,
+ * (maneuver types, street names and spoken instructions), `units`, `lang`, and one `avoid`
+ * parameter: the road features from `costing_options` (`tolls|highways|ferries`) first, then
+ * `location:lat,lon|...` from `exclude_locations`, joined with `|` as Geoapify's docs show
+ * (`avoid=tolls:1|ferries|location:35.234045,-80.836392`). With the app's `speed_limits: true`,
  * `details` also has `route_details` (road attributes, including speed limits), which costs
  * Geoapify one more credit per waypoint pair.
  *
  * Not forwarded, because Geoapify has no equivalent: `alternates` (one route per request),
- * `heading` and the other per-waypoint options. `costing_options` never reaches here.
+ * `heading` and the other per-waypoint options.
  *
  * If the avoid list would push the URL past `maxLength`, later points are dropped and the first
- * ones the app sent are kept.
+ * ones the app sent are kept. Road-feature rules are never dropped.
  */
 export function geoapifyRouteUrl(
   cfg: UpstreamConfig,
@@ -206,11 +227,13 @@ export function geoapifyRouteUrl(
   params.set('format', 'json');
   withKey(url, cfg);
 
+  const roads = roadAvoidRules(body.costing_options);
   const rules = avoidRules(body.exclude_locations);
   let avoidCount = rules.length;
   const withAvoid = (n: number): URL => {
     const u = new URL(url);
-    if (n > 0) u.searchParams.set('avoid', rules.slice(0, n).join('|'));
+    const all = [...roads, ...rules.slice(0, n)];
+    if (all.length > 0) u.searchParams.set('avoid', all.join('|'));
     return u;
   };
   let out = withAvoid(avoidCount);
