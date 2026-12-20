@@ -106,7 +106,9 @@ CarPlayCoordinator     ◀─ commands ──  carplay/controller.ts ──▶ s
 
 Without the flag (the default) none of the three is in the build: the app has no CarPlay scene,
 iOS never offers it to the car, and it signs with a profile that lacks the entitlement. The
-CarPlay module's code is always compiled in but nothing calls it.
+CarPlay module's code is always compiled in, and its native module links into every iOS build,
+so the app also checks the flag itself: app.config.ts puts it in `extra.carplay`, and
+`src/carplay/register.ts` starts nothing unless that is `true`.
 
 **Why off by default:** a build with the entitlement fails to sign with a provisioning profile
 that does not include it, and the current profile does not.
@@ -212,6 +214,8 @@ What to check:
   permission is expected to cover an active CarPlay navigation app).
 - Voice guidance and chimes routed to the car's speakers.
 - Signing with the regenerated profile.
+- `extra.carplay` being readable when the car cold-starts the app (it gates `registerCarPlay`;
+  if it were missing, CarPlay would stay off).
 
 ## Known limits
 

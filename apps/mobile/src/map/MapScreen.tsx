@@ -50,8 +50,8 @@ interface Feed {
 }
 
 const EASE_MS = 600;
-/** How far below the pin to centre the map, as a share of its height, so the pin clears the sheet. */
-const SPOT_PIN_SHIFT = 0.3;
+/** The share of the screen the spot sheet covers; the pin is kept in the part above it. */
+const SPOT_SHEET_SHARE = 0.7;
 
 interface LatLon {
   lat: number;
@@ -129,14 +129,25 @@ export function MapScreen() {
     setSelected(null);
     setLayersOpen(false);
     setSpotAt({ report, park });
-    // Bring the pin above the sheet, which covers the lower part of the map.
-    if (view) {
-      setFollowing(false);
+    // Bring the pin above the sheet, which covers the lower part of the map. Padding is in
+    // screen space, so this holds however the map is rotated.
+    setFollowing(false);
+    cameraRef.current?.easeTo({
+      center: [report.lon, report.lat],
+      padding: { bottom: Math.round(window.height * SPOT_SHEET_SHARE) },
+      duration: EASE_MS,
+    });
+  };
+
+  const closeSpotSheet = () => {
+    if (spotAt) {
       cameraRef.current?.easeTo({
-        center: [report.lon, report.lat - SPOT_PIN_SHIFT * (view.bbox.maxLat - view.bbox.minLat)],
+        center: [spotAt.report.lon, spotAt.report.lat],
+        padding: { bottom: 0 },
         duration: EASE_MS,
       });
     }
+    setSpotAt(null);
   };
 
   const openSpotSheetFromButton = () => {
@@ -347,7 +358,7 @@ export function MapScreen() {
       {goneCamera ? (
         <GoneReportSheet camera={goneCamera} onClose={() => setGoneCamera(null)} />
       ) : spotAt ? (
-        <SpotSheet report={spotAt.report} park={spotAt.park} onClose={() => setSpotAt(null)} />
+        <SpotSheet report={spotAt.report} park={spotAt.park} onClose={closeSpotSheet} />
       ) : parkingOpen && parking ? (
         <ParkingSheet
           spot={parking}

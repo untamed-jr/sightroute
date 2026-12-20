@@ -9,8 +9,7 @@ export const reportStrings = {
     pinButton: 'Report a camera or save parking',
     pinHint: 'Opens options for the middle of the map',
     wherePin: 'A report or a parking spot goes at the pin on the map.',
-    whereSplit:
-      'A report goes at the pin in the middle of the map. “I parked here” uses your location.',
+    whereSplit: 'A report goes at the pin on the map. “I parked here” uses your location.',
     pinHintLongPress: 'You can also touch and hold the map',
     report: 'Report a camera here',
     reportHint: 'Posts a public note on OpenStreetMap',

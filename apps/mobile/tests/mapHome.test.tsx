@@ -356,12 +356,23 @@ describe('map home', () => {
     expect(lon).toBeCloseTo(-122.28, 6);
     expect(lat).toBeCloseTo(37.82, 6);
     expect(screen.getByText(reportStrings.spot.whereSplit)).toBeOnTheScreen();
+    // The map moves the pin into the part of the screen above the sheet.
+    const reveal = mockEaseTo.mock.calls.at(-1)![0] as {
+      center: [number, number];
+      padding: { bottom: number };
+    };
+    expect(reveal.center[0]).toBeCloseTo(-122.28, 6);
+    expect(reveal.center[1]).toBeCloseTo(37.82, 6);
+    expect(reveal.padding.bottom).toBeGreaterThan(852 / 2);
 
     // "I parked here" from the button still means where the phone is.
     await fireEvent.press(screen.getByTestId('spot-parked'));
     await fireEvent.press(screen.getByTestId('parking-save'));
     expect(useParking.getState().spot).toMatchObject({ lat: HOME.latitude, lon: HOME.longitude });
     expect(screen.queryByTestId('source-spot-pin')).toBeNull();
+    expect(mockEaseTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ padding: { bottom: 0 } }),
+    );
   });
 
   it('uses the held point for both a report and parking after a long press', async () => {
