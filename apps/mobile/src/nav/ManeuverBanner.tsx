@@ -27,7 +27,8 @@ export function maneuverTitle(maneuver: Maneuver): string {
 
 /**
  * The guidance banner at the top of the map: a big turn arrow, the distance to the turn and the
- * street. Made to be read in a glance, so it holds three things and nothing else.
+ * street. Made to be read in a glance, so it holds three things and nothing else. Dark navy in
+ * Daylight and navy glass in Night drive.
  */
 export function ManeuverBanner({
   maneuver,
@@ -44,12 +45,12 @@ export function ManeuverBanner({
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.accent, borderRadius: radius.md, padding: spacing.sm },
+          { backgroundColor: colors.banner, borderRadius: radius.md, padding: spacing.sm },
         ]}
         accessibilityRole="header"
         testID="maneuver-banner"
       >
-        <Text style={[typography.heading, { color: colors.onAccent }]}>
+        <Text style={[typography.heading, { color: colors.bannerText }]}>
           {placeholder ?? b.starting}
         </Text>
       </View>
@@ -65,22 +66,25 @@ export function ManeuverBanner({
 
   return (
     <View
-      style={[styles.card, { backgroundColor: colors.accent, borderRadius: radius.md }]}
+      style={[styles.card, { backgroundColor: colors.banner, borderRadius: radius.md }]}
       accessible
       accessibilityRole="header"
       accessibilityLabel={label}
       testID="maneuver-banner"
     >
       <View style={[styles.row, { padding: spacing.sm, gap: spacing.sm }]}>
-        <ManeuverIcon type={maneuver.type} color={colors.onAccent} size={56} />
+        <ManeuverIcon type={maneuver.type} color={colors.bannerText} size={56} />
         <View style={styles.text}>
           {hasDistance ? (
-            <Text style={[styles.distance, { color: colors.onAccent }]} testID="maneuver-distance">
+            <Text
+              style={[styles.distance, { color: colors.bannerText }]}
+              testID="maneuver-distance"
+            >
               {formatDistance(distanceMeters, units)}
             </Text>
           ) : null}
           <Text
-            style={[typography.heading, { color: colors.onAccent }]}
+            style={[typography.heading, { color: colors.bannerText }]}
             numberOfLines={2}
             testID="maneuver-title"
           >
@@ -96,10 +100,10 @@ export function ManeuverBanner({
             { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, gap: spacing.xs },
           ]}
         >
-          <Text style={[typography.bodyStrong, { color: colors.onAccent }]}>{b.then}</Text>
-          <ManeuverIcon type={next.type} color={colors.onAccent} size={24} />
+          <Text style={[typography.bodyStrong, { color: colors.bannerSubtext }]}>{b.then}</Text>
+          <ManeuverIcon type={next.type} color={colors.bannerSubtext} size={24} />
           <Text
-            style={[typography.bodyStrong, styles.text, { color: colors.onAccent }]}
+            style={[typography.bodyStrong, styles.text, { color: colors.bannerSubtext }]}
             numberOfLines={1}
           >
             {maneuverTitle(next)}

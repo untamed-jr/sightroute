@@ -14,6 +14,8 @@ import {
   osmEditUrl,
   selectViewport,
 } from '../src/map/cameraFeatures';
+import { cameraLayerStyles } from '../src/map/styles';
+import { colors } from '../src/theme/tokens';
 
 const HOME: LatLng = { lat: 37.7749, lon: -122.4194 };
 
@@ -147,5 +149,25 @@ describe('camera detail helpers', () => {
   it('links to the OSM editor for the camera node', () => {
     expect(osmEditUrl('osm-n17445317')).toBe('https://www.openstreetmap.org/edit?node=17445317');
     expect(osmEditUrl('other-1')).toBe('https://www.openstreetmap.org/edit');
+  });
+});
+
+describe('camera pin styles', () => {
+  it.each(['light', 'dark'] as const)('%s: pins are ringed in the pin ring color', (scheme) => {
+    const styles = cameraLayerStyles(colors[scheme], scheme);
+    expect(styles.cameraCircle?.['circle-stroke-color']).toBe(colors[scheme].pinRing);
+    expect(styles.cameraCircle?.['circle-stroke-width']).toBe(2.5);
+  });
+
+  it('glows only in Night drive', () => {
+    expect(cameraLayerStyles(colors.light, 'light').cameraGlow).toBeNull();
+    const glow = cameraLayerStyles(colors.dark, 'dark').cameraGlow;
+    expect(glow).toMatchObject({ 'circle-blur': 1, 'circle-opacity': 0.45 });
+    // In the type color, like the pin.
+    expect(JSON.stringify(glow?.['circle-color'])).toContain(colors.dark.camera.alpr);
+    // About 1.6 times the pin's radius at each zoom stop.
+    const pin = cameraLayerStyles(colors.dark, 'dark').cameraCircle?.['circle-radius'] as number[];
+    const halo = glow?.['circle-radius'] as number[];
+    for (const i of [4, 6, 8]) expect(halo[i]).toBeCloseTo(pin[i]! * 1.6, 5);
   });
 });

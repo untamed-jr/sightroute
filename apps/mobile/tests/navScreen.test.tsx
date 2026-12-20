@@ -9,6 +9,7 @@ import { drivingStrings } from '../src/i18n/driving';
 import { navStrings } from '../src/i18n/nav';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
+import { colors, radius } from '../src/theme/tokens';
 import { eastRoute, fixAt, planOf } from './navFixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -142,6 +143,30 @@ describe('navigate screen', () => {
     trip.setDriving(false);
     trip.clear();
   });
+
+  it.each(['light', 'dark'] as const)(
+    '%s: the turn banner uses the banner colors',
+    async (scheme) => {
+      useSettings.setState({ theme: scheme });
+      const trip = useTrip.getState();
+      trip.setDestination(destination);
+      trip.setPlanned(planOf(eastRoute()), true);
+
+      await render(<NavigateScreen />);
+      await settle();
+      await deliver(fixAt(1000));
+      expect(screen.getByTestId('maneuver-banner')).toHaveStyle({
+        backgroundColor: colors[scheme].banner,
+        borderRadius: radius.md,
+      });
+      expect(screen.getByTestId('maneuver-distance')).toHaveStyle({
+        color: colors[scheme].bannerText,
+      });
+      expect(screen.getByTestId('maneuver-title')).toHaveStyle({
+        color: colors[scheme].bannerText,
+      });
+    },
+  );
 
   it('route mode: banner, trip bar, and End stops everything after confirmation', async () => {
     const trip = useTrip.getState();

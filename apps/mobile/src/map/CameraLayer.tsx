@@ -18,6 +18,10 @@ import {
 } from './cameraFeatures';
 import { CAMERA_GLYPHS, CLUSTER_PROPERTIES, cameraLayerStyles } from './styles';
 
+const SHOWN = { visibility: 'visible' } as const;
+const HIDDEN = { visibility: 'none' } as const;
+const NO_GLOW = { 'circle-opacity': 0 };
+
 export interface CameraLayerProps {
   /** Cameras to show. The map clusters them at lower zooms. */
   cameras: readonly Camera[];
@@ -58,8 +62,8 @@ export function CameraLayer({
   highlightedId,
   id = 'cameras',
 }: CameraLayerProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => cameraLayerStyles(colors), [colors]);
+  const { colors, scheme } = useTheme();
+  const styles = useMemo(() => cameraLayerStyles(colors, scheme), [colors, scheme]);
 
   const byId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras]);
   const points = useMemo(() => {
@@ -129,6 +133,15 @@ export function CameraLayer({
           id={`${id}-highlight`}
           filter={['all', styles.singleFilter, ['==', ['get', 'id'], highlightedId ?? '']]}
           paint={styles.cameraHighlight}
+        />
+        {/* Always mounted, so a switch to Night drive can't add it above the pins; hidden in
+            Daylight. */}
+        <Layer
+          type="circle"
+          id={`${id}-camera-glow`}
+          filter={styles.singleFilter}
+          paint={styles.cameraGlow ?? NO_GLOW}
+          layout={styles.cameraGlow ? SHOWN : HIDDEN}
         />
         <Layer
           type="circle"

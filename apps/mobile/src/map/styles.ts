@@ -124,6 +124,8 @@ export interface CameraLayerStyles {
     paint: SymbolLayerSpecification['paint'];
   };
   cameraCircle: CircleLayerSpecification['paint'];
+  /** Night drive's soft glow under each pin, in the type color. Null in Daylight. */
+  cameraGlow: CircleLayerSpecification['paint'] | null;
   /** A halo under the camera being alerted. */
   cameraHighlight: CircleLayerSpecification['paint'];
   cameraGlyph: SymbolLayerSpecification['layout'];
@@ -133,9 +135,30 @@ export interface CameraLayerStyles {
   singleFilter: ExpressionSpecification;
 }
 
-/** Paint and layout for the camera layer, colored with the theme's camera colors. */
-export function cameraLayerStyles(colors: ThemeColors): CameraLayerStyles {
-  const markerStroke = colors.background;
+/** Pin radius by zoom: [zoom, radius] stops. */
+const PIN_RADIUS_STOPS: [number, number][] = [
+  [9, 7],
+  [13, 11],
+  [17, 14],
+];
+/** The Night drive glow reaches this far beyond the pin. */
+const GLOW_SCALE = 1.6;
+
+function radiusByZoom(scale: number): ExpressionSpecification {
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    ...PIN_RADIUS_STOPS.flatMap(([zoom, r]) => [zoom, r * scale]),
+  ] as ExpressionSpecification;
+}
+
+/**
+ * Paint and layout for the camera layer: round pins in the look's camera colors with a ring of
+ * `pinRing`, glowing in Night drive.
+ */
+export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): CameraLayerStyles {
+  const markerStroke = colors.pinRing;
   return {
     clusterFilter: CLUSTER_FILTER,
     singleFilter: SINGLE_FILTER,
@@ -158,10 +181,19 @@ export function cameraLayerStyles(colors: ThemeColors): CameraLayerStyles {
     },
     cameraCircle: {
       'circle-color': typeColor(colors, ['get', 'type']),
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 7, 13, 11, 17, 14],
+      'circle-radius': radiusByZoom(1),
       'circle-stroke-color': markerStroke,
-      'circle-stroke-width': 2,
+      'circle-stroke-width': 2.5,
     },
+    cameraGlow:
+      scheme === 'dark'
+        ? {
+            'circle-color': typeColor(colors, ['get', 'type']),
+            'circle-radius': radiusByZoom(GLOW_SCALE),
+            'circle-blur': 1,
+            'circle-opacity': 0.45,
+          }
+        : null,
     cameraHighlight: {
       'circle-color': typeColor(colors, ['get', 'type']),
       'circle-opacity': 0.35,

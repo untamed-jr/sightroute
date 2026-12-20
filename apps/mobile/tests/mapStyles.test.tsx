@@ -102,15 +102,42 @@ describe('switching light and dark on an open map', () => {
     expect(screen.getByTestId('layer-trip-cameras-camera-glyph')).toBeOnTheScreen();
   }
 
+  /** Layer test ids in drawing order (first is drawn lowest). */
+  function layerOrder(): string[] {
+    const ids: string[] = [];
+    const walk = (node: ReturnType<typeof screen.toJSON>) => {
+      if (!node) return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const id = node.props.testID as string | undefined;
+      if (id?.startsWith('layer-')) ids.push(id);
+      node.children?.forEach((c) => typeof c !== 'string' && walk(c));
+    };
+    walk(screen.toJSON());
+    return ids;
+  }
+
+  function expectGlow(visibility: 'visible' | 'none') {
+    const order = layerOrder();
+    // Directly under the pins, whichever look is showing.
+    expect(order.indexOf('layer-trip-cameras-camera-glow')).toBe(
+      order.indexOf('layer-trip-cameras-camera') - 1,
+    );
+    expect(screen.getByTestId('layer-trip-cameras-camera-glow').props.layout).toEqual({
+      visibility,
+    });
+  }
+
   it('swaps the whole map style and keeps the route and camera layers', async () => {
     useSettings.setState({ theme: 'light' });
     const view = await render(navMap('light'));
     expect(screen.getByTestId('nav-map').props.mapStyle).toBe(MAP_STYLES.light);
     expectTripLayers();
+    expectGlow('none');
 
     await act(async () => useSettings.setState({ theme: 'dark' }));
     await view.rerender(navMap('dark'));
     expect(screen.getByTestId('nav-map').props.mapStyle).toBe(MAP_STYLES.dark);
     expectTripLayers();
+    expectGlow('visible');
   });
 });
