@@ -1,0 +1,47 @@
+{
+  "box": 44,
+  "ring": 2.5,
+  "shapes": {
+    "alpr": {
+      "shape": "roundedSquare",
+      "inner": {
+        "kind": "rect",
+        "half": 12.5,
+        "rx": 3.5,
+        "rotate": 0
+      },
+      "outer": {
+        "kind": "rect",
+        "half": 15,
+        "rx": 6,
+        "rotate": 0
+      }
+    },
+    "speed": {
+      "shape": "circle",
+      "inner": {
+        "kind": "circle",
+        "r": 14
+      },
+      "outer": {
+        "kind": "circle",
+        "r": 16.5
+      }
+    },
+    "red_light": {
+      "shape": "diamond",
+      "inner": {
+        "kind": "rect",
+        "half": 11.3,
+        "rx": 3,
+        "rotate": 45
+      },
+      "outer": {
+        "kind": "rect",
+        "half": 13.8,
+        "rx": 5.5,
+        "rotate": 45
+      }
+    }
+  }
+}

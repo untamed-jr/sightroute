@@ -141,6 +141,11 @@ const light: ThemeColors = {
 
 export const colors: Record<ColorScheme, ThemeColors> = { dark, light };
 
+/** The ring around a camera type's map pin: `pinRing`, but white for red-light in both looks. */
+export function pinRingColor(c: ThemeColors, type: CameraType): string {
+  return type === 'red_light' ? palette.white : c.pinRing;
+}
+
 /** 8 pt spacing scale. */
 export const spacing = {
   xxs: 4,

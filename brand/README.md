@@ -76,6 +76,15 @@ node brand/source/build-svgs.mjs   # writes every SVG in brand/ and brand/icon/
 node scripts/render-icons.mjs      # renders apps/mobile/assets/*.png and site/assets/*.png
 ```
 
+The shape-coded camera pins (Settings → Accessibility) are app assets, not brand marks, but are made the same way:
+
+```sh
+node brand/source/build-pins.mjs        # writes brand/pins/*.svg and brand/pins/shapes.json
+node scripts/render-icons.mjs --pins    # renders apps/mobile/assets/pins/*.png at @1x, @2x, @3x
+```
+
+Plate readers are a rounded square, speed cameras a circle and red-light cameras a diamond, each in its camera colour inside the pin ring. `apps/mobile/src/map/pinShapes.ts` holds the same geometry for the in-app badges; a test checks it against `shapes.json` and the PNGs against the theme colours.
+
 `render-icons.mjs` checks its own output: exact pixel sizes, an opaque RGB iOS icon with no alpha channel, a solid Android background, and the Android foreground, monochrome and splash marks inside the safe circle. It exits non-zero if a check fails.
 
 - The mark's geometry lives in `source/mark-geometry.mjs` (shield, eye, arrow, road), in a 1024 px design space. The shapes are combined with the `polygon-clipping` package (a root devDependency, so run `npm ci` first) using the helpers in `source/geometry.mjs`.

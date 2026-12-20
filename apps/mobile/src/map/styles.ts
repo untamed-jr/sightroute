@@ -8,6 +8,7 @@ import type {
 import type { CameraType, LatLng } from '@sightroute/core';
 
 import type { ColorScheme, ThemeColors } from '../theme/tokens';
+import { PIN_SHAPES, pinImageName, pinReach } from './pinShapes';
 
 /** A MapLibre style expression (the style spec's ExpressionSpecification). */
 export type ExpressionSpecification = Extract<
@@ -75,9 +76,54 @@ export const CAMERA_GLYPH_IMAGES: Record<
   /* eslint-enable @typescript-eslint/no-require-imports */
 };
 
-/** The glyph images for MapLibre's `Images`. */
+/**
+ * Shape-coded pin bodies (Settings → Accessibility), named by `pinImageName`: the type color in
+ * its ring, as a rounded square, circle or diamond. Always registered, like the glyphs.
+ */
+export const CAMERA_PIN_IMAGES: Record<
+  string,
+  { source: number; type: CameraType; scheme: ColorScheme }
+> = {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  [pinImageName('alpr', 'light')]: {
+    source: require('../../assets/pins/alpr-light.png') as number,
+    type: 'alpr',
+    scheme: 'light',
+  },
+  [pinImageName('speed', 'light')]: {
+    source: require('../../assets/pins/speed-light.png') as number,
+    type: 'speed',
+    scheme: 'light',
+  },
+  [pinImageName('red_light', 'light')]: {
+    source: require('../../assets/pins/red_light-light.png') as number,
+    type: 'red_light',
+    scheme: 'light',
+  },
+  [pinImageName('alpr', 'dark')]: {
+    source: require('../../assets/pins/alpr-dark.png') as number,
+    type: 'alpr',
+    scheme: 'dark',
+  },
+  [pinImageName('speed', 'dark')]: {
+    source: require('../../assets/pins/speed-dark.png') as number,
+    type: 'speed',
+    scheme: 'dark',
+  },
+  [pinImageName('red_light', 'dark')]: {
+    source: require('../../assets/pins/red_light-dark.png') as number,
+    type: 'red_light',
+    scheme: 'dark',
+  },
+  /* eslint-enable @typescript-eslint/no-require-imports */
+};
+
+/** The glyph and pin images for MapLibre's `Images`. */
 export const CAMERA_GLYPH_SOURCES: Record<string, number> = Object.fromEntries(
-  Object.entries(CAMERA_GLYPH_IMAGES).map(([name, glyph]) => [name, glyph.source]),
+  Object.entries({ ...CAMERA_GLYPH_IMAGES, ...CAMERA_PIN_IMAGES }).map(([name, image]) => [
+    name,
+    image.source,
+  ]),
 );
 
 function byType(
@@ -159,6 +205,10 @@ export interface CameraLayerStyles {
     paint: SymbolLayerSpecification['paint'];
   };
   cameraCircle: CircleLayerSpecification['paint'];
+  /** Shows the round pins, or hides them when the shape-coded pins are on. */
+  cameraCircleLayout: CircleLayerSpecification['layout'];
+  /** The shape-coded pins (a symbol layer of pin images), shown only when they are on. */
+  cameraShape: SymbolLayerSpecification['layout'];
   /** Night drive's soft glow under each pin, in the type color. Null in Daylight. */
   cameraGlow: CircleLayerSpecification['paint'] | null;
   /** A halo under the camera being alerted. */
@@ -178,6 +228,27 @@ const PIN_RADIUS_STOPS: [number, number][] = [
 ];
 /** The Night drive glow reaches this far beyond the pin. */
 const GLOW_SCALE = 1.6;
+/** The round pin's ring, drawn outside its radius. */
+const PIN_STROKE = 2.5;
+
+/**
+ * Shape-coded pin icon-size by zoom: the speed (circle) image at this size covers exactly what
+ * the round pin and its ring do, and the other shapes keep the same scale.
+ */
+function shapeSizeByZoom(): ExpressionSpecification {
+  const reach = pinReach(PIN_SHAPES.speed.outer);
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    ...PIN_RADIUS_STOPS.flatMap(([zoom, r]) => [zoom, (r + PIN_STROKE) / reach]),
+  ] as ExpressionSpecification;
+}
+
+export interface CameraLayerOptions {
+  /** Settings → Accessibility → Shape-coded camera pins. */
+  shapedPins?: boolean;
+}
 
 function radiusByZoom(scale: number): ExpressionSpecification {
   return [
@@ -189,11 +260,16 @@ function radiusByZoom(scale: number): ExpressionSpecification {
 }
 
 /**
- * Paint and layout for the camera layer: round pins in the look's camera colors with a ring of
+ * Paint and layout for the camera layer: round pins (or, with `shapedPins`, a rounded square,
+ * circle or diamond per type) in the look's camera colors with a ring of
  * `pinRing` (white for red-light), a white glyph in Daylight and a dark-ink one in Night drive,
  * glowing in Night drive.
  */
-export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): CameraLayerStyles {
+export function cameraLayerStyles(
+  colors: ThemeColors,
+  scheme: ColorScheme,
+  { shapedPins = false }: CameraLayerOptions = {},
+): CameraLayerStyles {
   const markerStroke = colors.pinRing;
   // The spec's red-light pins wear a white ring in both looks.
   const pinRing: ExpressionSpecification = [
@@ -227,7 +303,15 @@ export function cameraLayerStyles(colors: ThemeColors, scheme: ColorScheme): Cam
       'circle-color': typeColor(colors, ['get', 'type']),
       'circle-radius': radiusByZoom(1),
       'circle-stroke-color': pinRing,
-      'circle-stroke-width': 2.5,
+      'circle-stroke-width': PIN_STROKE,
+    },
+    cameraCircleLayout: { visibility: shapedPins ? 'none' : 'visible' },
+    cameraShape: {
+      visibility: shapedPins ? 'visible' : 'none',
+      'icon-image': ['concat', 'pin-', ['get', 'type'], `-${scheme}`],
+      'icon-size': shapeSizeByZoom(),
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
     },
     cameraGlow:
       scheme === 'dark'

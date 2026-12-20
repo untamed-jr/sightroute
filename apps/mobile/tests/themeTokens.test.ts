@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@jest/globals';
 import type { CameraType } from '@sightroute/core';
 
-import { colors, radius, type ColorScheme, type ThemeColors } from '../src/theme/tokens';
+import { MAP_STYLES } from '../src/map/styles';
+import {
+  colors,
+  pinRingColor,
+  radius,
+  type ColorScheme,
+  type ThemeColors,
+} from '../src/theme/tokens';
 import { contrast } from './colorHelpers';
 
 const SCHEMES: ColorScheme[] = ['light', 'dark'];
@@ -68,6 +75,26 @@ describe('theme colors', () => {
       expect({ type, ok: contrast(c.pinGlyph, c.camera[type]) >= 3 }).toEqual({ type, ok: true });
     }
   });
+
+  it.each(SCHEMES)(
+    "%s: a pin's outline stands out (3:1) at its fill or at its ring's outer edge",
+    (scheme) => {
+      // Shape-coded pins are read by their silhouette: the fill against its ring, or the ring
+      // against the map's land color, must reach 3:1 (WCAG 1.4.11).
+      const land = MAP_STYLES[scheme].layers.find((l) => l.type === 'background') as {
+        paint: { 'background-color': string };
+      };
+      const c = colors[scheme];
+      for (const type of TYPES) {
+        const ring = pinRingColor(c, type);
+        const edge = Math.max(
+          contrast(c.camera[type], ring),
+          contrast(ring, land.paint['background-color']),
+        );
+        expect({ type, ok: edge >= 3 }).toEqual({ type, ok: true });
+      }
+    },
+  );
 
   it.each(SCHEMES)(
     '%s: ink on each camera color is the more legible of light and dark',
