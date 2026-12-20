@@ -1,0 +1,225 @@
+{
+  "results": [
+    {
+      "mode": "drive",
+      "waypoints": [
+        {
+          "location": [-122.40571, 37.785],
+          "original_index": 0
+        },
+        {
+          "location": [-122.40418, 37.7896],
+          "original_index": 1
+        }
+      ],
+      "units": "metric",
+      "details": ["instruction_details", "route_details"],
+      "distance": 480,
+      "distance_units": "meters",
+      "time": 81.5,
+      "toll": false,
+      "ferry": false,
+      "legs": [
+        {
+          "distance": 480,
+          "time": 81.5,
+          "steps": [
+            {
+              "from_index": 0,
+              "to_index": 1,
+              "distance": 70,
+              "time": 11.0,
+              "instruction": {
+                "text": "Drive northeast on Market Street.",
+                "type": "StartAt",
+                "transition_instruction": "Drive northeast on Market Street.",
+                "post_transition_instruction": "Continue for 100 meters.",
+                "streets": ["Market Street"]
+              },
+              "speed": 40,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "primary",
+              "name": "Market Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both",
+              "speed_limit": 40
+            },
+            {
+              "from_index": 1,
+              "to_index": 2,
+              "distance": 70,
+              "time": 11.1,
+              "speed": 40,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "primary",
+              "name": "Market Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both",
+              "speed_limit": 40
+            },
+            {
+              "from_index": 2,
+              "to_index": 3,
+              "distance": 90,
+              "time": 16.0,
+              "instruction": {
+                "text": "Turn right onto Stockton Street.",
+                "type": "Right",
+                "transition_instruction": "Turn right onto Stockton Street.",
+                "pre_transition_instruction": "Turn right onto Stockton Street.",
+                "post_transition_instruction": "Continue for 200 meters.",
+                "streets": ["Stockton Street"]
+              },
+              "speed": 40,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "secondary",
+              "name": "Stockton Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both",
+              "speed_limit": 40
+            },
+            {
+              "from_index": 3,
+              "to_index": 4,
+              "distance": 85,
+              "time": 15.4,
+              "speed": 30,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "secondary",
+              "name": "Stockton Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both"
+            },
+            {
+              "from_index": 4,
+              "to_index": 5,
+              "distance": 60,
+              "time": 10.0,
+              "instruction": {
+                "text": "Turn left onto Post Street.",
+                "type": "Left",
+                "transition_instruction": "Turn left onto Post Street.",
+                "pre_transition_instruction": "Turn left onto Post Street.",
+                "post_transition_instruction": "Continue for 200 meters.",
+                "streets": ["Post Street"]
+              },
+              "speed": 30,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "tertiary",
+              "name": "Post Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both",
+              "speed_limit": 30
+            },
+            {
+              "from_index": 5,
+              "to_index": 7,
+              "distance": 105,
+              "time": 18.0,
+              "speed": 30,
+              "surface": "paved_smooth",
+              "lane_count": 2,
+              "road_class": "tertiary",
+              "name": "Post Street",
+              "toll": false,
+              "tunnel": false,
+              "bridge": false,
+              "roundabout": false,
+              "rightside": true,
+              "traversability": "both",
+              "speed_limit": 30
+            },
+            {
+              "from_index": 7,
+              "to_index": 7,
+              "distance": 0,
+              "time": 0,
+              "instruction": {
+                "text": "Your destination is on the right.",
+                "type": "DestinationReachedRight",
+                "transition_instruction": "Your destination is on the right.",
+                "pre_transition_instruction": "Your destination is on the right."
+              }
+            }
+          ]
+        }
+      ],
+      "geometry": [
+        [
+          {
+            "lon": -122.40571,
+            "lat": 37.785
+          },
+          {
+            "lon": -122.40491,
+            "lat": 37.78562
+          },
+          {
+            "lon": -122.4042,
+            "lat": 37.78618
+          },
+          {
+            "lon": -122.40519,
+            "lat": 37.787
+          },
+          {
+            "lon": -122.40632,
+            "lat": 37.7879
+          },
+          {
+            "lon": -122.40551,
+            "lat": 37.78855
+          },
+          {
+            "lon": -122.40467,
+            "lat": 37.78921
+          },
+          {
+            "lon": -122.40418,
+            "lat": 37.7896
+          }
+        ]
+      ]
+    }
+  ],
+  "properties": {
+    "mode": "drive",
+    "waypoints": [
+      {
+        "lat": 37.785,
+        "lon": -122.40571
+      },
+      {
+        "lat": 37.7896,
+        "lon": -122.40418
+      }
+    ],
+    "units": "metric",
+    "details": ["instruction_details"]
+  }
+}

@@ -223,5 +223,7 @@ export function sanitizeRouteBody(text: string): JsonObject {
   if (directions) out.directions_options = directions;
   out.locations = locations.map(sanitizeWaypoint);
   if (Array.isArray(exclude)) out.exclude_locations = exclude.map(sanitizeWaypoint);
+  // Sightroute's own flag (not Valhalla's): ask for speed limits. Only a literal true passes.
+  if (parsed.speed_limits === true) out.speed_limits = true;
   return out;
 }
