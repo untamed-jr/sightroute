@@ -44,6 +44,8 @@ apps/mobile/                Expo SDK 58 app (React Native, expo-router)
   modules/carplay/          Local Expo module: CarPlay templates and scene (iOS)
   plugins/withCarPlay.cjs   Config plugin: CarPlay entitlement and scene, only with SIGHTROUTE_CARPLAY=1
   modules/live-activity/    Local Expo module: the trip's Live Activity, and its widget extension (iOS)
+  modules/shortcuts/        Local Expo module: Siri and Shortcuts actions (iOS)
+  modules/widgets/          Local Expo module: the widget snapshot, and the widget extension (iOS)
   plugins/withLiveActivity.cjs  Config plugin: the widget extension, only with SIGHTROUTE_LIVE_ACTIVITY=1
   index.ts                  Entry: expo-router, plus CarPlay registration for launches from the car
 packages/core/              Pure TS: geo, polyline, spatial index, direction, matching, planner,
@@ -339,14 +341,25 @@ Lock Screen and Dynamic Island show and sends only meaningful changes to Activit
 `modules/live-activity`. Updates are local: there is no push token and no server. Details, the
 owner's steps and the test checklist are in [live-activity.md](live-activity.md).
 
+## Siri, Shortcuts and widgets
+
+Off by default; built with `SIGHTROUTE_SHORTCUTS=1` and `SIGHTROUTE_WIDGETS=1`. Both come into
+the app as links (`sightroute://shortcut/…`, `sightroute://drive`), which are expo-router routes
+that work in every build; `src/shortcuts` decides what each does. An App Intent leaves its link
+for JavaScript through `modules/shortcuts`. The widget extension draws a snapshot (a camera count,
+a time, whether Home is set; no coordinates) that `src/widgets` writes to an App Group through
+`modules/widgets`. A build has at most one widget extension, which also draws the Live Activity
+when both are on. Details and the owner's steps are in
+[shortcuts-and-widgets.md](shortcuts-and-widgets.md).
+
 ## CI and automation
 
-| Workflow             | Trigger                                                                                | Does                                                                                                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml` (CI)        | push to `main`, pull requests, manual                                                  | `npm run check`; a JS bundle export for iOS and Android; on `main` and manual runs only, an Android debug build and an iOS simulator build (Xcode 27.1, with CarPlay and the Live Activity on) |
-| `camera-data.yml`    | nightly at 07:17 UTC, manual                                                           | Calls `pages.yml` so the dataset is rebuilt and published                                                                                                                                      |
-| `pages.yml` (Pages)  | push to `main` touching `site/`, `tools/camera-data/`, `dataset.ts`, manual, or called | Builds the dataset from OpenStreetMap (falling back to the bundled snapshot), then deploys the site and data to GitHub Pages                                                                   |
-| `relay-smoke.yml`    | manual                                                                                 | Calls the deployed relay like the app does (routes, no-route, autocomplete, reverse, places) and checks the answers parse; prints summaries only                                               |
-| `relay-deploy.yml`   | manual                                                                                 | Typecheck and test the relay, then `wrangler deploy` (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`)                                                                                |
-| `release-please.yml` | push to `main`, manual                                                                 | Release PR, tags, GitHub Releases                                                                                                                                                              |
-| `eas-build.yml`      | manual                                                                                 | Android on EAS cloud; iOS on GitHub's `xcode-27` runner with `eas build --local`                                                                                                               |
+| Workflow             | Trigger                                                                                | Does                                                                                                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` (CI)        | push to `main`, pull requests, manual                                                  | `npm run check`; a JS bundle export for iOS and Android; on `main` and manual runs only, an Android debug build and an iOS simulator build (Xcode 27.1, with CarPlay, the Live Activity, Shortcuts and the widgets on) |
+| `camera-data.yml`    | nightly at 07:17 UTC, manual                                                           | Calls `pages.yml` so the dataset is rebuilt and published                                                                                                                                                              |
+| `pages.yml` (Pages)  | push to `main` touching `site/`, `tools/camera-data/`, `dataset.ts`, manual, or called | Builds the dataset from OpenStreetMap (falling back to the bundled snapshot), then deploys the site and data to GitHub Pages                                                                                           |
+| `relay-smoke.yml`    | manual                                                                                 | Calls the deployed relay like the app does (routes, no-route, autocomplete, reverse, places) and checks the answers parse; prints summaries only                                                                       |
+| `relay-deploy.yml`   | manual                                                                                 | Typecheck and test the relay, then `wrangler deploy` (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`)                                                                                                        |
+| `release-please.yml` | push to `main`, manual                                                                 | Release PR, tags, GitHub Releases                                                                                                                                                                                      |
+| `eas-build.yml`      | manual                                                                                 | Android on EAS cloud; iOS on GitHub's `xcode-27` runner with `eas build --local`                                                                                                                                       |

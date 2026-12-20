@@ -2,17 +2,13 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// The widget extension holds one thing: the trip's Live Activity.
-@main
-struct SightrouteLiveActivityBundle: WidgetBundle {
-  var body: some Widget {
-    TripLiveActivity()
-  }
-}
-
 /// The trip on the Lock Screen and in the Dynamic Island: the next maneuver, the arrival time
 /// and time left, and a camera warning while one is near. Drawn with system fonts, colours and
 /// SF Symbols only.
+///
+/// This file is in two extensions and must be identical in both: `LiveActivity` (a build with
+/// only the Live Activity) and `Widgets` (a build with the widgets, whose one extension draws
+/// the Live Activity too). `tests/widgetsPlugin.test.ts` checks it.
 struct TripLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: SightrouteTripAttributes.self) { context in

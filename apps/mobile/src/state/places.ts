@@ -43,6 +43,13 @@ export function sanitizePlaces(stored: unknown): Partial<PlacesData> {
   return out;
 }
 
+/**
+ * Whether the first read of stored places has finished, successfully or not (zustand's own
+ * `hasHydrated()` stays false if storage throws). A link that opens the app must wait for it:
+ * before then Home and Work look unset.
+ */
+const useHydrationStatus = create<{ settled: boolean }>(() => ({ settled: false }));
+
 export const usePlaces = create<PlacesState>()(
   persist(
     (setState) => ({
@@ -63,6 +70,12 @@ export const usePlaces = create<PlacesState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ recents, home, work }): PlacesData => ({ recents, home, work }),
       merge: (persisted, current) => ({ ...current, ...sanitizePlaces(persisted) }),
+      onRehydrateStorage: () => () => useHydrationStatus.setState({ settled: true }),
     },
   ),
 );
+
+/** True once stored places have been read (or reading failed and there are none). */
+export function usePlacesHydrated(): boolean {
+  return useHydrationStatus((s) => s.settled);
+}

@@ -16,10 +16,12 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default,
 );
+const mockParams: { privacy?: string } = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
     router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
+    useLocalSearchParams: () => mockParams,
     // The screen is always focused in these tests.
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   };
@@ -105,6 +107,7 @@ const retry = jest.fn();
 describe('route preview screen', () => {
   beforeEach(() => {
     useSettings.getState().resetAll();
+    delete mockParams.privacy;
     useTrip.getState().clear();
     useTrip.getState().setDestination(DEST);
     mockPlan.mockReset();
@@ -146,6 +149,16 @@ describe('route preview screen', () => {
 
     await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
     expect(useSettings.getState().privacyRouteDefault).toBe(true);
+  });
+
+  it('starts with Privacy route on when a shortcut asked for it, without changing the saved choice', async () => {
+    useSettings.getState().set({ privacyRouteDefault: false });
+    mockParams.privacy = '1';
+    mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry }));
+    await render(<RoutePreviewScreen />);
+    expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+    expect(screen.getByRole('switch', { name: t.privacyRoute })).toBeChecked();
+    expect(useSettings.getState().privacyRouteDefault).toBe(false);
   });
 
   it('draws the camera types Map layers shows, and counts the ones that alert', async () => {

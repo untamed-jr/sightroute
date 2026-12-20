@@ -148,13 +148,19 @@ jobs:
       - run: npm ci
       # With CarPlay on, so the CarPlay scene delegate (added to the app target by
       # plugins/withCarPlay.cjs) is compiled too. The CarPlay module itself is always built.
-      # With the Live Activity on, so its widget extension target (added by
-      # plugins/withLiveActivity.cjs) is generated and compiled too.
+      # With Siri and Shortcuts on, so the App Intents (added to the app target by
+      # plugins/withShortcuts.cjs) are compiled too.
+      # With the widgets and the Live Activity on, so the one widget extension target that draws
+      # both (modules/widgets/targets/Widgets, added by plugins/withExtensionTargets.cjs) is
+      # generated and compiled too. The Live Activity's own target (used when the widgets are
+      # off) has the same Swift files plus a three-line bundle, and is not built here.
       - run: npx expo prebuild --platform ios
         working-directory: apps/mobile
         env:
           SIGHTROUTE_CARPLAY: '1'
           SIGHTROUTE_LIVE_ACTIVITY: '1'
+          SIGHTROUTE_SHORTCUTS: '1'
+          SIGHTROUTE_WIDGETS: '1'
       - name: Build for the simulator
         working-directory: apps/mobile/ios
         run: |
@@ -166,14 +172,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || status=$?
           # Every compiler error, then warnings from the app's own Swift, then the end of the log.
           grep -E "error:|\*\* BUILD" "$log" | sort -u | head -n 200 || true
-          grep -E "(modules/(carplay|fold-posture|live-activity)|CarPlaySceneDelegate).*warning:" "$log" \
+          grep -E "(modules/(carplay|fold-posture|live-activity|shortcuts|widgets)|CarPlaySceneDelegate|SightrouteAppShortcuts).*warning:" "$log" \
             | sort -u | head -n 100 || true
           tail -n 60 "$log"
-          # A build that skipped the Live Activity extension would prove nothing about it.
+          # A build that skipped the widget extension or the App Intents would prove nothing
+          # about them.
           if [ "$status" -eq 0 ]; then
-            for built in TripLiveActivity.swift LiveActivity.appex; do
+            for built in TripLiveActivity.swift NearbyWidget.swift Widgets.appex SightrouteAppShortcuts.swift; do
               if ! grep -q "$built" "$log"; then
-                echo "::error::The build log never mentions $built: the Live Activity extension was not built."
+                echo "::error::The build log never mentions $built: the widget extension or the App Intents were not built."
                 status=1
               fi
             done

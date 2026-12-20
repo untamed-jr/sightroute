@@ -31,6 +31,14 @@ on:
         description: Build iOS with the Live Activity (needs a provisioning profile for app.sightroute.LiveActivity, see docs/live-activity.md)
         type: boolean
         default: false
+      shortcuts:
+        description: Build iOS with Siri and Shortcuts actions (no signing change, see docs/shortcuts-and-widgets.md)
+        type: boolean
+        default: false
+      widgets:
+        description: Build iOS with Home Screen and Lock Screen widgets (needs the App Group and a profile for app.sightroute.Widgets, see docs/shortcuts-and-widgets.md)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -162,6 +170,10 @@ jobs:
           # Likewise the Live Activity and the repository variable SIGHTROUTE_LIVE_ACTIVITY
           # (docs/live-activity.md).
           LIVE_ACTIVITY: ${{ (inputs.live_activity || vars.SIGHTROUTE_LIVE_ACTIVITY == '1') && '1' || '0' }}
+          # Likewise Siri and Shortcuts, and the widgets, with the repository variables
+          # SIGHTROUTE_SHORTCUTS and SIGHTROUTE_WIDGETS (docs/shortcuts-and-widgets.md).
+          SHORTCUTS: ${{ (inputs.shortcuts || vars.SIGHTROUTE_SHORTCUTS == '1') && '1' || '0' }}
+          WIDGETS: ${{ (inputs.widgets || vars.SIGHTROUTE_WIDGETS == '1') && '1' || '0' }}
           EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ runner.temp }}/eas-artifacts
         run: |
           # The app has no default relay address: without one, search and routing are off.
@@ -178,6 +190,14 @@ jobs:
           if [ "$LIVE_ACTIVITY" = "1" ]; then
             export SIGHTROUTE_LIVE_ACTIVITY=1
             echo "Building with the Live Activity"
+          fi
+          if [ "$SHORTCUTS" = "1" ]; then
+            export SIGHTROUTE_SHORTCUTS=1
+            echo "Building with Siri and Shortcuts"
+          fi
+          if [ "$WIDGETS" = "1" ]; then
+            export SIGHTROUTE_WIDGETS=1
+            echo "Building with the widgets"
           fi
           mkdir -p "$EAS_LOCAL_BUILD_ARTIFACTS_DIR"
           eas build --local --platform ios --profile "$PROFILE" --non-interactive \

@@ -1,5 +1,5 @@
 import { MAX_TRIP_STOPS, type Place, type PlannedRoutes, type ScoredRoute } from '@sightroute/core';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -195,11 +195,21 @@ export default function RoutePreviewScreen() {
   // trip after it ends) nothing of that trip is kept.
   useEffect(() => () => useTrip.getState().clear(), []);
 
+  // `/route?privacy=1`: asked for by name ("Privacy route home"), so the switch starts on
+  // whatever was last chosen. The saved choice changes only if the driver flips the switch.
+  const params = useLocalSearchParams<{ privacy?: string }>();
+
   if (!destination) return null;
-  return <RoutePreview destination={destination} />;
+  return <RoutePreview destination={destination} privacyAsked={params.privacy === '1'} />;
 }
 
-function RoutePreview({ destination }: { destination: Place }) {
+function RoutePreview({
+  destination,
+  privacyAsked,
+}: {
+  destination: Place;
+  privacyAsked: boolean;
+}) {
   const { colors, radius, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -218,7 +228,9 @@ function RoutePreview({ destination }: { destination: Place }) {
     [avoidTolls, avoidHighways, avoidFerries],
   );
   // Starts from the last choice made here (or in Settings), and remembers a new one.
-  const [privacy, setPrivacy] = useState(() => useSettings.getState().privacyRouteDefault);
+  const [privacy, setPrivacy] = useState(
+    () => privacyAsked || useSettings.getState().privacyRouteDefault,
+  );
   // "Compare with Privacy route" with the switch off: plans the Privacy route for this preview
   // only. The switch and the saved default stay as they are; any use of the switch ends it.
   const [compare, setCompare] = useState(false);
