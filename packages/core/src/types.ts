@@ -65,6 +65,19 @@ export interface SpeedLimitSpan {
   unit: SpeedUnit;
 }
 
+/**
+ * One leg of a route with stops: from the start (or the stop before) to the next stop (or the
+ * destination). `endShapeIndex` indexes into `Route.shape`, where the leg's stop is.
+ */
+export interface RouteLeg {
+  endShapeIndex: number;
+  distanceMeters: number;
+  durationSeconds: number;
+}
+
+/** The most stops a trip can have before its destination. */
+export const MAX_TRIP_STOPS = 3;
+
 export interface Route {
   id: string;
   shape: LatLng[];
@@ -77,6 +90,11 @@ export interface Route {
    * route was planned without them or the provider knows none.
    */
   speedLimits?: SpeedLimitSpan[];
+  /**
+   * The legs of a route with stops, in order; the last ends at the destination. Absent on a
+   * route with a single leg (no stops).
+   */
+  legs?: RouteLeg[];
 }
 
 /** Road features a route can avoid, set in Settings → Route options. */
@@ -93,7 +111,16 @@ export interface RouteRequest {
    */
   originHeading?: number;
   destination: LatLng;
+  /**
+   * Places to pass through on the way, shaping the route without splitting it into legs. Not
+   * used by the app; kept for the Valhalla contract.
+   */
   via?: LatLng[];
+  /**
+   * Stops to make before the destination, in order (at most `MAX_TRIP_STOPS`). Each one ends a
+   * leg of the route (`Route.legs`). Routes with stops come one per request: no alternates.
+   */
+  stops?: LatLng[];
   excludeLocations?: LatLng[];
   /**
    * Road features to avoid. Routers treat these as strong preferences: with no other road, the

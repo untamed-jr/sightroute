@@ -147,6 +147,10 @@ function shapeKey(r: Route): string {
  *    "fastest" is the fastest route of the first response.
  * 4. Recommends the fewest cameras, ties broken by duration (privacy), or the fastest route.
  *
+ * A trip with stops (`req.stops`) is planned the same way, as one multi-leg route: every request,
+ * avoidance rounds included, carries the stops, and cameras are counted and excluded along all of
+ * its legs. Routers give no alternates for such routes, so each round returns one route.
+ *
  * Only a failure of the first request propagates (or `NoRouteError` if it returns nothing). A
  * failing avoidance round is retried once after `retryDelayMs`, except when the router answered
  * (`NoRouteError`, `ValhallaError`) or the service is rate limiting (HTTP 429: it asks for a

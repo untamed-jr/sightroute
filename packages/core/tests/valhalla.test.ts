@@ -98,6 +98,31 @@ describe('buildValhallaRequest', () => {
     expect(body).not.toHaveProperty('alternates');
   });
 
+  it('sends stops as break locations between origin and destination, without alternates', () => {
+    const body = buildValhallaRequest({
+      origin: { lat: 1, lon: 1 },
+      stops: [
+        { lat: 2, lon: 2 },
+        { lat: 2.5, lon: 2.5 },
+      ],
+      destination: { lat: 3, lon: 3 },
+      alternates: 2,
+    });
+    expect(body.locations).toEqual([
+      { lat: 1, lon: 1, type: 'break' },
+      { lat: 2, lon: 2, type: 'break' },
+      { lat: 2.5, lon: 2.5, type: 'break' },
+      { lat: 3, lon: 3, type: 'break' },
+    ]);
+    expect(body).not.toHaveProperty('alternates');
+  });
+
+  it('builds the same body as before when the stop list is empty', () => {
+    const plain = { origin: { lat: 1, lon: 1 }, destination: { lat: 3, lon: 3 }, alternates: 2 };
+    expect(buildValhallaRequest({ ...plain, stops: [] })).toEqual(buildValhallaRequest(plain));
+    expect(buildValhallaRequest(plain).alternates).toBe(2);
+  });
+
   it('asks Valhalla to avoid tolls, highways and ferries through auto costing options', () => {
     const o = { lat: 1, lon: 2 };
     expect(
@@ -279,6 +304,48 @@ describe('parseValhallaResponse', () => {
       ['arrive', 3, 3],
     ]);
     expect(route!.maneuvers[0]!.lengthMeters).toBeCloseTo(100, 9);
+    // One leg per stop: where each ends on the shape, and its own distance and time.
+    expect(route!.legs).toHaveLength(2);
+    expect(route!.legs![0]).toMatchObject({ endShapeIndex: 1, durationSeconds: 20 });
+    expect(route!.legs![0]!.distanceMeters).toBeCloseTo(100, 9);
+    expect(route!.legs![1]).toMatchObject({ endShapeIndex: 3, durationSeconds: 30 });
+    expect(route!.legs![1]!.distanceMeters).toBeCloseTo(200, 9);
+  });
+
+  it('reads leg distance and time from the leg summary when there is one', () => {
+    const shape = encodePolyline([
+      { lat: 40, lon: -75 },
+      { lat: 40.001, lon: -75 },
+    ]);
+    const leg = (time: number) => ({
+      shape,
+      summary: { length: 0.5, time },
+      maneuvers: [
+        {
+          type: 1,
+          instruction: '',
+          time: 1,
+          length: 0.1,
+          begin_shape_index: 0,
+          end_shape_index: 1,
+        },
+        { type: 4, instruction: '', time: 0, length: 0, begin_shape_index: 1, end_shape_index: 1 },
+      ],
+    });
+    const [route] = parseValhallaResponse({
+      trip: { units: 'kilometers', summary: { length: 1, time: 90 }, legs: [leg(40), leg(50)] },
+    });
+    expect(route!.legs!.map((l) => [l.endShapeIndex, l.distanceMeters, l.durationSeconds])).toEqual(
+      [
+        [1, 500, 40],
+        [2, 500, 50],
+      ],
+    );
+  });
+
+  it('leaves legs out of a route with a single leg', () => {
+    const [route] = parseValhallaResponse(fixture);
+    expect(route).not.toHaveProperty('legs');
   });
 
   it('parses a cross-country route whose shape has hundreds of thousands of points', () => {

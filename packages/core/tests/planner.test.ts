@@ -578,3 +578,47 @@ describe('planRoutes', () => {
     expect(plan.unavoidableCount).toBe(0);
   });
 });
+
+describe('planRoutes with stops', () => {
+  const stop = destinationPoint(O, 0, 1000);
+  const withStop: RouteRequest = { ...req, stops: [stop] };
+  /** `lane`, split into two legs at its midpoint (the stop). */
+  const twoLegs = (id: string, east: number, durationSeconds: number): Route => ({
+    ...lane(id, east, durationSeconds),
+    legs: [
+      { endShapeIndex: 10, distanceMeters: 1000, durationSeconds: durationSeconds / 2 },
+      { endShapeIndex: 20, distanceMeters: 1000, durationSeconds: durationSeconds / 2 },
+    ],
+  });
+
+  it('keeps the stops on every request, avoidance rounds included', async () => {
+    const cam = camOn('c2', 0, 1500); // on the second leg, after the stop
+    const index = new CameraIndex([cam]);
+    const provider = fakeProvider((_, call) =>
+      call === 0 ? [twoLegs('fast', 0, 600)] : [twoLegs('free', 300, 650)],
+    );
+    const plan = await planRoutes(provider, withStop, index, {
+      privacy: true,
+      avoidTypes: ['alpr'],
+    });
+    expect(provider.calls).toHaveLength(2);
+    for (const call of provider.calls) expect(call.stops).toEqual([stop]);
+    expect(excludes(provider.calls[1]!, cam)).toBe(true);
+    const rec = plan.routes.find((r) => r.id === plan.recommendedId)!;
+    expect(rec.summary).toBe('free');
+    expect(rec.legs).toHaveLength(2);
+    expect(plan.baselineCameraCount).toBe(1);
+    expect(plan.avoidedCount).toBe(1);
+  });
+
+  it('counts cameras on every leg of the trip', async () => {
+    const index = new CameraIndex([camOn('a', 0, 500), camOn('b', 0, 1500)]);
+    const provider = fakeProvider(() => [twoLegs('only', 0, 600)]);
+    const plan = await planRoutes(provider, withStop, index, {
+      privacy: false,
+      avoidTypes: ['alpr'],
+    });
+    expect(plan.routes[0]!.cameraCount).toBe(2);
+    expect(plan.routes[0]!.hits.map((h) => h.camera.id)).toEqual(['a', 'b']);
+  });
+});

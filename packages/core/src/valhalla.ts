@@ -5,6 +5,7 @@ import type {
   ManeuverType,
   RoadAvoid,
   Route,
+  RouteLeg,
   RouteRequest,
   SpeedLimitSpan,
   SpeedUnit,
@@ -65,8 +66,9 @@ const AVOID_COSTING: Record<RoadAvoid, string> = {
 
 /**
  * Builds a Valhalla `/route` request body. Units and language are sent top-level (current Valhalla)
- * and in `directions_options` (older deployments, and what the relay reads for Geoapify). `alternates` is omitted on multipoint routes, which
- * Valhalla doesn't support. A valid `originHeading` goes on the origin as `heading` with
+ * and in `directions_options` (older deployments, and what the relay reads for Geoapify). `via`
+ * points go in as `type: "via"` (no new leg), then `stops` as `type: "break"` (one leg each).
+ * `alternates` is omitted on multipoint routes, which Valhalla doesn't support. A valid `originHeading` goes on the origin as `heading` with
  * {@link ORIGIN_HEADING_TOLERANCE}. Each road feature in `avoid` becomes
  * `costing_options.auto.use_tolls` / `use_highways` / `use_ferry` set to 0 (Valhalla's "avoid if
  * at all possible"); with nothing to avoid, `costing_options` is left out.
@@ -74,6 +76,7 @@ const AVOID_COSTING: Record<RoadAvoid, string> = {
 export function buildValhallaRequest(req: RouteRequest): Record<string, unknown> {
   const units = req.units === 'metric' ? 'kilometers' : 'miles';
   const via = req.via ?? [];
+  const stops = req.stops ?? [];
   const heading = validHeading(req.originHeading);
   const origin: Record<string, unknown> = { ...trim6(req.origin), type: 'break' };
   if (heading !== null) {
@@ -84,6 +87,7 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
     locations: [
       origin,
       ...via.map((p) => ({ ...trim6(p), type: 'via' })),
+      ...stops.map((p) => ({ ...trim6(p), type: 'break' })),
       { ...trim6(req.destination), type: 'break' },
     ],
     costing: 'auto',
@@ -92,7 +96,7 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
     directions_options: { units, language: 'en-US' },
     id: 'sightroute',
   };
-  if (req.alternates && req.alternates > 0 && via.length === 0) {
+  if (req.alternates && req.alternates > 0 && via.length === 0 && stops.length === 0) {
     body.alternates = Math.floor(req.alternates);
   }
   if (req.excludeLocations && req.excludeLocations.length > 0) {
@@ -251,6 +255,7 @@ function parseTrip(trip: unknown, id: string): Route {
   const shape: LatLng[] = [];
   const maneuvers: Maneuver[] = [];
   const speedLimits: SpeedLimitSpan[] = [];
+  const legs: RouteLeg[] = [];
 
   for (const leg of trip.legs) {
     if (!isObject(leg) || typeof leg.shape !== 'string' || !Array.isArray(leg.maneuvers)) {
@@ -270,6 +275,8 @@ function parseTrip(trip: unknown, id: string): Route {
       const prev = speedLimits[speedLimits.length - 1];
       if (!prev || span.beginShapeIndex >= prev.endShapeIndex) speedLimits.push(span);
     }
+    let legLength = 0;
+    let legTime = 0;
     for (const m of leg.maneuvers) {
       if (!isObject(m)) throw new TypeError(INVALID);
       const maneuver: Maneuver = {
@@ -291,7 +298,19 @@ function parseTrip(trip: unknown, id: string): Route {
         throw new TypeError(INVALID);
       }
       maneuvers.push(maneuver);
+      legLength += maneuver.lengthMeters;
+      legTime += maneuver.timeSeconds;
     }
+    // The leg's own summary when it has one; otherwise its maneuvers add up to it.
+    const summary = isObject(leg.summary) ? leg.summary : {};
+    const length = summary.length;
+    const time = summary.time;
+    legs.push({
+      endShapeIndex: shape.length - 1,
+      distanceMeters:
+        typeof length === 'number' && Number.isFinite(length) ? length * factor : legLength,
+      durationSeconds: typeof time === 'number' && Number.isFinite(time) ? time : legTime,
+    });
   }
   if (shape.length === 0) throw new TypeError(INVALID);
 
@@ -304,6 +323,7 @@ function parseTrip(trip: unknown, id: string): Route {
     summary: summarize(maneuvers),
   };
   if (speedLimits.length > 0) route.speedLimits = speedLimits;
+  if (legs.length > 1) route.legs = legs;
   return route;
 }
 
