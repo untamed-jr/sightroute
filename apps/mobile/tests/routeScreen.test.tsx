@@ -64,9 +64,24 @@ jest.mock('../src/data/useCameraIndex', () => {
 });
 
 const mockPlan = jest.fn<(dest: Place | undefined, privacy: boolean) => PlannedRoutesState>();
-jest.mock('../src/routing/usePlannedRoutes', () => ({
-  usePlannedRoutes: (dest: Place | undefined, privacy: boolean) => mockPlan(dest, privacy),
-}));
+/** The rest of each call: the stops and whether planning is enabled. */
+const mockPlanRest = jest.fn<(stops: readonly Place[], enabled: boolean) => void>();
+jest.mock('../src/routing/usePlannedRoutes', () => {
+  const { stopsKey } = jest.requireActual<typeof import('../src/state/trip')>('../src/state/trip');
+  return {
+    usePlannedRoutes: (
+      dest: Place | undefined,
+      privacy: boolean,
+      _deps: unknown,
+      stops: readonly Place[] = [],
+      enabled = true,
+    ) => {
+      mockPlanRest(stops, enabled);
+      // Planned for the stops asked for, unless a test says otherwise.
+      return { stopsKey: stopsKey(stops), ...mockPlan(dest, privacy) };
+    },
+  };
+});
 
 const t = routingStrings.route;
 const DEST: Place = {
@@ -111,6 +126,7 @@ describe('route preview screen', () => {
     useTrip.getState().clear();
     useTrip.getState().setDestination(DEST);
     mockPlan.mockReset();
+    mockPlanRest.mockReset();
     retry.mockReset();
     jest.mocked(router.push).mockClear();
     jest.mocked(router.replace).mockClear();
@@ -389,6 +405,18 @@ describe('route preview screen', () => {
       expect(screen.getByText(c.samePrivacy)).toBeOnTheScreen();
       expect(screen.queryByTestId('compare-privacy')).toBeNull();
     });
+  });
+
+  it('plans nothing while the trip is being driven, as each stop reached changes the stops', async () => {
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas', lat: 0.5, lon: 0.5 };
+    useTrip.getState().addStop(gas);
+    mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry }));
+    await render(<RoutePreviewScreen />);
+    expect(mockPlanRest).toHaveBeenLastCalledWith([gas], true);
+
+    await act(async () => useTrip.getState().setNavigating(true));
+    await act(async () => useTrip.getState().reachStop());
+    expect(mockPlanRest).toHaveBeenLastCalledWith([], false);
   });
 
   it('goes back when opened without a destination', async () => {

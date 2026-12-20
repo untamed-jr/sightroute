@@ -133,6 +133,56 @@ describe('usePlannedRoutes', () => {
     ]);
   });
 
+  it('plans nothing while disabled, and keeps what it had', async () => {
+    const { provider, route } = fakeProvider(async () => [FAST]);
+    const d = deps(provider);
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas, Town', lat: 0.001, lon: 0.005 };
+    const { result, rerender } = await renderHook(
+      ({ stops, enabled }: { stops: Place[]; enabled: boolean }) =>
+        usePlannedRoutes(DEST, false, d, stops, enabled),
+      { initialProps: { stops: [gas], enabled: true } },
+    );
+    await waitFor(() => expect(result.current.data?.recommendedId).toBe('fast'));
+    expect(route).toHaveBeenCalledTimes(1);
+
+    // A trip being driven drops each stop it reaches; the hidden preview must not plan again.
+    await rerender({ stops: [gas], enabled: false });
+    await rerender({ stops: [], enabled: false });
+    await act(async () => undefined);
+    expect(route).toHaveBeenCalledTimes(1);
+
+    await rerender({ stops: [], enabled: true });
+    await waitFor(() => expect(route).toHaveBeenCalledTimes(2));
+  });
+
+  it('never returns a plan made for other stops', async () => {
+    const { provider } = fakeProvider(async () => [FAST]);
+    const d = deps(provider);
+    const gas: Place = { id: 'gas', name: 'Gas', label: 'Gas, Town', lat: 0.001, lon: 0.005 };
+    const seen: Array<{ data?: unknown; key?: string; stops: string }> = [];
+    const { result, rerender } = await renderHook(
+      ({ stops }: { stops: Place[] }) => {
+        const state = usePlannedRoutes(DEST, false, d, stops);
+        seen.push({ data: state.data, key: state.stopsKey, stops: stops.map((s) => s.id).join() });
+        return state;
+      },
+      { initialProps: { stops: [] as Place[] } },
+    );
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.stopsKey).toBe('');
+    seen.length = 0;
+    await rerender({ stops: [gas] });
+    // Not even for the one render before the new plan starts.
+    const withGas = seen.filter((s) => s.stops === 'gas');
+    expect(withGas.length).toBeGreaterThan(0);
+    for (const s of withGas) {
+      if (s.data !== undefined) expect(s.key).toBe('gas@0.001,0.005');
+    }
+    expect(withGas[0]!.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.stopsKey).toBe('gas@0.001,0.005');
+  });
+
   it('sends no stops on a trip without them', async () => {
     const { provider, route } = fakeProvider();
     const d = deps(provider);

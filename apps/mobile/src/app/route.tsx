@@ -245,12 +245,15 @@ function RoutePreview({
   // switch on or when the driver asks to compare.
   const planPrivacy = privacy || compare;
   const stops = useTrip((s) => s.stops);
+  // The preview stays mounted under a trip being driven, and each stop reached changes the
+  // stops: plan nothing then, or every stop would cost a full plan nobody sees.
+  const navigating = useTrip((s) => s.navigating);
   const {
     data: planned,
     error,
     loading,
     retry,
-  } = usePlannedRoutes(destination, planPrivacy, undefined, stops);
+  } = usePlannedRoutes(destination, planPrivacy, undefined, stops, !navigating);
 
   // While the Privacy route for a comparison is found, keep the fastest plan on screen.
   const fastestPlan = useRef<PlannedRoutes | undefined>(undefined);

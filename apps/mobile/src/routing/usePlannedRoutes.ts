@@ -12,6 +12,11 @@ export interface PlannedRoutesState {
   data?: PlannedRoutes;
   error?: PlanError;
   loading: boolean;
+  /**
+   * The stops (`stopsKey`) that `data` or `error` was planned for. Always the stops passed in
+   * when set: a plan made for other stops is never returned.
+   */
+  stopsKey?: string;
   /** Plans again from scratch (a fresh location fix, no cached plans). */
   retry: () => void;
 }
@@ -28,6 +33,8 @@ interface PlanState {
   data?: PlannedRoutes;
   error?: PlanError;
   loading: boolean;
+  /** The stops `data` or `error` belongs to. */
+  stopsKey?: string;
 }
 
 const NO_STOPS: readonly Place[] = [];
@@ -43,12 +50,18 @@ const NO_STOPS: readonly Place[] = [];
  *
  * Waits while the camera dataset is still loading, so camera counts are never shown as zero by
  * mistake. If the dataset failed to load, plans without cameras.
+ *
+ * With `enabled` false nothing is planned and the last result is kept: the route preview stays
+ * mounted under a trip being driven, whose stops change as each is reached, and must not spend
+ * relay credits on plans nobody sees. A plan for stops other than `stops` is never returned, not
+ * even for the one render between a change of stops and the new plan starting.
  */
 export function usePlannedRoutes(
   destination: Place | undefined,
   privacy: boolean,
   deps: PlannerDeps = {},
   stops: readonly Place[] = NO_STOPS,
+  enabled = true,
 ): PlannedRoutesState {
   const camera = useCameraIndex();
   const units = useSettings((s) => s.units);
@@ -80,6 +93,7 @@ export function usePlannedRoutes(
   stopList.current = stops;
 
   useEffect(() => {
+    if (!enabled) return;
     if (destLat === undefined || destLon === undefined) {
       setState({ loading: false });
       return;
@@ -96,7 +110,7 @@ export function usePlannedRoutes(
     const key = `${destId}|${destLat},${destLon}|${stopKey}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}`;
     const cached = cache.current.get(key);
     if (cached) {
-      setState({ data: cached, loading: false });
+      setState({ data: cached, loading: false, stopsKey: stopKey });
       return;
     }
 
@@ -120,11 +134,11 @@ export function usePlannedRoutes(
       });
       if (!active || controller.signal.aborted) return;
       if (result.error) {
-        setState({ error: result.error, loading: false });
+        setState({ error: result.error, loading: false, stopsKey: stopKey });
         return;
       }
       cache.current.set(key, result.data);
-      setState({ data: result.data, loading: false });
+      setState({ data: result.data, loading: false, stopsKey: stopKey });
     };
     void run();
 
@@ -147,6 +161,7 @@ export function usePlannedRoutes(
     index,
     indexLoading,
     attempt,
+    enabled,
   ]);
 
   const retry = useCallback(() => {
@@ -154,5 +169,9 @@ export function usePlannedRoutes(
     setAttempt((n) => n + 1);
   }, []);
 
+  // Planned for other stops (they changed this render, or while disabled): not this trip's plan.
+  if (state.stopsKey !== undefined && state.stopsKey !== stopKey) {
+    return { loading: enabled, retry };
+  }
   return { ...state, retry };
 }
