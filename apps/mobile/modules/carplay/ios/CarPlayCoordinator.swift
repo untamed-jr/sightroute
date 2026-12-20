@@ -649,4 +649,5 @@ final class CarPlayMapViewController: UIViewController {
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     CarPlayCoordinator.shared.mapViewDidLayout(size: view.bounds.size, insets: view.safeAreaInsets)
-  }}
+  }
+}
