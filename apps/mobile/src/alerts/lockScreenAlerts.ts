@@ -16,8 +16,9 @@ import { notificationStrings } from '../i18n/notifications';
 export const CAMERA_ALERT_INTERRUPTION = 'active' as const;
 
 /** The camera alert's own notification, so a passed camera's can be taken off the Lock Screen. */
+const CAMERA_ID_PREFIX = 'camera:';
 function notificationId(cameraId: string): string {
-  return `camera:${cameraId}`;
+  return `${CAMERA_ID_PREFIX}${cameraId}`;
 }
 
 /**
@@ -99,7 +100,10 @@ export function postCameraNotification(
   units: Units,
   sound: boolean,
 ): boolean {
-  if (!lockScreenAlertsSupported() || AppState.currentState === 'active') return false;
+  // Only in the background (the app off screen, or the phone locked). `inactive` is the app still
+  // on screen under Control Center, a call banner or the app switcher, where the card, chime and
+  // voice alert as usual; a notification then would come too, or be lost behind the overlay.
+  if (!lockScreenAlertsSupported() || AppState.currentState !== 'background') return false;
   const Notifications = notifications();
   if (!Notifications) return false;
   ensureForegroundHandler(Notifications);
@@ -116,6 +120,29 @@ export function dismissCameraNotification(cameraId: string): void {
   notifications()
     ?.dismissNotificationAsync(notificationId(cameraId))
     .catch(() => undefined);
+}
+
+/**
+ * Takes away the camera notifications a previous run left on the Lock Screen and the watch: a
+ * passed camera's notification is dismissed during the trip, but nothing does that once the app
+ * has been killed. Called at launch, like `endLeftoverLiveActivity`. iPhone only, and only when
+ * the module is linked; reads what is shown, which needs no permission, and asks for none.
+ * Leaves every other notification alone. Never rejects.
+ */
+export async function dismissLeftoverCameraNotifications(): Promise<void> {
+  const Notifications = notifications();
+  if (!Notifications) return;
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    for (const n of shown) {
+      const id = n.request.identifier;
+      if (id.startsWith(CAMERA_ID_PREFIX)) {
+        Notifications.dismissNotificationAsync(id).catch(() => undefined);
+      }
+    }
+  } catch {
+    // Not linked in this build, or nothing to read: nothing to take away.
+  }
 }
 
 /**

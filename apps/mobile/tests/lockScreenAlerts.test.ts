@@ -7,6 +7,7 @@ import {
   CAMERA_ALERT_INTERRUPTION,
   cameraNotificationContent,
   dismissCameraNotification,
+  dismissLeftoverCameraNotifications,
   lockScreenAlertsSupported,
   postCameraNotification,
   requestLockScreenAlertPermission,
@@ -17,6 +18,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   dismissNotificationAsync: jest.fn(async () => undefined),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
   getPermissionsAsync: jest.fn(async () => ({ granted: false })),
   getDevicePushTokenAsync: jest.fn(),
@@ -69,8 +71,14 @@ describe('Lock Screen and Apple Watch camera alerts', () => {
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
+  it('post nothing while the app is inactive, still on screen under Control Center or a call', () => {
+    appState('inactive');
+    expect(postCameraNotification(camera, 480, 'imperial', true)).toBe(false);
+    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
   it('post a local notification at once in the background or on a locked phone', () => {
-    for (const state of ['background', 'inactive'] as const) {
+    for (const state of ['background'] as const) {
       jest.clearAllMocks();
       appState(state);
       expect(postCameraNotification(camera, 480, 'imperial', true)).toBe(true);
@@ -123,6 +131,28 @@ describe('Lock Screen and Apple Watch camera alerts', () => {
   it('take the notification of a passed camera off the Lock Screen', () => {
     dismissCameraNotification('osm-n7');
     expect(N.dismissNotificationAsync).toHaveBeenCalledWith('camera:osm-n7');
+  });
+
+  it('take the camera notifications a killed app left behind off the Lock Screen at launch', async () => {
+    const presented = (identifier: string) => ({ request: { identifier } });
+    N.getPresentedNotificationsAsync.mockResolvedValueOnce([
+      presented('camera:osm-n7'),
+      presented('something-else'),
+      presented('camera:osm-n8'),
+    ] as never);
+    await dismissLeftoverCameraNotifications();
+    expect(N.dismissNotificationAsync.mock.calls).toEqual([['camera:osm-n7'], ['camera:osm-n8']]);
+    // Reading what is shown needs no permission, and none is asked for.
+    expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('leave notifications alone at launch off iPhone, and never throw', async () => {
+    N.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('not linked'));
+    await expect(dismissLeftoverCameraNotifications()).resolves.toBeUndefined();
+    Platform.OS = 'android';
+    await dismissLeftoverCameraNotifications();
+    expect(N.getPresentedNotificationsAsync).toHaveBeenCalledTimes(1);
+    expect(N.dismissNotificationAsync).not.toHaveBeenCalled();
   });
 
   it('ask for permission to alert and sound, nothing more', async () => {

@@ -41,9 +41,9 @@ export interface CameraAlertDeps {
   haptic(kind: 'warning' | 'light'): void;
   /**
    * Posts the alert as a local notification for the Lock Screen and Apple Watch. Does nothing
-   * while the app is on screen.
+   * while the app is on screen. Returns whether one was posted.
    */
-  notify(camera: Camera, distanceMeters: number, units: Units, sound: boolean): void;
+  notify(camera: Camera, distanceMeters: number, units: Units, sound: boolean): boolean;
   /** Takes a camera's notification away. */
   clearNotification(cameraId: string): void;
   now(): number;
@@ -61,9 +61,7 @@ const defaultDeps: CameraAlertDeps = {
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     done.catch(() => undefined);
   },
-  notify: (camera, distanceMeters, units, sound) => {
-    postCameraNotification(camera, distanceMeters, units, sound);
-  },
+  notify: postCameraNotification,
   clearNotification: dismissCameraNotification,
   now: Date.now,
 };
@@ -258,14 +256,24 @@ export function useCameraAlerts(
 
       if (approach) {
         const camera = approach;
-        const playChime = s.alertSound && !isMuted;
-        if (playChime) d.playSound('chime');
+        const sound = s.alertSound && !isMuted;
+        // The same one alert per camera, on the Lock Screen and the watch (only with the app in
+        // the background). It sounds as the chime would: not with Sound off or the trip muted.
+        let posted = false;
+        if (s.alertNotifications) {
+          const t = map.get(camera.id);
+          posted = d.notify(camera, t?.distance ?? 0, s.units, sound);
+          notified.current.add(camera.id);
+        }
+        // A posted notification already makes its sound: the chime would play over it. The voice
+        // is the alert itself, not a second sound, so it still speaks, after either one.
+        if (sound && !posted) d.playSound('chime');
         if (s.alertVoice && !isMuted) {
           const now = d.now();
           d.say({
             priority: 'camera',
             key: `camera:${camera.id}`,
-            notBefore: playChime ? now + SOUND_DURATION_MS.chime + AFTER_CHIME_MS : undefined,
+            notBefore: sound ? now + SOUND_DURATION_MS.chime + AFTER_CHIME_MS : undefined,
             expiresAt: now + VOICE_LINE_TTL_MS,
             // Passed or forgotten before its turn came: say nothing.
             isStale: () => !tracked.current.has(camera.id),
@@ -279,13 +287,6 @@ export function useCameraAlerts(
           });
         }
         if (s.alertHaptics) d.haptic('warning');
-        // The same one alert per camera, on the Lock Screen and the watch. Muting the trip
-        // makes it silent, as it does the chime.
-        if (s.alertNotifications) {
-          const t = map.get(camera.id);
-          d.notify(camera, t?.distance ?? 0, s.units, !isMuted);
-          notified.current.add(camera.id);
-        }
       } else if (reminder) {
         if (s.alertSound && !isMuted) d.playSound('soft');
         if (s.alertHaptics) d.haptic('light');

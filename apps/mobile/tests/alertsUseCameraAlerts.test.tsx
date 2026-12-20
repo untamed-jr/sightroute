@@ -71,7 +71,7 @@ function harness() {
     }),
     silence: jest.fn(),
     haptic: jest.fn(),
-    notify: jest.fn(),
+    notify: jest.fn<CameraAlertDeps['notify']>(() => false),
     clearNotification: jest.fn(),
     now: () => 1000,
   } satisfies CameraAlertDeps;
@@ -208,6 +208,37 @@ describe('useCameraAlerts', () => {
       h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
       await act(async () => result.current.handleFix(fixAt(0)));
       expect(h.deps.notify).toHaveBeenCalledWith(expect.anything(), 400, 'imperial', false);
+    });
+
+    it('is silent when alert sounds are turned off', async () => {
+      const h = harness();
+      const quiet = { ...on, alertSound: false };
+      const { result } = await renderHook(() => useCameraAlerts(h.index, quiet, { deps: h.deps }));
+      h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.notify).toHaveBeenCalledWith(expect.anything(), 400, 'imperial', false);
+    });
+
+    it('plays no chime over a notification that sounds, and the voice still follows', async () => {
+      const h = harness();
+      h.deps.notify.mockReturnValue(true);
+      const { result } = await renderHook(() => useCameraAlerts(h.index, on, { deps: h.deps }));
+      h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.notify).toHaveBeenCalledTimes(1);
+      expect(h.deps.playSound).not.toHaveBeenCalled();
+      expect(h.deps.say).toHaveBeenCalledTimes(1);
+      // After the notification's sound, as it would be after the chime.
+      expect(h.said[0]!.notBefore).toBeGreaterThan(1000);
+    });
+
+    it('plays the chime when no notification was posted (the app on screen)', async () => {
+      const h = harness();
+      h.deps.notify.mockReturnValue(false);
+      const { result } = await renderHook(() => useCameraAlerts(h.index, on, { deps: h.deps }));
+      h.emit({ kind: 'approach', camera: cam('c1', 400), distanceMeters: 400 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      expect(h.deps.playSound).toHaveBeenCalledWith('chime');
     });
 
     it('takes a camera’s notification away when the card gives up on it, too', async () => {
