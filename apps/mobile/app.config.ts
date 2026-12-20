@@ -29,6 +29,17 @@ const withoutBackgroundFetch: ConfigPlugin = (cfg) =>
  */
 const CARPLAY_ENABLED = process.env.SIGHTROUTE_CARPLAY === '1';
 
+/**
+ * The trip's Live Activity (Lock Screen and Dynamic Island) is built in only when
+ * `SIGHTROUTE_LIVE_ACTIVITY=1`. The flag adds a widget extension, a second bundle
+ * (`app.sightroute.LiveActivity`) that fails to sign until EAS has a provisioning profile for
+ * it. Off by default until that profile exists (docs/live-activity.md).
+ */
+const LIVE_ACTIVITY_ENABLED = process.env.SIGHTROUTE_LIVE_ACTIVITY === '1';
+// The Apple team the app and its extension are signed for (also in eas.json; not a secret).
+// APPLE_TEAM_ID overrides it for a fork that builds under its own Apple account.
+const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || '33T57SC7TM';
+
 // The project on expo.dev, owned by the sightroute organization. EAS_PROJECT_ID overrides it
 // for a fork that builds under its own Expo account.
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || '00832563-e4f9-4717-92fe-c7fba3a1d3c6';
@@ -125,6 +136,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ['expo-build-properties', { ios: { deploymentTarget: '16.4' } }],
       // Entitlement, CarPlay scene and scene delegate, all or nothing.
       ...(CARPLAY_ENABLED ? ['./plugins/withCarPlay.cjs'] : []),
+      // NSSupportsLiveActivities and the widget extension target, both or neither.
+      ...(LIVE_ACTIVITY_ENABLED
+        ? [['./plugins/withLiveActivity.cjs', { appleTeamId: APPLE_TEAM_ID }] as [string, object]]
+        : []),
     ],
     experiments: { typedRoutes: true },
     extra: {

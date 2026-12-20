@@ -5,6 +5,8 @@ const ENV_KEYS = [
   'EXPO_PUBLIC_RELAY_URL',
   'EXPO_PUBLIC_RELAY_TOKEN',
   'SIGHTROUTE_CARPLAY',
+  'SIGHTROUTE_LIVE_ACTIVITY',
+  'APPLE_TEAM_ID',
 ] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 
@@ -71,5 +73,44 @@ describe('app.config splash screen', () => {
       backgroundColor: '#FFFFFF',
       dark: { backgroundColor: '#0E1520' },
     });
+  });
+});
+
+describe('app.config Live Activity flag', () => {
+  const PLUGIN = './plugins/withLiveActivity.cjs';
+  const entry = (config: ExpoConfig) =>
+    (config.plugins ?? []).find((p) => Array.isArray(p) && p[0] === PLUGIN) as
+      [string, { appleTeamId: string }] | undefined;
+
+  it('leaves the Live Activity out unless the build asks for it, so builds have one target to sign', () => {
+    delete process.env.SIGHTROUTE_LIVE_ACTIVITY;
+    expect(entry(loadConfig())).toBeUndefined();
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = '0';
+    expect(entry(loadConfig())).toBeUndefined();
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = 'true';
+    expect(entry(loadConfig())).toBeUndefined();
+  });
+
+  it('adds the Live Activity plugin with SIGHTROUTE_LIVE_ACTIVITY=1', () => {
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = '1';
+    delete process.env.APPLE_TEAM_ID;
+    expect(entry(loadConfig())?.[1].appleTeamId).toMatch(/^[A-Z0-9]{10}$/);
+    process.env.APPLE_TEAM_ID = 'FORKTEAM01';
+    expect(entry(loadConfig())?.[1].appleTeamId).toBe('FORKTEAM01');
+  });
+
+  it('is independent of the CarPlay flag', () => {
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = '1';
+    delete process.env.SIGHTROUTE_CARPLAY;
+    const plugins = loadConfig().plugins ?? [];
+    expect(plugins).not.toContain('./plugins/withCarPlay.cjs');
+    expect(entry(loadConfig())).toBeDefined();
+  });
+
+  it('never declares Live Activity support or an app group in the static config', () => {
+    process.env.SIGHTROUTE_LIVE_ACTIVITY = '1';
+    const ios = loadConfig().ios ?? {};
+    expect(JSON.stringify(ios.infoPlist ?? {})).not.toMatch(/NSSupportsLiveActivities/);
+    expect(JSON.stringify(ios.entitlements ?? {})).not.toMatch(/application-groups/);
   });
 });

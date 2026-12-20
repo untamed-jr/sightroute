@@ -1,0 +1,8 @@
+{
+  "type": "widget",
+  "name": "LiveActivity",
+  "displayName": "Sightroute",
+  "bundleIdentifier": ".LiveActivity",
+  "deploymentTarget": "16.4",
+  "frameworks": ["ActivityKit"]
+}
