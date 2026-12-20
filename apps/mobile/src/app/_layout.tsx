@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
+import { useShortcutLinks } from '../shortcuts/useShortcutLinks';
 import { useSettings, useSettingsHydrated } from '../state/settings';
 import { FONT_SOURCES } from '../theme/fonts';
 import { useTheme } from '../theme/useTheme';
@@ -51,6 +52,9 @@ export default function RootLayout() {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
 
+  // Siri and Shortcuts hand their link over here once the screens exist.
+  useShortcutLinks(ready);
+
   if (!ready) return null;
 
   return (
@@ -77,6 +81,9 @@ export default function RootLayout() {
                 <Stack.Screen name="search" />
                 <Stack.Screen name="route" />
                 <Stack.Screen name="navigate" />
+                {/* Links from Siri, Shortcuts and the widgets: they act, then move on. */}
+                <Stack.Screen name="drive" options={{ animation: 'none' }} />
+                <Stack.Screen name="shortcut/[action]" options={{ animation: 'none' }} />
               </Stack.Protected>
             </Stack>
           </BottomSheetModalProvider>
