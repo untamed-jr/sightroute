@@ -119,11 +119,11 @@ const flush = async () => {
 function setup(overrides: Partial<CarPlayControllerDeps> = {}, state: CarPlayState = CAR) {
   const car = fakeNative(state);
   const route = eastRoute('east', 2000);
-  const planTrip = jest.fn(async (): Promise<PlanTripResult> => ({
+  const planTrip = jest.fn<CarPlayControllerDeps['planTrip']>(async () => ({
     data: planOf(route),
     origin: { lat: 0, lon: 0 },
   }));
-  const searchPlaces = jest.fn(async () => [LIBRARY]);
+  const searchPlaces = jest.fn<CarPlayControllerDeps['searchPlaces']>(async () => [LIBRARY]);
   const controller = createCarPlayController({
     native: car.native,
     searchPlaces,
