@@ -14,6 +14,8 @@
 import {
   geoapifyGeocodeToPelias,
   geoapifyGeocodeUrl,
+  geoapifyPlacesToPelias,
+  geoapifyPlacesUrl,
   geoapifyRouteErrorCode,
   geoapifyRouteToValhalla,
   geoapifyRouteUrl,
@@ -22,6 +24,7 @@ import { checkRateLimit } from './ratelimit';
 import {
   forwardGeocodeParams,
   InputError,
+  placesParams,
   readBodyText,
   reverseGeocodeParams,
   sanitizeRouteBody,
@@ -58,6 +61,7 @@ const ROUTES: Record<string, Route> = {
   '/v1/autocomplete': { method: 'GET', auth: true, handle: geocoder('autocomplete') },
   '/v1/search': { method: 'GET', auth: true, handle: geocoder('search') },
   '/v1/reverse': { method: 'GET', auth: true, handle: geocoder('reverse') },
+  '/v1/places': { method: 'GET', auth: true, handle: handlePlaces },
 };
 
 /**
@@ -149,6 +153,18 @@ function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
         return errorResponse('upstream_unavailable', 502);
     }
   };
+}
+
+/**
+ * Category search near a point (the search screen's quick chips). Geoapify only: Pelias has no
+ * category search the passthrough could use, so `valhalla` mode answers 502 without calling out.
+ */
+async function handlePlaces(request: Request, env: Env): Promise<Response> {
+  const params = placesParams(new URL(request.url).searchParams);
+  if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
+  const category = params.get('category') ?? '';
+  const result = await callUpstream(geoapifyPlacesUrl(env, params));
+  return fromUpstream(translated(result, (body) => geoapifyPlacesToPelias(body, category)));
 }
 
 async function handleRequest(request: Request, env: Env): Promise<Response> {

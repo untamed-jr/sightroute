@@ -16,17 +16,21 @@ import {
 } from '../../../packages/core/src/index';
 import {
   AVOID_DECIMALS,
+  GEOAPIFY_PLACE_CATEGORIES,
   geoapifyRouteUrl,
   MAX_ROUTE_URL_LENGTH,
   NO_ROUTE_CODE,
+  PLACES_LIMIT,
+  PLACES_RADIUS_METERS,
   roadAvoidRules,
   routingLang,
   valhallaManeuverType,
 } from '../src/geoapify';
 import worker, { type Env } from '../src/index';
 import { encodePolyline } from '../src/polyline';
-import { MAX_EXCLUDE_LOCATIONS } from '../src/sanitize';
+import { MAX_EXCLUDE_LOCATIONS, PLACE_CATEGORIES } from '../src/sanitize';
 import autocompleteFixture from './fixtures/geoapify-autocomplete.json';
+import placesFixture from './fixtures/geoapify-places.json';
 import reverseFixture from './fixtures/geoapify-reverse.json';
 import routeFixture from './fixtures/geoapify-route.json';
 
@@ -737,5 +741,146 @@ describe('geocoding', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ results: [] }));
     const junk = await worker.fetch(req('/v1/search?text=x'), makeEnv());
     expect(junk.status).toBe(502);
+  });
+});
+
+describe('places (category search)', () => {
+  beforeEach(() => {
+    fetchMock.mockImplementation(async () => jsonResponse(placesFixture));
+  });
+
+  it('sends the mapped categories, a circle and proximity around the rounded point, and a limit of 20', async () => {
+    const res = await worker.fetch(
+      req('/v1/places?category=gas&lat=37.774929&lon=-122.419416&apiKey=attacker&limit=500'),
+      makeEnv(),
+    );
+    expect(res.status).toBe(200);
+    const { url, init, headers } = upstreamCall();
+    expect(url.origin + url.pathname).toBe('https://api.geoapify.com/v2/places');
+    expect(init.method).toBe('GET');
+    expect([...headers.keys()]).toEqual(['accept']);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      categories: 'service.vehicle.fuel',
+      filter: `circle:-122.42,37.77,${PLACES_RADIUS_METERS}`,
+      bias: 'proximity:-122.42,37.77',
+      limit: '20',
+      lang: 'en',
+      apiKey: KEY,
+    });
+    // One credit per 20 places: never ask for more.
+    expect(PLACES_LIMIT).toBe(20);
+  });
+
+  it('maps every app category to Geoapify categories', async () => {
+    expect(Object.keys(GEOAPIFY_PLACE_CATEGORIES).sort()).toEqual([...PLACE_CATEGORIES].sort());
+    const sent: Record<string, string | null> = {};
+    for (const category of PLACE_CATEGORIES) {
+      fetchMock.mockClear();
+      await worker.fetch(req(`/v1/places?category=${category}&lat=40.7&lon=-74`), makeEnv());
+      sent[category] = upstreamCall().url.searchParams.get('categories');
+    }
+    expect(sent).toEqual({
+      gas: 'service.vehicle.fuel',
+      food: 'catering.restaurant,catering.fast_food',
+      coffee: 'catering.cafe',
+      ev_charging: 'service.vehicle.charging_station',
+      parking: 'parking.cars',
+      groceries: 'commercial.supermarket',
+    });
+  });
+
+  it('returns US places only, as Pelias-like features core parses, tagged with the category', async () => {
+    const res = await worker.fetch(req('/v1/places?category=gas&lat=37.77&lon=-122.42'), makeEnv());
+    const body = (await res.json()) as { features: Array<{ properties: Record<string, unknown> }> };
+    expect(body.features).toHaveLength(2);
+    // Raw OSM tags, contact details and Geoapify's distance from the rounded point are dropped.
+    for (const f of body.features) {
+      expect(Object.keys(f.properties).sort()).toEqual(['category', 'gid', 'label', 'name']);
+    }
+    expect(parsePeliasFeatures(body)).toEqual([
+      {
+        id: '51a8c64b3789a65ec059f4fdd478e9e24240f00103f9015c5c7d0b00000000',
+        name: 'Shell',
+        label: 'Shell, 1298 Mission Street, San Francisco, CA 94103',
+        lat: 37.7765,
+        lon: -122.4155,
+        category: 'gas',
+      },
+      {
+        id: '51e3c798bb96a65ec059c5feb27bbbe14240f00103f901b168dd3a00000000',
+        name: '500 Valencia Street',
+        label: '500 Valencia Street, San Francisco, CA 94110',
+        lat: 37.7651,
+        lon: -122.4218,
+        category: 'gas',
+      },
+    ]);
+  });
+
+  it('refuses an unknown category or a missing point without calling Geoapify', async () => {
+    const bad = [
+      '/v1/places?lat=37.77&lon=-122.42',
+      '/v1/places?category=service.vehicle.fuel&lat=37.77&lon=-122.42',
+      '/v1/places?category=GAS&lat=37.77&lon=-122.42',
+      '/v1/places?category=gas',
+      '/v1/places?category=gas&lat=37.77',
+      '/v1/places?category=gas&lat=91&lon=0',
+      '/v1/places?category=gas&lat=x&lon=0',
+    ];
+    const codes: string[] = [];
+    for (const path of bad) {
+      const res = await worker.fetch(req(path), makeEnv());
+      expect(res.status, path).toBe(400);
+      codes.push(((await res.json()) as { error: string }).error);
+    }
+    expect(codes).toEqual([
+      'invalid_category',
+      'invalid_category',
+      'invalid_category',
+      'invalid_coordinates',
+      'invalid_coordinates',
+      'invalid_coordinates',
+      'invalid_coordinates',
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('needs the app token and counts against the rate limit, like search', async () => {
+    const path = '/v1/places?category=gas&lat=37.77&lon=-122.42';
+    expect((await worker.fetch(new Request(`${ORIGIN}${path}`), makeEnv())).status).toBe(401);
+    const limited = await worker.fetch(
+      req(path),
+      makeEnv({ RL: { limit: async () => ({ success: false }) } } as Partial<Env>),
+    );
+    expect(limited.status).toBe(429);
+    const post = await worker.fetch(req(path, { method: 'POST' }), makeEnv());
+    expect(post.status).toBe(405);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('maps Geoapify failures to 502 or upstream_rejected, never echoing the key', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 500, message: KEY }, 500));
+    const down = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    expect(down.status).toBe(502);
+    expect(await down.text()).not.toContain(KEY);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 400, message: KEY }, 400));
+    const rejected = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: 'upstream_rejected' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ nope: true }));
+    const junk = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    expect(junk.status).toBe(502);
+  });
+
+  it('answers 502 in valhalla mode, which has no category search, without calling out', async () => {
+    const res = await worker.fetch(
+      req('/v1/places?category=gas&lat=37.77&lon=-122.42'),
+      makeEnv({ PROVIDER: 'valhalla' }),
+    );
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'upstream_unavailable' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

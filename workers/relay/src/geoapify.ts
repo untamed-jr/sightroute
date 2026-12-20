@@ -13,6 +13,7 @@
  */
 
 import { encodePolyline, type Point } from './polyline';
+import type { PlaceCategory } from './sanitize';
 import type { UpstreamConfig, UpstreamResult } from './upstream';
 
 export type GeoapifyGeocodeEndpoint = 'autocomplete' | 'search' | 'reverse';
@@ -631,5 +632,80 @@ export function geoapifyGeocodeToPelias(body: string): UpstreamResult {
   }
   if (!isObject(data) || !Array.isArray(data.features)) return { kind: 'unavailable' };
   const features = data.features.map(peliasFeature).filter((f): f is Json => f !== null);
+  return { kind: 'ok', body: JSON.stringify({ type: 'FeatureCollection', features }) };
+}
+
+// --- Places (category search) ------------------------------------------------------------------
+
+/**
+ * Results per category search. Geoapify charges 1 credit per 20 places returned, so 20 keeps a
+ * search at 1 credit.
+ */
+export const PLACES_LIMIT = 20;
+
+/** Search radius around the (rounded) point. Wide enough for gas or EV charging off a highway. */
+export const PLACES_RADIUS_METERS = 10_000;
+
+/**
+ * The app's place categories to Geoapify Places categories (all in the Places API OpenAPI spec's
+ * `PlaceCategory` enum, Dec 2026). Categories are hierarchical, so a parent includes its children
+ * (`catering.cafe` includes coffee shops).
+ */
+export const GEOAPIFY_PLACE_CATEGORIES: Record<PlaceCategory, string> = {
+  gas: 'service.vehicle.fuel',
+  food: 'catering.restaurant,catering.fast_food',
+  coffee: 'catering.cafe',
+  ev_charging: 'service.vehicle.charging_station',
+  parking: 'parking.cars',
+  groceries: 'commercial.supermarket',
+};
+
+/**
+ * The Geoapify Places GET for a category search, from the parameters `placesParams` already
+ * checked and rounded: `categories` from {@link GEOAPIFY_PLACE_CATEGORIES},
+ * `filter=circle:lon,lat,radius` ({@link PLACES_RADIUS_METERS}), `bias=proximity:lon,lat` (nearest
+ * first), `limit` ({@link PLACES_LIMIT}) and `lang=en`. The Places API has no reliable country
+ * filter yet (its docs mark `countrycode` "coming soon"), so the US restriction is applied to the
+ * answer in {@link geoapifyPlacesToPelias}.
+ */
+export function geoapifyPlacesUrl(cfg: UpstreamConfig, checked: URLSearchParams): URL {
+  const url = new URL(`${trimSlash(cfg.UPSTREAM_BASE)}/v2/places`);
+  const out = url.searchParams;
+  const category = checked.get('category') as PlaceCategory;
+  const lat = checked.get('lat') ?? '';
+  const lon = checked.get('lon') ?? '';
+  out.set('categories', GEOAPIFY_PLACE_CATEGORIES[category]);
+  out.set('filter', `circle:${lon},${lat},${PLACES_RADIUS_METERS}`);
+  out.set('bias', `proximity:${lon},${lat}`);
+  out.set('limit', String(PLACES_LIMIT));
+  out.set('lang', 'en');
+  return withKey(url, cfg);
+}
+
+/**
+ * Turns a Geoapify Places answer into the Pelias-like FeatureCollection core reads, like
+ * {@link geoapifyGeocodeToPelias}, keeping only places in the US (`country_code` "us") and
+ * tagging each with the app's `category`. Everything else (raw OSM tags, contact details, the
+ * distance from the rounded point) is dropped; the app measures distance on the phone.
+ */
+export function geoapifyPlacesToPelias(body: string, category: string): UpstreamResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(body) as unknown;
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  if (!isObject(data) || !Array.isArray(data.features)) return { kind: 'unavailable' };
+  const features = data.features
+    .filter(
+      (f) =>
+        isObject(f) &&
+        isObject(f.properties) &&
+        typeof f.properties.country_code === 'string' &&
+        f.properties.country_code.toLowerCase() === COUNTRY_CODE,
+    )
+    .map(peliasFeature)
+    .filter((f): f is Json => f !== null)
+    .map((f) => ({ ...f, properties: { ...(f.properties as Json), category: [category] } }));
   return { kind: 'ok', body: JSON.stringify({ type: 'FeatureCollection', features }) };
 }

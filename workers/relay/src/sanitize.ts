@@ -20,6 +20,7 @@ export type InputErrorCode =
   | 'missing_text'
   | 'text_too_long'
   | 'too_many_exclusions'
+  | 'invalid_category'
   | 'body_too_large';
 
 export class InputError extends Error {
@@ -94,6 +95,41 @@ export function reverseGeocodeParams(params: URLSearchParams): URLSearchParams {
   out.set('point.lat', String(roundTo(point.lat, REVERSE_DECIMALS)));
   out.set('point.lon', String(roundTo(point.lon, REVERSE_DECIMALS)));
   out.set('boundary.country', COUNTRY);
+  return out;
+}
+
+/**
+ * Place categories the app offers as quick chips on the search screen. The relay maps each to
+ * the provider's own category keys; the client never sends those itself.
+ */
+export const PLACE_CATEGORIES = [
+  'gas',
+  'food',
+  'coffee',
+  'ev_charging',
+  'parking',
+  'groceries',
+] as const;
+export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
+
+function isPlaceCategory(v: string | null): v is PlaceCategory {
+  return (PLACE_CATEGORIES as readonly (string | null)[]).includes(v);
+}
+
+/**
+ * Builds the category search query: `category`, one of {@link PLACE_CATEGORIES}, and the point to
+ * search around, required and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
+ * client parameter is dropped.
+ */
+export function placesParams(params: URLSearchParams): URLSearchParams {
+  const category = params.get('category');
+  if (!isPlaceCategory(category)) throw new InputError('invalid_category');
+  const point = readPoint(params);
+  if (!point) throw new InputError('invalid_coordinates');
+  const out = new URLSearchParams();
+  out.set('category', category);
+  out.set('lat', String(roundTo(point.lat, BIAS_DECIMALS)));
+  out.set('lon', String(roundTo(point.lon, BIAS_DECIMALS)));
   return out;
 }
 

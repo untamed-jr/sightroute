@@ -1,0 +1,98 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Shell",
+        "country": "United States",
+        "country_code": "us",
+        "state": "California",
+        "county": "San Francisco",
+        "city": "San Francisco",
+        "postcode": "94103",
+        "street": "Mission Street",
+        "housenumber": "1298",
+        "iso3166_2": "US-CA",
+        "lon": -122.4155,
+        "lat": 37.7765,
+        "state_code": "CA",
+        "formatted": "Shell, 1298 Mission Street, San Francisco, CA 94103, United States of America",
+        "address_line1": "Shell",
+        "address_line2": "1298 Mission Street, San Francisco, CA 94103, United States of America",
+        "categories": ["service", "service.vehicle", "service.vehicle.fuel"],
+        "details": ["details", "details.contact"],
+        "datasource": {
+          "sourcename": "openstreetmap",
+          "attribution": "© OpenStreetMap contributors",
+          "license": "Open Database License",
+          "url": "https://www.openstreetmap.org/copyright",
+          "raw": { "name": "Shell", "brand": "Shell", "amenity": "fuel", "osm_id": 123456789 }
+        },
+        "contact": { "phone": "+1 415 555 0100" },
+        "distance": 412,
+        "place_id": "51a8c64b3789a65ec059f4fdd478e9e24240f00103f9015c5c7d0b00000000"
+      },
+      "geometry": { "type": "Point", "coordinates": [-122.4155, 37.7765] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "country": "United States",
+        "country_code": "us",
+        "state": "California",
+        "city": "San Francisco",
+        "postcode": "94110",
+        "street": "Valencia Street",
+        "housenumber": "500",
+        "lon": -122.4218,
+        "lat": 37.7651,
+        "formatted": "500 Valencia Street, San Francisco, CA 94110, United States of America",
+        "address_line1": "500 Valencia Street",
+        "address_line2": "San Francisco, CA 94110, United States of America",
+        "categories": ["service", "service.vehicle", "service.vehicle.fuel"],
+        "datasource": {
+          "sourcename": "openstreetmap",
+          "attribution": "© OpenStreetMap contributors",
+          "license": "Open Database License",
+          "url": "https://www.openstreetmap.org/copyright",
+          "raw": { "amenity": "fuel", "osm_id": 987654321 }
+        },
+        "distance": 1180,
+        "place_id": "51e3c798bb96a65ec059c5feb27bbbe14240f00103f901b168dd3a00000000"
+      },
+      "geometry": { "type": "Point", "coordinates": [-122.4218, 37.7651] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Pemex",
+        "country": "Mexico",
+        "country_code": "mx",
+        "state": "Baja California",
+        "city": "Tijuana",
+        "lon": -117.0382,
+        "lat": 32.5149,
+        "formatted": "Pemex, Tijuana, Baja California, Mexico",
+        "address_line1": "Pemex",
+        "address_line2": "Tijuana, Baja California, Mexico",
+        "categories": ["service", "service.vehicle", "service.vehicle.fuel"],
+        "distance": 3900,
+        "place_id": "51mx"
+      },
+      "geometry": { "type": "Point", "coordinates": [-117.0382, 32.5149] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "No country",
+        "lon": -122.41,
+        "lat": 37.77,
+        "formatted": "No country",
+        "categories": ["service.vehicle.fuel"],
+        "place_id": "51none"
+      },
+      "geometry": { "type": "Point", "coordinates": [-122.41, 37.77] }
+    }
+  ]
+}
