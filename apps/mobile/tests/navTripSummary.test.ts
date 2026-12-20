@@ -8,8 +8,15 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-function camera(id: string, eastMeters: number, type: Camera['type'] = 'alpr', north = 0): Camera {
-  return { id, type, lat: north * DEG_PER_METER, lon: eastMeters * DEG_PER_METER };
+function camera(
+  id: string,
+  eastMeters: number,
+  type: Camera['type'] = 'alpr',
+  north = 0,
+  directions?: number[],
+): Camera {
+  const c: Camera = { id, type, lat: north * DEG_PER_METER, lon: eastMeters * DEG_PER_METER };
+  return directions ? { ...c, directions } : c;
 }
 
 const index = new CameraIndex([
@@ -17,6 +24,8 @@ const index = new CameraIndex([
   camera('a2', 900),
   camera('s1', 1200, 'speed'),
   camera('far', 1500, 'alpr', 200), // a parallel street: never counted
+  camera('side', 1550, 'alpr', 30), // 30 m off the line: not on the route, as in planning
+  camera('across', 600, 'alpr', 0, [0]), // faces across the road: can't see this traffic
   camera('a3', 1800),
 ]);
 

@@ -13,7 +13,6 @@ import {
   type Units,
 } from '@sightroute/core';
 
-import { ROUTE_ALERT_BUFFER_METERS } from '../alerts/nearest';
 import { drivingStrings } from '../i18n/driving';
 import { isUsableFix } from './fix';
 
@@ -68,8 +67,9 @@ function zeroCounts(): Record<CameraType, number> {
 }
 
 /**
- * Counts the cameras actually passed: those on the route being driven (within the same 40 m
- * that limits route alerts, any type, whatever the alert settings), once the driver's position
+ * Counts the cameras actually passed: those on the route being driven, by the planner's test
+ * (`camerasOnRoute`: within 25 m and facing the road; any type, whatever the alert settings), so
+ * the count matches the route preview's. A camera counts once the driver's position
  * along that route is past the camera's. Off the route nothing is counted. After a reroute,
  * cameras on the new route behind the point where the driver joined it are not counted.
  * Distance is the sum of steps between usable fixes.
@@ -86,11 +86,9 @@ export function createTripTracker(plan: TripPlanInfo, startedAtMs: number): Trip
       hitsFor = {
         route,
         index,
-        hits: camerasOnRoute(route.shape, index, {
-          bufferMeters: ROUTE_ALERT_BUFFER_METERS,
-          types: [...CAMERA_TYPES],
-          directional: false,
-        }),
+        // The planner's own test (25 m, facing the road), so "you passed" is counted the same
+        // way as the route preview's and the fastest route's camera counts.
+        hits: camerasOnRoute(route.shape, index, { types: [...CAMERA_TYPES] }),
       };
     }
     return hitsFor.hits;
