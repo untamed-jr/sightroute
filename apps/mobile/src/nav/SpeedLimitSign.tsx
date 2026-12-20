@@ -4,14 +4,25 @@ import { StyleSheet, Text, View } from 'react-native';
 import { drivingStrings } from '../i18n/driving';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { NORMAL_GUIDANCE, type GuidanceSizes, type TextSize } from './guidanceSizes';
 import type { SpeedReadout } from './speedReadout';
-
-/** Large text still fits the sign; past this the sign would cover too much of the map. */
-const MAX_FONT_SCALE = 1.6;
 
 export interface SpeedLimitSignProps {
   readout: SpeedReadout;
   units: Units;
+  /**
+   * Text and box sizes (Settings → Accessibility → Extra-large guidance text). Their caps on the
+   * system text size keep the sign from covering too much of the map.
+   */
+  sizes?: GuidanceSizes['speed'];
+}
+
+/** A Text's size props for a role. */
+function sized(t: TextSize) {
+  return {
+    style: { fontSize: t.fontSize, lineHeight: t.lineHeight },
+    maxFontSizeMultiplier: t.maxFontSizeMultiplier,
+  };
 }
 
 /**
@@ -22,8 +33,16 @@ export interface SpeedLimitSignProps {
  *
  * One accessible element with a summary label. Not a live region: it changes every second.
  */
-export function SpeedLimitSign({ readout, units }: SpeedLimitSignProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+export function SpeedLimitSign({
+  readout,
+  units,
+  sizes = NORMAL_GUIDANCE.speed,
+}: SpeedLimitSignProps) {
+  const { colors, spacing, radius } = useTheme();
+  const word = sized(sizes.signWord);
+  const number = sized(sizes.signNumber);
+  const speedNumber = sized(sizes.number);
+  const unitText = sized(sizes.unit);
   const { limit, speed, over } = readout;
   if (limit === null && speed === null) return null;
   const unit = drivingStrings.speed.unit[units];
@@ -36,14 +55,24 @@ export function SpeedLimitSign({ readout, units }: SpeedLimitSignProps) {
       testID="speed-readout"
     >
       {limit !== null ? (
-        <View style={styles.sign} testID="speed-limit-sign">
-          <Text style={styles.signWord} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <View style={[styles.sign, { minWidth: sizes.signMinWidth }]} testID="speed-limit-sign">
+          <Text
+            style={[styles.signWord, word.style]}
+            maxFontSizeMultiplier={word.maxFontSizeMultiplier}
+          >
             {drivingStrings.speed.signTop}
           </Text>
-          <Text style={styles.signWord} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text
+            style={[styles.signWord, word.style]}
+            maxFontSizeMultiplier={word.maxFontSizeMultiplier}
+          >
             {drivingStrings.speed.signBottom}
           </Text>
-          <Text style={styles.signNumber} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text
+            style={[styles.signNumber, number.style]}
+            maxFontSizeMultiplier={number.maxFontSizeMultiplier}
+            testID="speed-limit-number"
+          >
             {limit}
           </Text>
         </View>
@@ -58,19 +87,30 @@ export function SpeedLimitSign({ readout, units }: SpeedLimitSignProps) {
               borderColor: over ? colors.alertStrong : colors.border,
               borderRadius: radius.md,
               paddingHorizontal: spacing.xs,
+              minWidth: sizes.boxMin,
+              minHeight: sizes.boxMin,
             },
           ]}
           testID={over ? 'current-speed-over' : 'current-speed'}
         >
           <Text
-            style={[styles.speedNumber, { color: over ? colors.onAlert : colors.text }]}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[
+              styles.speedNumber,
+              speedNumber.style,
+              { color: over ? colors.onAlert : colors.text },
+            ]}
+            maxFontSizeMultiplier={speedNumber.maxFontSizeMultiplier}
+            testID="current-speed-number"
           >
             {speed}
           </Text>
           <Text
-            style={[typography.caption, { color: over ? colors.onAlert : colors.textSecondary }]}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[
+              styles.unit,
+              unitText.style,
+              { color: over ? colors.onAlert : colors.textSecondary },
+            ]}
+            maxFontSizeMultiplier={unitText.maxFontSizeMultiplier}
           >
             {unit}
           </Text>
@@ -96,7 +136,6 @@ const styles = StyleSheet.create({
     borderColor: '#000000',
     borderWidth: 2.5,
     borderRadius: 6,
-    minWidth: 58,
     paddingHorizontal: 6,
     paddingTop: 4,
     paddingBottom: 2,
@@ -104,19 +143,16 @@ const styles = StyleSheet.create({
   },
   signWord: {
     color: '#000000',
-    fontSize: 11,
-    lineHeight: 12,
     fontFamily: fonts.bold,
     letterSpacing: 0.3,
   },
-  signNumber: { color: '#000000', fontSize: 30, lineHeight: 34, fontFamily: fonts.extrabold },
+  signNumber: { color: '#000000', fontFamily: fonts.extrabold },
   speed: {
     ...shadow,
     borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 58,
-    minHeight: 58,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  speedNumber: { fontSize: 26, lineHeight: 30, fontFamily: fonts.extrabold },
+  speedNumber: { fontFamily: fonts.extrabold },
+  unit: { fontFamily: fonts.regular },
 });

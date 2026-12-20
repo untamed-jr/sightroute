@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { Place } from '@sightroute/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, Dimensions, type AlertButton } from 'react-native';
 
 import NavigateScreen from '../src/app/navigate';
 import { mapStrings } from '../src/i18n/map';
@@ -282,5 +282,78 @@ describe('navigate screen', () => {
     await render(<NavigateScreen />);
     await settle();
     expect(KeepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('navigate screen with extra-large guidance text', () => {
+  const original = Dimensions.get('window');
+  async function setWindow(width: number, height: number, fontScale = 1) {
+    await act(async () => {
+      Dimensions.set({
+        window: { width, height, scale: 2, fontScale },
+        screen: { width, height, scale: 2, fontScale },
+      });
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockLocation.started = false;
+    delete mockParams.mode;
+    useSettings.getState().resetAll();
+    const trip = useTrip.getState();
+    trip.setDriving(false);
+    trip.clear();
+    trip.setDestination(destination);
+    trip.setPlanned(planOf(eastRoute()), true);
+  });
+  afterEach(async () => {
+    await setWindow(original.width, original.height, original.fontScale);
+  });
+
+  it('a small phone: much larger banner and trip bar, numbers stacked over End', async () => {
+    await setWindow(375, 667);
+    useSettings.setState({ largeGuidance: false });
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000));
+    expect(screen.getByTestId('maneuver-distance')).toHaveStyle({ fontSize: 34 });
+    expect(screen.getByTestId('trip-eta')).toHaveStyle({ fontSize: 26 });
+    expect(screen.getByTestId('trip-bar')).toHaveStyle({ flexDirection: 'row' });
+
+    await act(async () => useSettings.setState({ largeGuidance: true }));
+    const distance = screen.getByTestId('maneuver-distance');
+    expect(distance).toHaveStyle({ fontSize: 50, lineHeight: 56 });
+    // Still follows the system text size, up to what a small phone has room for.
+    expect(distance.props.maxFontSizeMultiplier).toBeCloseTo(60 / 50, 5);
+    expect(screen.getByTestId('maneuver-title')).toHaveStyle({ fontSize: 28 });
+    expect(screen.getByTestId('trip-eta')).toHaveStyle({ fontSize: 38 });
+    expect(screen.getByTestId('trip-time-left')).toHaveStyle({ fontSize: 28 });
+    expect(screen.getByTestId('trip-bar')).toHaveStyle({ flexDirection: 'column' });
+    expect(screen.getByTestId('trip-bar-stats')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByRole('button', { name: navStrings.tripBar.endTripLabel })).toBeOnTheScreen();
+  });
+
+  it('a wide screen: the side panel keeps the large trip bar stacked', async () => {
+    await setWindow(1000, 800);
+    useSettings.setState({ largeGuidance: true });
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000));
+    expect(screen.getByTestId('trip-panel')).toBeOnTheScreen();
+    expect(screen.getByTestId('trip-bar')).toHaveStyle({ flexDirection: 'column' });
+    const distance = screen.getByTestId('maneuver-distance');
+    expect(distance).toHaveStyle({ fontSize: 50 });
+    // The roomier map pane allows more growth with the system text size.
+    expect(distance.props.maxFontSizeMultiplier).toBeCloseTo(80 / 50, 5);
+  });
+
+  it('a large system text size alone stacks the trip bar', async () => {
+    await setWindow(393, 852, 1.6);
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000));
+    expect(screen.getByTestId('maneuver-distance')).toHaveStyle({ fontSize: 34 });
+    expect(screen.getByTestId('trip-bar')).toHaveStyle({ flexDirection: 'column' });
   });
 });

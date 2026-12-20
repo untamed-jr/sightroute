@@ -24,6 +24,7 @@ import { navStrings } from '../i18n/nav';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
+import { guidanceSizes } from '../nav/guidanceSizes';
 import { ManeuverBanner } from '../nav/ManeuverBanner';
 import { SpeedLimitSign } from '../nav/SpeedLimitSign';
 import { TripSummaryCard } from '../nav/TripSummaryCard';
@@ -141,7 +142,8 @@ function TripView({
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const layoutMode = useLayoutMode();
-  const arrangement = computeShellLayout(layoutMode, window, true).arrangement;
+  const shell = computeShellLayout(layoutMode, window, true);
+  const arrangement = shell.arrangement;
   const wide = arrangement !== 'overlay';
 
   const units = useSettings((s) => s.units);
@@ -149,6 +151,20 @@ function TripView({
   // The trip map draws the Map layers choice; alerts and the next-camera readout use alertTypes.
   const mapCameraTypes = useSettings((s) => s.mapCameraTypes);
   const keepAwake = useSettings((s) => s.keepAwake);
+  const largeGuidance = useSettings((s) => s.largeGuidance);
+  // The banner, alert and sign float over the map pane; on wide screens the bar is in the panel.
+  const panelWidth =
+    shell.panel?.type === 'frame' ? shell.panel.rect.width : (shell.panel?.width ?? 0);
+  const sizes = useMemo(
+    () =>
+      guidanceSizes(largeGuidance, {
+        mapWidth: shell.map.width,
+        mapHeight: shell.map.height,
+        barWidth: wide ? panelWidth : shell.map.width,
+        fontScale: window.fontScale,
+      }),
+    [largeGuidance, shell.map.width, shell.map.height, wide, panelWidth, window.fontScale],
+  );
 
   const { index, status: cameraStatus } = useCameraIndex();
   const [following, setFollowing] = useState(true);
@@ -289,6 +305,7 @@ function TripView({
               next={nextManeuver}
               distanceMeters={nav.progress?.distanceToManeuverMeters}
               units={units}
+              sizes={sizes.banner}
             />
           ) : (
             <View
@@ -331,7 +348,9 @@ function TripView({
             </View>
           ) : null}
         </View>
-        {alert ? <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} /> : null}
+        {alert ? (
+          <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} sizes={sizes.alert} />
+        ) : null}
       </View>
 
       {speed ? (
@@ -345,7 +364,7 @@ function TripView({
             },
           ]}
         >
-          <SpeedLimitSign readout={speed} units={units} />
+          <SpeedLimitSign readout={speed} units={units} sizes={sizes.speed} />
         </View>
       ) : null}
 
@@ -409,6 +428,7 @@ function TripView({
         mode === 'drive' ? navStrings.tripBar.endDriveLabel : navStrings.tripBar.endTripLabel
       }
       bottomInset={insets.bottom}
+      sizes={sizes.tripBar}
     />
   );
 
