@@ -76,6 +76,12 @@ export function sanitizeParking(stored: unknown, now: number = Date.now()): Part
   return isExpired(spot, now) ? {} : { spot };
 }
 
+function hasStoredSpot(stored: unknown): boolean {
+  return typeof stored === 'object' && stored !== null && (stored as ParkingData).spot != null;
+}
+
+let droppedOnLoad = false;
+
 export const useParking = create<ParkingState>()(
   persist(
     (setState, getState) => ({
@@ -93,7 +99,17 @@ export const useParking = create<ParkingState>()(
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ spot }): ParkingData => ({ spot }),
-      merge: (persisted, current) => ({ ...current, ...sanitizeParking(persisted) }),
+      merge: (persisted, current) => {
+        const kept = sanitizeParking(persisted);
+        droppedOnLoad = hasStoredSpot(persisted) && !kept.spot;
+        return { ...current, ...kept };
+      },
+      // A spot dropped on load (expired or malformed) is only gone from memory: write the
+      // empty state back so its coordinates leave the device too.
+      onRehydrateStorage: () => (state) => {
+        if (droppedOnLoad) state?.clear();
+        droppedOnLoad = false;
+      },
     },
   ),
 );

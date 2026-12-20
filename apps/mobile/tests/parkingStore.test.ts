@@ -59,6 +59,18 @@ describe('parking store', () => {
     expect(sanitizeParking(null, T0)).toEqual({});
   });
 
+  it('removes an expired spot from the device when the app loads', async () => {
+    const old = { lat: 1, lon: 2, savedAt: Date.now() - PARKING_TTL_MS - 60_000 };
+    await AsyncStorage.setItem(
+      PARKING_STORAGE_KEY,
+      JSON.stringify({ state: { spot: old }, version: 1 }),
+    );
+    await useParking.persist.rehydrate();
+    expect(useParking.getState().spot).toBeUndefined();
+    const raw = await AsyncStorage.getItem(PARKING_STORAGE_KEY);
+    expect(JSON.parse(raw ?? '{}').state?.spot).toBeUndefined();
+  });
+
   it('turns a spot into a destination for the route preview', () => {
     const place = spotToPlace({ lat: 5, lon: 6, savedAt: T0, note: 'Row B' });
     expect(place).toMatchObject({ lat: 5, lon: 6, name: 'My parked car' });
