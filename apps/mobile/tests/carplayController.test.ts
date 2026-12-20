@@ -393,6 +393,25 @@ describe('route preview', () => {
   });
 });
 
+describe('starting a trip after another', () => {
+  it('starts from the car while the phone still shows the last trip’s arrival', async () => {
+    const s = setup();
+    stop = s.stop;
+    await flush();
+    const arrived = navOf({ route: s.route, destination: LIBRARY, status: 'arrived' });
+    useTripHub.getState().publish(viewOf('phone', arrived));
+
+    s.car.emit('onSearchText', { text: 'library', requestId: 1 });
+    jest.advanceTimersByTime(300);
+    await flush();
+    s.car.emit('onSearchSelect', { id: 'hit:0' });
+    await flush();
+    const trip = s.car.last('showTripPreviews')![1] as { id: string };
+    s.car.emit('onTripStart', { tripId: trip.id, choiceId: 'east' });
+    expect(useTripHub.getState().carTrip).not.toBeNull();
+  });
+});
+
 describe('a running trip', () => {
   const camera = { id: 'cam-1', type: 'alpr', lat: 0, lon: 0.01 } as Camera;
 

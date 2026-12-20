@@ -218,4 +218,6 @@ What to check:
 - Home and Work are set on the phone.
 - When the car hosts the trip, the phone leaves its trip screen on arrival without the "You've
   arrived" sheet.
+- The route line and camera markers take their colours from the phone's light or dark
+  appearance, while the map style follows the car's. They can differ when the two disagree.
 - Android Auto is a separate project (see [carplay-request.md](carplay-request.md)).

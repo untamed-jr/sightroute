@@ -508,7 +508,9 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
 
   /** Go: the CarPlay map starts hosting the trip; guidance follows once it has published it. */
   function startTrip(tripId: string, choiceId: string): void {
-    if (mode !== 'browse' || useTripHub.getState().view) return;
+    // Browsing means no trip is running. A finished trip can still be on the phone's screen
+    // (its arrival sheet): that never blocks a new one.
+    if (mode !== 'browse') return;
     if (!selectChoice(tripId, choiceId)) return;
     closePreview();
     useCarPlayUi.getState().recenter();
