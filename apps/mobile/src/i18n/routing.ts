@@ -44,7 +44,7 @@ export const routingStrings = {
     } satisfies Record<PlaceCategory, string>,
     categoryHint: 'Lists places of this kind near you, nearest first',
     categoryLoading: 'Finding places nearby…',
-    categoryEmpty: 'Nothing of this kind found within about 6 miles.',
+    categoryEmpty: 'Nothing of this kind found nearby.',
     categoryNoLocationTitle: 'Turn on location to find places nearby',
     categoryNoLocationBody:
       'Sightroute sends only your approximate location, to within about a kilometer, to find them.',

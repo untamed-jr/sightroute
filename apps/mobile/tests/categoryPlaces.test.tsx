@@ -5,7 +5,16 @@ import { RelayUnavailableError } from '../src/api/relay';
 import { useCategoryPlaces } from '../src/routing/useCategoryPlaces';
 
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
-jest.mock('expo-location', () => ({}));
+jest.mock('expo-location', () => ({
+  PermissionStatus: { GRANTED: 'granted' },
+  Accuracy: { Balanced: 3 },
+  getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', canAskAgain: true })),
+  // Permission was just granted: no cached fix yet.
+  getLastKnownPositionAsync: jest.fn(async () => null),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 37.774929, longitude: -122.419416 },
+  })),
+}));
 
 type PlacesFn = (category: PlaceCategory, near: LatLng, signal?: AbortSignal) => Promise<Place[]>;
 
@@ -75,6 +84,14 @@ describe('useCategoryPlaces', () => {
     });
     const { result } = await renderHook(() => useCategoryPlaces('food', down.options));
     await waitFor(() => expect(result.current.status).toBe('error'));
+  });
+
+  it('takes a fresh fix when the phone has no recent one', async () => {
+    const { result } = await renderHook(() =>
+      useCategoryPlaces('gas', { client: places.options.client }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(places.fn).toHaveBeenCalledWith('gas', HERE, expect.anything());
   });
 
   it('asks for location, without calling the relay, when the position is unknown', async () => {

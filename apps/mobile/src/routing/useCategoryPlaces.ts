@@ -7,7 +7,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getRelayClient, type RelayClient } from '../api/relay';
-import { getSearchBias } from './location';
+import { getRouteOrigin } from './location';
 
 export type CategoryStatus = 'idle' | 'loading' | 'ready' | 'error' | 'no_location';
 
@@ -22,11 +22,18 @@ export interface CategoryPlacesState {
 export interface CategoryPlacesOptions {
   /** Defaults to the app's relay client. */
   client?: Pick<RelayClient, 'places'>;
-  /** Where the phone is. Defaults to its last known position; never prompts for permission. */
+  /**
+   * Where the phone is. Defaults to a recent fix, or a fresh one when there is none (as route
+   * planning does), so distances aren't measured from a stale position. Never prompts.
+   */
   getNear?: () => Promise<LatLng | undefined>;
 }
 
 const NONE: PlaceDistance[] = [];
+
+async function currentPosition(): Promise<LatLng | undefined> {
+  return (await getRouteOrigin()) ?? undefined;
+}
 
 /**
  * Places of `category` near the phone, for the search screen's quick chips. Sends only the
@@ -61,7 +68,7 @@ export function useCategoryPlaces(
     const controller = new AbortController();
 
     const run = async (): Promise<void> => {
-      const { client, getNear = getSearchBias } = opts.current;
+      const { client, getNear = currentPosition } = opts.current;
       const near = await getNear();
       if (controller.signal.aborted) return;
       if (!near) {
