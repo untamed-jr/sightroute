@@ -42,6 +42,7 @@ import { bannerManeuver } from '../nav/guidance';
 import { ParkingOffer } from '../nav/ParkingOffer';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
+import { useLanguage } from '../i18n/language';
 
 const KEEP_AWAKE_TAG = 'sightroute-trip';
 /** Size of the floating mute and recenter buttons. */
@@ -68,6 +69,8 @@ function formatSpeed(speedMps: number | undefined, units: 'imperial' | 'metric')
  * view of a trip started in the car (`/navigate?mode=carplay`).
  */
 export default function NavigateScreen() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const params = useLocalSearchParams<{ mode?: string }>();
   if (params.mode === 'carplay') return <CarTripScreen />;
   const mode = params.mode === 'drive' ? 'drive' : 'route';

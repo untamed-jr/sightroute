@@ -7,6 +7,7 @@ import { Screen } from '../components/Screen';
 import { strings } from '../i18n';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
+import { useLanguage } from '../i18n/language';
 
 const CARD_ICONS: readonly IconName[] = ['camera-alpr', 'drive', 'check'];
 const LOCATION_ICON: IconName = 'locate';
@@ -19,6 +20,8 @@ type LocationPhase = 'ask' | 'requesting' | 'denied';
  * sets `onboarded`, and the root layout's guard moves on to the map.
  */
 export default function Onboarding() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const { colors, spacing, typography } = useTheme();
   const finish = () => useSettings.getState().set({ onboarded: true });
   const o = strings.onboarding;

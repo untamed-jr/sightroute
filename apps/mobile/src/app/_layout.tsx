@@ -10,7 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
-import { refreshLanguage, useLanguage } from '../i18n/language';
+import { refreshLanguage } from '../i18n/language';
 import { useShortcutLinks } from '../shortcuts/useShortcutLinks';
 import { useSettings, useSettingsHydrated } from '../state/settings';
 import { FONT_SOURCES } from '../theme/fonts';
@@ -27,8 +27,6 @@ export default function RootLayout() {
   const ready = hydrated && (fontsLoaded || fontError !== null);
   const onboarded = useSettings((s) => s.onboarded);
   const { scheme, colors } = useTheme();
-  // Every screen reads its words when it renders, so a new language starts the screens afresh.
-  const language = useLanguage();
 
   const navigationTheme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -74,8 +72,10 @@ export default function RootLayout() {
         <ThemeProvider value={navigationTheme}>
           <BottomSheetModalProvider>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            {/* A new language reaches each screen through its own `useLanguage()`: the
+                navigator memoizes screens, and remounting them instead (a key on the Stack)
+                would end a trip being planned or driven, whose screens own it. */}
             <Stack
-              key={language}
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },

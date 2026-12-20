@@ -32,6 +32,7 @@ import { usePlannedRoutes, type PlanError } from '../routing/usePlannedRoutes';
 import { roadAvoidsOf, useSettings } from '../state/settings';
 import { stopsKey, useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
+import { useLanguage } from '../i18n/language';
 
 const t = routingStrings.route;
 
@@ -181,6 +182,8 @@ function StopList({ stops }: { stops: Place[] }) {
  * the map in the rest.
  */
 export default function RoutePreviewScreen() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const destination = useTrip((s) => s.destination);
 
   // Opened without a destination (or it was cleared): go pick one. Only while this screen is

@@ -41,6 +41,7 @@ import { usePlaces } from '../state/places';
 import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
+import { useLanguage } from '../i18n/language';
 
 const t = routingStrings.search;
 
@@ -102,6 +103,8 @@ function offerRemove(which: 'home' | 'work') {
  * beside (or below) a map of the area being searched, like route preview and navigation.
  */
 export default function SearchScreen() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const { colors, radius, spacing, typography, minTouchTarget } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();

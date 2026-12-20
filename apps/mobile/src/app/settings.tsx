@@ -13,7 +13,7 @@ import { cameraIconName } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
-import type { LanguagePreference } from '../i18n/language';
+import { useLanguage, type LanguagePreference } from '../i18n/language';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
 import { accessibilityStrings } from '../i18n/accessibility';
@@ -42,6 +42,8 @@ function goBack() {
 }
 
 export default function SettingsScreen() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const { colors, typography } = useTheme();
   const s = strings.settings;
   const a = accessibilityStrings.settings;

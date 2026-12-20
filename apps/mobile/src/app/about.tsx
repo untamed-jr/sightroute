@@ -7,6 +7,7 @@ import { ListRow } from '../components/ListRow';
 import { Screen } from '../components/Screen';
 import { strings } from '../i18n';
 import { useTheme } from '../theme/useTheme';
+import { useLanguage } from '../i18n/language';
 
 /** External pages. Shown by label only; never display these URLs in the UI. */
 const ABOUT_LINKS = {
@@ -27,6 +28,8 @@ function goBack() {
 }
 
 export default function AboutScreen() {
+  // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
+  useLanguage();
   const { colors, spacing, typography } = useTheme();
   const a = strings.about;
   const version = Constants.expoConfig?.version ?? '0.0.0';

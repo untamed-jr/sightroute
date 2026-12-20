@@ -1,8 +1,15 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router as appRouter } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
+import { useEffect } from 'react';
 import { Text } from 'react-native';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import RootLayout from '../src/app/_layout';
+import About from '../src/app/about';
+import { strings } from '../src/i18n';
+import { useLanguage } from '../src/i18n/language';
 import Onboarding from '../src/app/onboarding';
 import { SETTINGS_STORAGE_KEY, useSettings } from '../src/state/settings';
 
@@ -61,5 +68,111 @@ describe('root layout', () => {
     await useSettings.persist.rehydrate();
     const router = await renderRouter(routes, { initialUrl: '/settings' });
     expect(router.getPathname()).toBe('/settings');
+  });
+
+  describe('changing the language', () => {
+    const mounts: Record<string, number> = {};
+    const unmounts: Record<string, number> = {};
+    /**
+     * A screen that shows a translated word and counts how often it mounts and unmounts. Like
+     * every screen in src/app, it follows the language with `useLanguage()`.
+     */
+    function Screen({ name }: { name: string }) {
+      useLanguage();
+      useEffect(() => {
+        mounts[name] = (mounts[name] ?? 0) + 1;
+        return () => {
+          unmounts[name] = (unmounts[name] ?? 0) + 1;
+        };
+      }, [name]);
+      return (
+        <Text>
+          {name}: {strings.common.back}
+        </Text>
+      );
+    }
+    const counted = {
+      _layout: RootLayout,
+      index: () => <Screen name="home" />,
+      onboarding: Onboarding,
+      settings: () => <Screen name="settings" />,
+      about: About,
+      search: () => <Screen name="search" />,
+      route: () => <Screen name="route" />,
+      navigate: () => <Screen name="navigate" />,
+    };
+
+    beforeEach(async () => {
+      for (const k of Object.keys(mounts)) delete mounts[k];
+      for (const k of Object.keys(unmounts)) delete unmounts[k];
+      await AsyncStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({ state: { onboarded: true, language: 'en' }, version: 1 }),
+      );
+      await useSettings.persist.rehydrate();
+    });
+
+    afterEach(async () => {
+      await act(async () => useSettings.getState().set({ language: 'system' }));
+    });
+
+    it('switches the words on screen in Settings, and stays in Settings', async () => {
+      const router = await renderRouter(counted, { initialUrl: '/' });
+      await act(async () => appRouter.push('/settings'));
+      expect(screen.getByText('settings: Back')).toBeTruthy();
+
+      await act(async () => useSettings.getState().set({ language: 'es' }));
+      expect(router.getPathname()).toBe('/settings');
+      expect(screen.getByText('settings: Atrás')).toBeTruthy();
+      expect(screen.queryByText('settings: Back')).toBeNull();
+
+      // Back still goes to the map, in the new language.
+      await act(async () => appRouter.back());
+      expect(router.getPathname()).toBe('/');
+      expect(screen.getByText('home: Atrás')).toBeTruthy();
+    });
+
+    it('switches a real screen’s words', async () => {
+      await renderRouter(counted, { initialUrl: '/about' });
+      expect(screen.getByText('Free forever. No ads, no tracking, no accounts.')).toBeTruthy();
+      const english = strings.about.license;
+      await act(async () => useSettings.getState().set({ language: 'es' }));
+      expect(screen.queryByText(english)).toBeNull();
+      expect(screen.getByText(strings.about.license)).toBeTruthy();
+      expect(strings.about.license).not.toBe(english);
+    });
+
+    it('never ends a trip being planned or driven', async () => {
+      // The language can also change under a trip: "System" is read again whenever the app
+      // comes back. Screens own their trip (the route preview clears it when it unmounts, the
+      // navigation screen stops tracking), so none may be unmounted by a language change.
+      const router = await renderRouter(counted, { initialUrl: '/' });
+      await act(async () => appRouter.push('/search'));
+      await act(async () => appRouter.push('/route'));
+      await act(async () => appRouter.push('/navigate'));
+      expect(screen.getByText('navigate: Back')).toBeTruthy();
+
+      await act(async () => useSettings.getState().set({ language: 'es' }));
+      expect(router.getPathname()).toBe('/navigate');
+      expect(screen.getByText('navigate: Atrás')).toBeTruthy();
+      expect(unmounts).toEqual({});
+      expect(mounts).toMatchObject({ home: 1, search: 1, route: 1, navigate: 1 });
+    });
+  });
+
+  it('has every screen follow the language itself', () => {
+    // Screens are memoized by the navigator, so a language change reaches only screens that
+    // subscribe to it. Keying the navigator instead would unmount them all, ending any trip.
+    const dir = join(__dirname, '../src/app');
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
+      (f) => f.endsWith('.tsx') && !f.includes('_layout') && !f.includes('+'),
+    );
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of files) {
+      expect([file, readFileSync(join(dir, file), 'utf8').includes('useLanguage()')]).toEqual([
+        file,
+        true,
+      ]);
+    }
   });
 });
