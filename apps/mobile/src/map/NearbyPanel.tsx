@@ -12,7 +12,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
-import { Icon, cameraIconName } from '../components/Icon';
+import { CameraTypeBadge } from '../components/CameraTypeBadge';
 import { mapStrings } from '../i18n/map';
 import { useTheme } from '../theme/useTheme';
 import { facingText } from './cameraFeatures';
@@ -139,13 +139,7 @@ export function NearbyPanel({
                 },
               ]}
             >
-              <View style={[styles.dot, { backgroundColor: colors.camera[item.camera.type] }]}>
-                <Icon
-                  name={cameraIconName[item.camera.type]}
-                  color={colors.onCamera[item.camera.type]}
-                  size={18}
-                />
-              </View>
+              <CameraTypeBadge type={item.camera.type} size={34} iconSize={18} />
               <View style={styles.flex}>
                 <Text style={[typography.body, { color: colors.text }]}>{typeName}</Text>
                 {facing ? (
@@ -168,5 +162,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   actions: { flexDirection: 'row' },
   row: { flexDirection: 'row', alignItems: 'center' },
-  dot: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

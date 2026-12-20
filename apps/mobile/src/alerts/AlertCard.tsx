@@ -2,8 +2,10 @@ import { formatDistance, spokenDistance, type Units } from '@sightroute/core';
 import { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { cameraIconName, Icon } from '../components/Icon';
+import { CameraTypeBadge } from '../components/CameraTypeBadge';
+import { Icon } from '../components/Icon';
 import { navStrings } from '../i18n/nav';
+import { useSettings } from '../state/settings';
 import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ActiveAlert } from './useCameraAlerts';
@@ -29,6 +31,8 @@ export function AlertCard({ alert, units, onDismiss }: AlertCardProps) {
   // The theme's ink for this camera color; the card's text is all "large text" (bold, 19 pt and
   // up) for WCAG AA.
   const ink = colors.onCamera[camera.type];
+  // Shape-coded pins: the icon sits inside the type's outline, so it is drawn smaller.
+  const shaped = useSettings((s) => s.shapedCameraPins);
 
   // Announce once per camera, with the distance at that moment.
   useEffect(() => {
@@ -67,7 +71,14 @@ export function AlertCard({ alert, units, onDismiss }: AlertCardProps) {
           },
         ]}
       >
-        <Icon name={cameraIconName[camera.type]} color={ink} size={52} strokeWidth={1.9} />
+        <CameraTypeBadge
+          type={camera.type}
+          variant="outline"
+          color={ink}
+          size={52}
+          iconSize={shaped ? 30 : 52}
+          strokeWidth={1.9}
+        />
         <View style={styles.text}>
           <Text style={[styles.distance, { color: ink }]} testID="alert-distance">
             {formatDistance(distanceMeters, units)}
