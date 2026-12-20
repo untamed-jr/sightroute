@@ -309,6 +309,8 @@ Widgets (press and hold the Home Screen → Edit → Add Widget → Sightroute):
   flags off**: a mistake in either pod would fail all iOS builds, not only flagged ones. The
   `ci.yml` iOS job on `main` will show it. Until that job is green, do not make a release build
   from this code.
+- That a build with the Live Activity flag alone still compiles: its entry point moved to its own
+  file, and CI no longer builds that target (it builds `Widgets`).
 - That the Live Activity still works when the `Widgets` extension draws it (same Swift files, a
   different bundle).
 - Anything on screen: the widget's layout in each size, on iOS 16 and on iOS 17 and later.
