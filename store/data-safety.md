@@ -49,12 +49,12 @@ Mark these two types as collected. Leave every other type unchecked.
 
 **Location → Precise location**
 
-| Question                            | Answer                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Collected / shared                  | Collected: Yes. Shared: **No** (the relay and Geoapify are service providers working on our instructions). |
-| Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                          |
-| Is collection required or optional? | **Optional**: only sent when the user asks for a route. The map, camera layer and alerts work without it.  |
-| Why is it collected?                | **App functionality**                                                                                      |
+| Question                            | Answer                                                                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collected / shared                  | Collected: Yes. Shared: **No** (the relay and Geoapify are service providers working on our instructions).                                                  |
+| Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                                                                           |
+| Is collection required or optional? | **Optional**: only sent when the user asks for a route or for nearby places (then rounded to about 1 km). The map, camera layer and alerts work without it. |
+| Why is it collected?                | **App functionality**                                                                                                                                       |
 
 **App activity → In-app search history** ("Information about what a user has searched for in
 your app")

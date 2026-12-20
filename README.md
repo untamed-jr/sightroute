@@ -85,6 +85,10 @@ searches in a national network for immigration-related reasons in 2025.
   red-light cameras can be included with one setting.
 - **Route preview.** Up to three routes side by side: "Fastest: 24 min, 6 cameras" vs "Privacy
   route: 29 min, 0 cameras".
+- **Route options.** Avoid tolls, highways or ferries (Settings → Route options). They apply to
+  every route, the Privacy route and reroutes included, and the route card says so.
+- **Nearby places.** One tap on the search screen lists gas, food, coffee, EV charging, parking
+  or groceries near you, nearest first with the distance, and plans a route to the one you pick.
 - **Turn-by-turn navigation.** Voice guidance, maneuver banner, ETA, and automatic rerouting that
   keeps your Privacy route choice. The map zooms out at highway speed, in as a turn comes up, and
   back out after it.
@@ -121,8 +125,9 @@ display). The code is in the repository behind a build flag; see [docs/carplay.m
 - **Your live location stays on your phone.** Camera alerts, off-route checks and navigation
   progress are computed on the device.
 - **What leaves the phone:** only the points of a route you request (start, destination and any
-  stops; a Privacy route also sends the positions of cameras to steer around) and the text you
-  search for (with a map-center hint rounded to about 1 km). They go through our relay, a
+  stops; a Privacy route also sends the positions of cameras to steer around), the text you
+  search for (with a location hint rounded to about 1 km), and, when you tap a nearby-places
+  category, that category and your location rounded to about 1 km. They go through our relay, a
   Cloudflare Worker that stores nothing, logs nothing and strips your IP address and headers
   before passing the request to the routing and search service
   ([Geoapify](https://www.geoapify.com/)).

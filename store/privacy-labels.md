@@ -59,10 +59,10 @@ leaves the phone, so it does not change any answer on this page. See
 
 ## What to declare
 
-| Data type                       | Purpose           | Linked to the user? | Used for tracking? | Why                                    |
-| ------------------------------- | ----------------- | ------------------- | ------------------ | -------------------------------------- |
-| Location → **Precise Location** | App Functionality | **No**              | No                 | Route endpoints are exact coordinates. |
-| Search History                  | App Functionality | **No**              | No                 | Typed search text.                     |
+| Data type                       | Purpose           | Linked to the user? | Used for tracking? | Why                                                                                                                                   |
+| ------------------------------- | ----------------- | ------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Location → **Precise Location** | App Functionality | **No**              | No                 | Route endpoints are exact coordinates. Nearby-places search also sends the location rounded to about 1 km, which this already covers. |
+| Search History                  | App Functionality | **No**              | No                 | Typed search text.                                                                                                                    |
 
 "Not linked" is accurate because no identifier, account, IP address or device ID travels with
 the request: the relay builds a fresh request with only the `accept` header and our API key, and

@@ -10,8 +10,9 @@ doc should be fixed.
 
 1. **Compute on the phone.** Camera matching, alerts, off-route detection and route scoring run
    on the device, so the user's live location never has to leave it.
-2. **Send as little as possible.** Only route endpoints, search text and a map-center bias rounded
-   to 0.01° go out, through a relay that keeps nothing.
+2. **Send as little as possible.** Only route endpoints (with any Route options), search text, and
+   a search bias or category-search point rounded to 0.01° go out, through a relay that keeps
+   nothing.
 3. **Keep working when the network doesn't.** The map's camera layer and alerts run from a
    bundled or cached dataset; only routing and search need the relay.
 4. **Don't lock in a provider.** The app speaks only the Valhalla and Pelias API shapes. The relay
@@ -29,8 +30,8 @@ apps/mobile/                Expo SDK 58 app (React Native, expo-router)
   src/app/                  Screens: index (map), search, route, navigate (trips and Drive mode), settings, about, onboarding
   src/map/                  MapLibre map, camera layer and detail sheet, layers sheet, route layer, user location
   src/data/                 Camera dataset loading and the in-memory index
-  src/api/relay.ts          Relay client (RouteProvider + search)
-  src/routing/              usePlannedRoutes: route preview state; place search
+  src/api/relay.ts          Relay client (RouteProvider + search + category places)
+  src/routing/              usePlannedRoutes: route preview state; place search; useCategoryPlaces: search chips
   src/nav/                  Location task, navigation session, voice, banners; tripHub (the trip shared with CarPlay);
                             follow zoom, speed limit sign, share ETA, trip summary
   src/carplay/              CarPlay: controller, map surface, template payloads (docs/carplay.md)
@@ -44,7 +45,7 @@ apps/mobile/                Expo SDK 58 app (React Native, expo-router)
   index.ts                  Entry: expo-router, plus CarPlay registration for launches from the car
 packages/core/              Pure TS: geo, polyline, spatial index, direction, matching, planner,
                             progress, alerts, Valhalla/Pelias adapters, dataset codec, formatting
-workers/relay/              Cloudflare Worker: /v1/route, /v1/autocomplete, /v1/search, /v1/reverse (not used by the app yet), /v1/health; Geoapify by default
+workers/relay/              Cloudflare Worker: /v1/route, /v1/autocomplete, /v1/search, /v1/places, /v1/reverse (not used by the app yet), /v1/health; Geoapify by default
 tools/camera-data/          CLI: Overpass → normalize → validate → cameras.v1.json + manifest.json
                             (site/data/, and with --app-snapshot the copy bundled in the app)
 site/                       Static GitHub Pages site: landing, privacy, terms, support, data/
@@ -66,8 +67,9 @@ docs/                       This page, owner setup, release process, privacy dat
 
 ## Data flows
 
-`docs/privacy-data-flows.md` is the authoritative description. In short: only route endpoints and
-search text leave the phone, through the no-log relay. Map tiles come from OpenFreeMap, which sees
+`docs/privacy-data-flows.md` is the authoritative description. In short: only route endpoints,
+search text and, for category search, a point rounded to about 1 km leave the phone, through the
+no-log relay. Map tiles come from OpenFreeMap, which sees
 the device's IP address. The camera dataset comes from GitHub Pages. Everything else stays on the
 device. The app declares only the location (and, on Android, notification) permissions it needs;
 see the permissions table there.
@@ -165,6 +167,21 @@ flowchart TD
   shows "Routing temporarily unavailable" while the map and alerts keep working.
 - On reroute (off the route for 2 consecutive fixes beyond 40 m plus GPS accuracy, and at least
   10 s since the last reroute), the same loop runs again with the same Privacy route setting.
+- **Route options** (Settings → Route options: avoid tolls, highways, ferries; all off by default)
+  go on every request of the plan as `RouteRequest.avoid`: the first request, each avoidance
+  round and reroutes, which keep the options the trip started with. Core sends them as Valhalla's
+  `costing_options.auto.use_tolls` / `use_highways` / `use_ferry` = 0, and the relay turns them
+  into Geoapify's `avoid=tolls|highways|ferries` ahead of the camera points. Each one adds 1
+  Geoapify credit to every request. The route cards say "Avoiding tolls and ferries" and so on.
+
+## Category search
+
+The search screen's chips (Gas, Food, Coffee, EV charging, Parking, Groceries) call
+`/v1/places` with the category and the phone's last known position rounded to 0.01°, the same
+rounding as the search bias. The relay asks Geoapify's Places API for up to 20 places in a 10 km
+circle (1 credit) and returns US results only. `useCategoryPlaces` measures each distance from
+the precise position on the phone (`placesByDistance` in core), lists them nearest first, and asks
+once per category per visit. A place opens the route preview like any search result.
 
 ## The alert engine
 
@@ -279,7 +296,7 @@ test checklist are in [carplay.md](carplay.md).
 | `ci.yml` (CI)        | push to `main`, pull requests, manual                                                  | `npm run check`; a JS bundle export for iOS and Android; on `main` and manual runs only, an Android debug build and an iOS simulator build (Xcode 27.1, with CarPlay on) |
 | `camera-data.yml`    | nightly at 07:17 UTC, manual                                                           | Calls `pages.yml` so the dataset is rebuilt and published                                                                                                                |
 | `pages.yml` (Pages)  | push to `main` touching `site/`, `tools/camera-data/`, `dataset.ts`, manual, or called | Builds the dataset from OpenStreetMap (falling back to the bundled snapshot), then deploys the site and data to GitHub Pages                                             |
-| `relay-smoke.yml`    | manual                                                                                 | Calls the deployed relay like the app does (routes, no-route, autocomplete, reverse) and checks the answers parse; prints summaries only                                 |
+| `relay-smoke.yml`    | manual                                                                                 | Calls the deployed relay like the app does (routes, no-route, autocomplete, reverse, places) and checks the answers parse; prints summaries only                         |
 | `relay-deploy.yml`   | manual                                                                                 | Typecheck and test the relay, then `wrangler deploy` (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`)                                                          |
 | `release-please.yml` | push to `main`, manual                                                                 | Release PR, tags, GitHub Releases                                                                                                                                        |
 | `eas-build.yml`      | manual                                                                                 | Android on EAS cloud; iOS on GitHub's `xcode-27` runner with `eas build --local`                                                                                         |

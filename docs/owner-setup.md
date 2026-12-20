@@ -219,9 +219,13 @@ commercial apps in production as long as they show the required credit
 Geoapify" next to routes and search results, and the OpenStreetMap credit. If the app outgrows
 the Free plan, "API 10" is $59/month for 10,000 credits a day. **Time:** 10 minutes.
 
-What a credit buys: a normal route costs 1 credit, a Privacy route should cost up to 7 (the app
-asks again up to three times, avoiding cameras), and each search costs 1 (the app waits for a
-pause in typing before it searches). The Privacy route figure assumes Geoapify charges all the
+What a credit buys: a normal route costs 1 credit, a Privacy route should cost up to 13 (the app
+asks again up to six times, avoiding cameras, at 2 credits a round), each search costs 1 (the app
+waits for a pause in typing before it searches) and each nearby-places chip costs 1. Each Route
+option a user turns on (avoid tolls, highways or ferries) adds 1 credit to every route request,
+so a Privacy route with all three on can reach 34, or 41 with the speed-limit sign on (see
+`workers/relay/README.md`). The Privacy
+route figure assumes Geoapify charges all the
 camera points in one request as one "batch", which its pricing page implies but doesn't spell
 out. After the first smoke test in step 6.1, compare the usage counter on myprojects.geoapify.com
 before and after: one run should use under 10 credits.
