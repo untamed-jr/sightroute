@@ -260,13 +260,15 @@ function RoutePreview({
   // The preview stays mounted under a trip being driven, and each stop reached changes the
   // stops: plan nothing then, or every stop would cost a full plan nobody sees.
   const navigating = useTrip((s) => s.navigating);
+  // Opened from a link outside the app: plan (and send) nothing until the driver taps.
+  const planOnTap = useTrip((s) => s.planOnTap);
   const {
     data: planned,
     error,
     loading,
     retry,
     stopsKey: plannedFor,
-  } = usePlannedRoutes(destination, planPrivacy, undefined, stops, !navigating);
+  } = usePlannedRoutes(destination, planPrivacy, undefined, stops, !navigating && !planOnTap);
 
   // While the Privacy route for a comparison is found, keep the fastest plan for the same stops
   // on screen.
@@ -381,7 +383,18 @@ function RoutePreview({
   );
 
   let body: ReactNode;
-  if (loading && !comparing) body = <Skeleton />;
+  if (planOnTap) {
+    body = (
+      <View style={{ gap: spacing.sm }} testID="route-show-routes">
+        <Text style={[typography.body, { color: colors.textSecondary }]}>{t.showRoutesBody}</Text>
+        <Button
+          label={t.showRoutes}
+          icon="drive"
+          onPress={() => useTrip.getState().allowPlanning()}
+        />
+      </View>
+    );
+  } else if (loading && !comparing) body = <Skeleton />;
   else if (error && !compareFailed) body = <PlanProblem error={error} onRetry={retry} />;
   else if (data) {
     body = (
@@ -512,7 +525,9 @@ function RoutePreview({
         label={t.go}
         icon="drive"
         accessibilityHint={t.goHint}
-        disabled={!drivable(data) || !selectedId || (loading && !comparing) || goWaiting}
+        disabled={
+          planOnTap || !drivable(data) || !selectedId || (loading && !comparing) || goWaiting
+        }
         onPress={onGo}
         testID="route-go"
       />

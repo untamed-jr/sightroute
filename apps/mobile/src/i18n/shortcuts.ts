@@ -26,6 +26,13 @@ export const shortcutsEn = {
     body: 'End it first, then ask for the route again.',
   },
   ok: 'OK',
+  /** A Drive link opened from outside the app (a web page, another app, a widget). */
+  confirmDrive: {
+    title: 'Start Drive?',
+    body: 'Drive alerts you to cameras ahead and uses your location until you end it.',
+    start: 'Start Drive',
+    cancel: 'Not now',
+  },
 
   native: {
     /** `$APP` stands for the app's name, which every Siri phrase must contain. */

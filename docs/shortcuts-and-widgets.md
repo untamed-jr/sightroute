@@ -38,27 +38,40 @@ Xcode. The first macOS CI run on `main` is its first compile (see
 
 ## What the driver gets
 
-Every action and every widget tap opens the app and ends on a screen the app already has.
+Every action and every widget tap opens the app and ends on a screen the app already has. What
+happens next depends on who asked:
 
-| Asked for                           | Where it lands                                                                                                                                |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Privacy route home / to work        | The **route preview** for that place, with the Privacy route switch **on**. The driver taps Start.                                            |
-| The same, with Home or Work not set | Search opens, with a message: "Home isn’t set yet. Search for your home address, then long-press it in the results and choose “Set as Home”." |
-| Drive                               | Drive mode starts (camera alerts with no destination), as if Drive had been tapped on the map.                                                |
-| Show cameras near me                | The map, centred on the driver.                                                                                                               |
-| Any of them while a trip is running | The trip is left alone. A route action says "A trip is already running. End it first, then ask for the route again."                          |
+- **Siri or the Shortcuts app's own Sightroute actions** hand their link to the app in memory,
+  not as a URL, so only the driver's own request can arrive that way. These act in one step.
+- **A link** (`sightroute://…`) can be opened by any web page or app, so the app never sends
+  anything or starts tracking on a link alone. Widget taps are links too (iOS opens them as
+  URLs), and so is the Shortcuts app's "Open URL" action.
+
+| Asked for                           | Siri / Shortcuts action                                                                                                                       | A link (web page, app, widget)                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Privacy route home / to work        | The **route preview** for that place, with the Privacy route switch **on**, planning straight away. The driver taps Go.                       | The same preview with the place filled in, but nothing planned yet: a **Show routes** button plans the trip (and only then sends anything). Then Go. |
+| The same, with Home or Work not set | Search opens, with a message: "Home isn’t set yet. Search for your home address, then long-press it in the results and choose “Set as Home”." | The same.                                                                                                                                            |
+| Drive                               | Drive mode starts (camera alerts with no destination), as if Drive had been tapped on the map.                                                | "Start Drive?" first; Drive starts only on **Start Drive**. "Not now" opens the map.                                                                 |
+| Show cameras near me                | The map, centred on the driver.                                                                                                               | The same: it sends nothing.                                                                                                                          |
+| Any of them while a trip is running | The trip is left alone. A route action says "A trip is already running. End it first, then ask for the route again."                          | The same.                                                                                                                                            |
+
+Every other screen is deep-linkable in expo-router, so links from outside the app also pass
+`src/app/+native-intent.ts` (`externalLinkPath` in `src/shortcuts/links.ts`): a shortcut link
+goes to its runner, Search, Settings and About open without their parameters, and anything else,
+such as `sightroute://navigate?mode=drive`, opens the map.
 
 **Why the route preview and not straight into guidance.** The preview is where the driver sees
 what they are about to do: the arrival time, how many cameras the route passes, and the Standard
 route beside the Privacy one. A voice command that started guidance at once would skip that, and
-would start a trip on a slip of the tongue. It costs one tap.
+would start a trip on a slip of the tongue. It costs one tap (two from a link: Show routes, then
+Go).
 
 Asking for a Privacy route this way turns the switch on for that preview only. It does not change
 the driver's saved "Privacy route by default" setting.
 
 **The small widget does one thing.** iOS gives a small widget a single tap target. It opens the
 Privacy route home once Home is set, and Drive until then; its label says which. The medium widget
-has both links.
+has both links. Being links, both wait for a tap in the app (Show routes, or Start Drive).
 
 ## How it is built
 
@@ -268,7 +281,11 @@ Links and actions:
       preview for Home with Privacy route on.
 - [ ] Settings still shows "Privacy route by default" as it was.
 - [ ] The same two checks for Work.
-- [ ] The Drive link starts Drive mode; the cameras link shows the map centred on the phone.
+- [ ] A route link opens the preview with **Show routes** and plans nothing until it is tapped.
+- [ ] The Drive link asks "Start Drive?"; Start Drive starts it, Not now opens the map. The
+      cameras link shows the map centred on the phone.
+- [ ] `sightroute://navigate?mode=drive` (Safari's address bar) opens the map, not Drive.
+- [ ] Siri's and the Shortcuts app's actions skip both questions.
 - [ ] Each link also works with the app closed first (swipe it away, then open the link).
 - [ ] During a trip, the route links say a trip is already running and the trip carries on.
 - [ ] Before onboarding is finished, a link shows onboarding, not a route.
@@ -283,10 +300,11 @@ Widgets (press and hold the Home Screen → Edit → Add Widget → Sightroute):
 - [ ] Open the app on the map with a location set (Features → Location → Apple): the widgets
       show the same number as the map's "cameras near you" line.
 - [ ] Change the units in Settings: the caption changes to "within 1.6 km".
-- [ ] Small widget: the label is Drive without Home, Privacy route home with it; a tap does it.
+- [ ] Small widget: the label is Drive without Home, Privacy route home with it; a tap opens
+      it, asking first (Start Drive?) or showing Show routes.
 - [ ] Medium widget: each of the two links does its own thing; the age ("5 min") counts up.
 - [ ] Lock Screen (press and hold the Lock Screen → Customize): circular and rectangular show
-      the count and open Drive.
+      the count and open Drive, asking first.
 - [ ] Light and dark, and the largest text size: nothing is cut off or overlaps.
 - [ ] With `SIGHTROUTE_LIVE_ACTIVITY=1` too: the Live Activity still appears during a trip
       ([live-activity.md](live-activity.md)).

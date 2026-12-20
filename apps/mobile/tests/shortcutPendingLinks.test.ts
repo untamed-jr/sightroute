@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import Constants from 'expo-constants';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { takeShortcutGrant } from '../src/shortcuts/links';
 import {
   shortcutsBuilt,
   watchShortcutLinks,
@@ -57,6 +58,13 @@ describe('watchShortcutLinks', () => {
     const open = jest.fn();
     watchShortcutLinks(fakeNative('sightroute://shortcut/privacy-home').native, open);
     expect(open).toHaveBeenCalledWith('/shortcut/privacy-home');
+  });
+
+  it('vouches for the link it opens: it came from Siri or Shortcuts, not a URL', () => {
+    const open = jest.fn();
+    watchShortcutLinks(fakeNative('sightroute://drive').native, open);
+    expect(open).toHaveBeenCalledWith('/shortcut/drive');
+    expect(takeShortcutGrant('drive')).toBe(true);
   });
 
   it('opens nothing when no link is waiting', () => {

@@ -77,6 +77,10 @@ export const routingEn = {
     go: 'Go',
     goHint: 'Starts turn-by-turn guidance on the selected route',
     loading: 'Finding routes…',
+    /** The preview opened from a link outside the app: nothing is planned until this is tapped. */
+    showRoutes: 'Show routes',
+    showRoutesBody:
+      'Opened from a link. Show routes plans the trip from where you are, which sends your location and this place to our routing service.',
     unavailableTitle: 'Routing temporarily unavailable',
     unavailableBody:
       'Sightroute couldn’t reach its routing service. The map and camera alerts still work.',

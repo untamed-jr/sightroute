@@ -46,6 +46,59 @@ export function parseShortcutLink(url: string): ShortcutAction | null {
   return null;
 }
 
+/** Screens a link from outside the app may open as they are: they act only on a tap. */
+const SAFE_SCREENS: readonly string[] = ['search', 'settings', 'about', 'onboarding'];
+
+/**
+ * Where a link opened from outside the app (a web page, another app, a widget, the Shortcuts
+ * app's "Open URL") may land, for expo-router's `redirectSystemPath` (`src/app/+native-intent.ts`).
+ * Every route is otherwise deep-linkable, and any page can open a `sightroute://` link, so:
+ *
+ * - a shortcut link goes to the screen that runs it (`/shortcut/<action>`), which asks before it
+ *   sends anything or starts tracking (`ShortcutRunner`);
+ * - a screen that does nothing until tapped opens, without its parameters;
+ * - anything else (navigation and Drive, the route preview, unknown links) opens the map.
+ *
+ * Siri's hand-off never comes through here: it navigates inside the app (`watchShortcutLinks`).
+ */
+export function externalLinkPath(url: string): string {
+  const action = parseShortcutLink(url.startsWith('/') ? `${SCHEME}${url.slice(1)}` : url);
+  if (action) return shortcutHref(action);
+  if (!url.startsWith('/') && !url.toLowerCase().startsWith(SCHEME)) return '/';
+  const path = (url.startsWith('/') ? url.slice(1) : url.slice(SCHEME.length)).split(/[?#]/)[0];
+  const parts = (path ?? '')
+    .toLowerCase()
+    .split('/')
+    .filter((part) => part !== '');
+  if (parts.length === 1 && SAFE_SCREENS.includes(parts[0]!)) return `/${parts[0]}`;
+  return '/';
+}
+
+/** How long a hand-off's grant waits to be taken by the screen it opens. */
+const GRANT_MS = 10_000;
+let grant: { action: ShortcutAction; at: number } | null = null;
+
+/**
+ * Vouches that the next run of `action` was asked for by the driver through Siri or the
+ * Shortcuts app: the App Intent left the link in memory, never as a URL another app could
+ * open. Kept in memory only, never in a link or route parameter (those can be forged).
+ */
+export function grantShortcut(action: ShortcutAction): void {
+  grant = { action, at: Date.now() };
+}
+
+/** True once, if `action` was vouched for in the last few seconds. */
+export function takeShortcutGrant(action: string | undefined): boolean {
+  if (grant === null) return false;
+  if (Date.now() - grant.at > GRANT_MS) {
+    grant = null;
+    return false;
+  }
+  if (grant.action !== action) return false;
+  grant = null;
+  return true;
+}
+
 export interface ShortcutMessage {
   title: string;
   body: string;

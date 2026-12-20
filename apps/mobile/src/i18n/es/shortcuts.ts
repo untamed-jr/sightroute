@@ -20,6 +20,12 @@ export const shortcutsEs: Shape<typeof shortcutsEn> = {
     body: 'Termínalo primero y luego pide la ruta otra vez.',
   },
   ok: 'OK',
+  confirmDrive: {
+    title: '¿Iniciar el modo Conducir?',
+    body: 'El modo Conducir te avisa de las cámaras que tienes delante y usa tu ubicación hasta que lo termines.',
+    start: 'Iniciar Conducir',
+    cancel: 'Ahora no',
+  },
 
   native: {
     privacyHome: {

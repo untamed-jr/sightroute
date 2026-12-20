@@ -9,6 +9,7 @@ import { Alert, Text } from 'react-native';
 import DriveLinkScreen from '../src/app/drive';
 import ShortcutScreen from '../src/app/shortcut/[action]';
 import { shortcutsStrings } from '../src/i18n/shortcuts';
+import { grantShortcut } from '../src/shortcuts/links';
 import { usePlaces } from '../src/state/places';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
@@ -38,9 +39,10 @@ function Layout() {
 function RouteStandIn() {
   const params = useLocalSearchParams<{ privacy?: string }>();
   const destination = useTrip((s) => s.destination);
+  const planOnTap = useTrip((s) => s.planOnTap);
   useEffect(() => () => useTrip.getState().clear(), []);
   return (
-    <Text>{`route to ${destination?.name ?? 'nowhere'} privacy=${params.privacy ?? '-'}`}</Text>
+    <Text>{`route to ${destination?.name ?? 'nowhere'} privacy=${params.privacy ?? '-'} tap=${planOnTap}`}</Text>
   );
 }
 
@@ -86,7 +88,20 @@ describe('links into the app', () => {
     usePlaces.getState().setHome(HOME);
     await renderRouter(routes, { initialUrl: '/shortcut/privacy-home' });
     await waitFor(() => expect(screen).toHavePathname('/route'));
-    expect(screen.getByText('route to Home privacy=1')).toBeOnTheScreen();
+    // A link from outside the app: nothing is planned (or sent) until the driver taps.
+    expect(screen.getByText('route to Home privacy=1 tap=true')).toBeOnTheScreen();
+  });
+
+  it('Siri’s hand-off opens the route preview and plans straight away', async () => {
+    usePlaces.getState().setHome(HOME);
+    await renderRouter(routes, { initialUrl: '/' });
+    await act(async () => {
+      // What watchShortcutLinks does with the link the App Intent left in memory.
+      grantShortcut('privacy-home');
+      router.navigate('/shortcut/privacy-home');
+    });
+    await waitFor(() => expect(screen).toHavePathname('/route'));
+    expect(screen.getByText('route to Home privacy=1 tap=false')).toBeOnTheScreen();
   });
 
   it('a link that arrives on the map opens the preview to Work, and Back returns to the map', async () => {
@@ -94,7 +109,7 @@ describe('links into the app', () => {
     await renderRouter(routes, { initialUrl: '/' });
     await act(async () => router.navigate('/shortcut/privacy-work'));
     await waitFor(() => expect(screen).toHavePathname('/route'));
-    expect(screen.getByText('route to Office privacy=1')).toBeOnTheScreen();
+    expect(screen.getByText('route to Office privacy=1 tap=true')).toBeOnTheScreen();
     await act(async () => router.back());
     expect(screen).toHavePathname('/');
     expect(useTrip.getState().destination).toBeUndefined();
@@ -107,10 +122,12 @@ describe('links into the app', () => {
       useTrip.getState().setDestination(WORK);
       router.push('/route');
     });
-    expect(screen.getByText('route to Office privacy=-')).toBeOnTheScreen();
+    expect(screen.getByText('route to Office privacy=- tap=false')).toBeOnTheScreen();
 
     await act(async () => router.navigate('/shortcut/privacy-home'));
-    await waitFor(() => expect(screen.getByText('route to Home privacy=1')).toBeOnTheScreen());
+    await waitFor(() =>
+      expect(screen.getByText('route to Home privacy=1 tap=true')).toBeOnTheScreen(),
+    );
     expect(useTrip.getState().destination).toEqual(HOME);
   });
 
@@ -124,8 +141,14 @@ describe('links into the app', () => {
     );
   });
 
-  it('sightroute://drive starts Drive', async () => {
+  it('sightroute://drive asks before starting Drive', async () => {
     await renderRouter(routes, { initialUrl: '/drive' });
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(screen).toHavePathname('/drive');
+    const [title, , buttons] = alert.mock.calls.at(-1)!;
+    expect(title).toBe(shortcutsStrings.confirmDrive.title);
+    const start = buttons!.find((b) => b.text === shortcutsStrings.confirmDrive.start)!;
+    await act(async () => start.onPress?.());
     await waitFor(() => expect(screen).toHavePathname('/navigate'));
     expect(screen.getByText('navigate mode=drive')).toBeOnTheScreen();
   });

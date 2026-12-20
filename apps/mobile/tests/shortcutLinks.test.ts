@@ -1,10 +1,13 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import type { Place } from '@sightroute/core';
 
 import { shortcutsStrings } from '../src/i18n/shortcuts';
 import {
+  externalLinkPath,
+  grantShortcut,
   parseShortcutLink,
   resolveShortcut,
+  takeShortcutGrant,
   SHORTCUT_ACTIONS,
   shortcutHref,
   shortcutLink,
@@ -92,5 +95,57 @@ describe('resolveShortcut', () => {
   it('tells the driver what to do in plain words', () => {
     expect(shortcutsStrings.homeNotSet.body).toMatch(/Set as Home/);
     expect(shortcutsStrings.workNotSet.body).toMatch(/Set as Work/);
+  });
+});
+
+describe('externalLinkPath (links opened from outside the app)', () => {
+  it('sends shortcut links to the screen that asks before acting', () => {
+    expect(externalLinkPath('sightroute://shortcut/privacy-home')).toBe('/shortcut/privacy-home');
+    expect(externalLinkPath('sightroute://shortcut/privacy-work?go=1')).toBe(
+      '/shortcut/privacy-work',
+    );
+    expect(externalLinkPath('/shortcut/cameras-nearby')).toBe('/shortcut/cameras-nearby');
+    expect(externalLinkPath('sightroute://drive')).toBe('/shortcut/drive');
+    expect(externalLinkPath('/drive')).toBe('/shortcut/drive');
+  });
+
+  it('never opens a screen that acts on its own: navigation, Drive, the route preview', () => {
+    for (const url of [
+      'sightroute://navigate',
+      'sightroute://navigate?mode=drive',
+      '/navigate?mode=carplay',
+      'sightroute://route?privacy=1',
+      'sightroute://shortcut/unknown',
+      'sightroute://shortcut/drive/extra',
+      'https://example.com/anything',
+    ]) {
+      expect([url, externalLinkPath(url)]).toEqual([url, '/']);
+    }
+  });
+
+  it('opens the screens that do nothing until tapped, without their parameters', () => {
+    expect(externalLinkPath('sightroute://search?stop=1')).toBe('/search');
+    expect(externalLinkPath('sightroute://settings')).toBe('/settings');
+    expect(externalLinkPath('sightroute://about')).toBe('/about');
+    expect(externalLinkPath('sightroute://')).toBe('/');
+    expect(externalLinkPath('/')).toBe('/');
+  });
+});
+
+describe('shortcut grants (Siri and Shortcuts hand-offs)', () => {
+  it('is taken once, for the action it was given for', () => {
+    expect(takeShortcutGrant('drive')).toBe(false);
+    grantShortcut('drive');
+    expect(takeShortcutGrant('privacy-home')).toBe(false);
+    expect(takeShortcutGrant('drive')).toBe(true);
+    expect(takeShortcutGrant('drive')).toBe(false);
+  });
+
+  it('runs out if nothing takes it soon', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    grantShortcut('privacy-home');
+    now.mockReturnValue(1_000_000 + 60_000);
+    expect(takeShortcutGrant('privacy-home')).toBe(false);
+    now.mockRestore();
   });
 });

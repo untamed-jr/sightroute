@@ -76,6 +76,9 @@ export const routingEs: Shape<typeof routingEn> = {
     go: 'Ir',
     goHint: 'Inicia la guía paso a paso en la ruta seleccionada',
     loading: 'Buscando rutas…',
+    showRoutes: 'Mostrar rutas',
+    showRoutesBody:
+      'Se abrió desde un enlace. Mostrar rutas planifica el viaje desde donde estás, lo que envía tu ubicación y este lugar a nuestro servicio de rutas.',
     unavailableTitle: 'Las rutas no están disponibles por ahora',
     unavailableBody:
       'Sightroute no pudo conectarse con su servicio de rutas. El mapa y los avisos de cámaras siguen funcionando.',

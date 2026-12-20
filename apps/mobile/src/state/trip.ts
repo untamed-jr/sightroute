@@ -6,7 +6,8 @@ import { create } from 'zustand';
  * and disappear when the app is closed.
  *
  * Who sets and clears what:
- * - `destination`: set by search (`setDestination`, which also drops any earlier plan and stops);
+ * - `destination`: set by search (`setDestination`, which also drops any earlier plan and stops)
+ *   and by shortcut links (`ShortcutRunner`, with `planOnTap` for a link from outside the app);
  *   cleared when the route preview closes, the trip ends or the driver arrives (`clear`).
  * - `stops`: up to `MAX_TRIP_STOPS` places to stop at on the way, in order. Added from search in
  *   "add a stop" mode, removed and reordered on the route preview (each change drops the plan);
@@ -28,7 +29,14 @@ export interface TripState {
   navigating: boolean;
   /** True while Drive mode (alerts without a route) is active. */
   driving: boolean;
-  setDestination(destination: Place | undefined): void;
+  /**
+   * The destination came from a link opened from outside the app: the route preview plans
+   * nothing (and sends nothing) until the driver taps Show routes.
+   */
+  planOnTap: boolean;
+  setDestination(destination: Place | undefined, options?: { planOnTap?: boolean }): void;
+  /** The driver tapped Show routes. */
+  allowPlanning(): void;
   /**
    * Adds a stop after the others. False (and nothing changes) when the trip already has
    * `MAX_TRIP_STOPS` stops or the place is already a stop or the destination.
@@ -58,8 +66,16 @@ export const useTrip = create<TripState>((set, get) => ({
   privacy: true,
   navigating: false,
   driving: false,
-  setDestination: (destination) =>
-    set({ destination, stops: NO_STOPS, planned: undefined, selectedRouteId: undefined }),
+  planOnTap: false,
+  setDestination: (destination, options) =>
+    set({
+      destination,
+      stops: NO_STOPS,
+      planned: undefined,
+      selectedRouteId: undefined,
+      planOnTap: options?.planOnTap ?? false,
+    }),
+  allowPlanning: () => set({ planOnTap: false }),
   addStop: (place) => {
     const { stops, destination } = get();
     if (stops.length >= MAX_TRIP_STOPS) return false;
@@ -99,6 +115,7 @@ export const useTrip = create<TripState>((set, get) => ({
       selectedRouteId: undefined,
       privacy: true,
       navigating: false,
+      planOnTap: false,
     }),
 }));
 

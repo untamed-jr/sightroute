@@ -597,6 +597,26 @@ describe('route preview screen', () => {
     });
   });
 
+  it('opened from a link, plans nothing until the driver taps Show routes', async () => {
+    useTrip.getState().setDestination(DEST, { planOnTap: true });
+    mockParams.privacy = '1';
+    mockPlan.mockImplementation(() => ({ loading: false, retry }));
+    await render(<RoutePreviewScreen />);
+    // Planning sends the phone's location and the destination to the relay: not on a link alone.
+    expect(mockPlanRest.mock.calls.every(([, enabled]) => !enabled)).toBe(true);
+    expect(screen.getByText(DEST.name)).toBeOnTheScreen();
+    expect(screen.getByText(t.showRoutesBody)).toBeOnTheScreen();
+    expect(screen.getByTestId('route-go')).toBeDisabled();
+    expect(screen.queryByTestId('route-skeleton')).toBeNull();
+
+    mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry }));
+    await fireEvent.press(screen.getByRole('button', { name: t.showRoutes }));
+    expect(mockPlanRest).toHaveBeenLastCalledWith([], true);
+    expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+    expect(screen.getByTestId('route-go')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: t.showRoutes })).toBeNull();
+  });
+
   it('goes back when opened without a destination', async () => {
     useTrip.getState().clear();
     mockPlan.mockImplementation(() => ({ loading: false, retry }));

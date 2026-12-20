@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { ShortcutsModule } from '../../modules/shortcuts';
-import { parseShortcutLink, shortcutHref } from './links';
+import { grantShortcut, parseShortcutLink, shortcutHref } from './links';
 
 /** What the hand-off needs from the native module. */
 export interface ShortcutsNative {
@@ -46,7 +46,10 @@ export function watchShortcutLinks(
       return;
     }
     const action = link ? parseShortcutLink(link) : null;
-    if (action) open(shortcutHref(action));
+    if (!action) return;
+    // Handed over in memory by the App Intent the driver ran, so it may act in one step.
+    grantShortcut(action);
+    open(shortcutHref(action));
   };
   take();
   const onLink = native.addListener('onLink', take);
