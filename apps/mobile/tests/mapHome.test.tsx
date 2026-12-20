@@ -7,7 +7,9 @@ import { Dimensions, Linking } from 'react-native';
 
 import Home from '../src/app/index';
 import { mapStrings } from '../src/i18n/map';
+import { reportStrings } from '../src/i18n/report';
 import { MAP_STYLES } from '../src/map/styles';
+import { useParking } from '../src/state/parking';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
 
@@ -337,6 +339,49 @@ describe('map home', () => {
       screen.getByRole('radio', { name: `${mapStrings.layersSheet.theme}: Dark` }),
     );
     expect(useSettings.getState().theme).toBe('dark');
+  });
+
+  it('pins a camera report at the middle of the map, never at the user’s own location', async () => {
+    useParking.getState().clear();
+    await render(<Home />);
+    expect(await screen.findByTestId('user-location')).toBeOnTheScreen();
+    await loadMap();
+    // The user pans across town to a camera; their phone is still at HOME.
+    await moveMap([-122.3, 37.8, -122.26, 37.84], 14);
+
+    await fireEvent.press(screen.getByRole('button', { name: reportStrings.spot.pinButton }));
+    const pin = screen.getByTestId('source-spot-pin');
+    const [lon, lat] = (pin.props.data as GeoJSON.FeatureCollection<GeoJSON.Point>).features[0]!
+      .geometry.coordinates as [number, number];
+    expect(lon).toBeCloseTo(-122.28, 6);
+    expect(lat).toBeCloseTo(37.82, 6);
+    expect(screen.getByText(reportStrings.spot.whereSplit)).toBeOnTheScreen();
+
+    // "I parked here" from the button still means where the phone is.
+    await fireEvent.press(screen.getByTestId('spot-parked'));
+    await fireEvent.press(screen.getByTestId('parking-save'));
+    expect(useParking.getState().spot).toMatchObject({ lat: HOME.latitude, lon: HOME.longitude });
+    expect(screen.queryByTestId('source-spot-pin')).toBeNull();
+  });
+
+  it('uses the held point for both a report and parking after a long press', async () => {
+    useParking.getState().clear();
+    await render(<Home />);
+    await loadMap();
+    await act(async () => {
+      fireEvent(screen.getByTestId('map-view'), 'longPress', {
+        nativeEvent: { lngLat: [-122.5, 37.7] },
+      });
+    });
+    const pin = screen.getByTestId('source-spot-pin');
+    expect(
+      (pin.props.data as GeoJSON.FeatureCollection<GeoJSON.Point>).features[0]!.geometry
+        .coordinates,
+    ).toEqual([-122.5, 37.7]);
+    expect(screen.getByText(reportStrings.spot.wherePin)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('spot-parked'));
+    await fireEvent.press(screen.getByTestId('parking-save'));
+    expect(useParking.getState().spot).toMatchObject({ lat: 37.7, lon: -122.5 });
   });
 
   it('shows a nearby list and quick actions in a side panel on wide screens', async () => {

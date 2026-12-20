@@ -36,6 +36,7 @@ import {
 import { LayersSheet } from './LayersSheet';
 import { NearbyPanel } from './NearbyPanel';
 import { ParkingLayer } from './ParkingLayer';
+import { SpotPinLayer } from './SpotPinLayer';
 import { GoneReportSheet, ParkingSheet, SpotSheet } from './SpotSheets';
 import { reportStrings } from '../i18n/report';
 import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
@@ -49,6 +50,13 @@ interface Feed {
 }
 
 const EASE_MS = 600;
+/** How far below the pin to centre the map, as a share of its height, so the pin clears the sheet. */
+const SPOT_PIN_SHIFT = 0.3;
+
+interface LatLon {
+  lat: number;
+  lon: number;
+}
 
 function openSearch() {
   router.push('/search');
@@ -90,7 +98,9 @@ export function MapScreen() {
   const [selected, setSelected] = useState<Camera | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
-  const [spotAt, setSpotAt] = useState<{ lat: number; lon: number } | null>(null);
+  // Where a camera report goes, and where "I parked here" saves. The same point after a long
+  // press; from the pin button, the report goes at the middle of the map and parking uses GPS.
+  const [spotAt, setSpotAt] = useState<{ report: LatLon; park: LatLon } | null>(null);
   const [goneCamera, setGoneCamera] = useState<Camera | null>(null);
   const [parkingOpen, setParkingOpen] = useState(false);
   const savedSpot = useParking((s) => s.spot);
@@ -115,21 +125,28 @@ export function MapScreen() {
     useParking.getState().prune();
   }, []);
 
-  const openSpotSheet = (at: { lat: number; lon: number }) => {
+  const openSpotSheet = (report: LatLon, park: LatLon = report) => {
     setSelected(null);
     setLayersOpen(false);
-    setSpotAt(at);
+    setSpotAt({ report, park });
+    // Bring the pin above the sheet, which covers the lower part of the map.
+    if (view) {
+      setFollowing(false);
+      cameraRef.current?.easeTo({
+        center: [report.lon, report.lat - SPOT_PIN_SHIFT * (view.bbox.maxLat - view.bbox.minLat)],
+        duration: EASE_MS,
+      });
+    }
   };
 
   const openSpotSheetFromButton = () => {
-    const center = view
-      ? {
-          lat: (view.bbox.minLat + view.bbox.maxLat) / 2,
-          lon: (view.bbox.minLon + view.bbox.maxLon) / 2,
-        }
-      : null;
-    const at = position ?? center;
-    if (at) openSpotSheet({ lat: at.lat, lon: at.lon });
+    if (!view) return;
+    const center = {
+      lat: (view.bbox.minLat + view.bbox.maxLat) / 2,
+      lon: (view.bbox.minLon + view.bbox.maxLon) / 2,
+    };
+    // A report must never land on the user's own location by surprise: it is public.
+    openSpotSheet(center, position ? { lat: position.lat, lon: position.lon } : center);
   };
 
   const routeToParking = () => {
@@ -244,6 +261,7 @@ export function MapScreen() {
             }}
           />
         ) : null}
+        {spotAt ? <SpotPinLayer lat={spotAt.report.lat} lon={spotAt.report.lon} /> : null}
         {granted ? <NativeUserLocation /> : null}
       </MapView>
 
@@ -329,7 +347,7 @@ export function MapScreen() {
       {goneCamera ? (
         <GoneReportSheet camera={goneCamera} onClose={() => setGoneCamera(null)} />
       ) : spotAt ? (
-        <SpotSheet lat={spotAt.lat} lon={spotAt.lon} onClose={() => setSpotAt(null)} />
+        <SpotSheet report={spotAt.report} park={spotAt.park} onClose={() => setSpotAt(null)} />
       ) : parkingOpen && parking ? (
         <ParkingSheet
           spot={parking}

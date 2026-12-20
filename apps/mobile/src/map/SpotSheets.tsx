@@ -41,20 +41,24 @@ export function GoneReportSheet({ camera, onClose }: { camera: Camera; onClose: 
 
 type SpotStep = 'menu' | 'park' | 'report';
 
-/** Options for a point on the map: report a camera there, or mark it as where you parked. */
+/**
+ * Options for a point on the map: report a camera at `report`, or save `park` as where you
+ * parked. They are the same point after a long press.
+ */
 export function SpotSheet({
-  lat,
-  lon,
+  report,
+  park,
   onClose,
 }: {
-  lat: number;
-  lon: number;
+  report: { lat: number; lon: number };
+  park: { lat: number; lon: number };
   onClose: () => void;
 }) {
   const { colors, spacing, typography } = useTheme();
   const [step, setStep] = useState<SpotStep>('menu');
   const [note, setNote] = useState('');
-  const seed: ReportSeed = { kind: 'missing', lat, lon };
+  const seed: ReportSeed = { kind: 'missing', lat: report.lat, lon: report.lon };
+  const samePoint = report.lat === park.lat && report.lon === park.lon;
 
   return (
     <Body label={t.spot.title}>
@@ -93,7 +97,7 @@ export function SpotSheet({
           <Button
             label={t.parking.save}
             onPress={() => {
-              useParking.getState().save({ lat, lon, note });
+              useParking.getState().save({ lat: park.lat, lon: park.lon, note });
               onClose();
             }}
             testID="parking-save"
@@ -104,6 +108,9 @@ export function SpotSheet({
         <BottomSheetView style={{ gap: spacing.sm }} testID="spot-menu">
           <Text style={[typography.heading, { color: colors.text }]} accessibilityRole="header">
             {t.spot.title}
+          </Text>
+          <Text style={[typography.caption, { color: colors.textSecondary }]}>
+            {samePoint ? t.spot.wherePin : t.spot.whereSplit}
           </Text>
           <Button
             label={t.spot.report}
