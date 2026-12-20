@@ -95,6 +95,7 @@ export function usePlannedRoutes(
         index,
         units,
         avoidEnforcement,
+        speedLimits: useSettings.getState().showSpeedLimit,
         signal: controller.signal,
         provider: parts.current.provider,
         getOrigin: parts.current.getOrigin,

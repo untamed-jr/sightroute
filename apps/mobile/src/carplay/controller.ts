@@ -456,6 +456,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
       index,
       units: settings.units,
       avoidEnforcement: settings.avoidEnforcementCameras,
+      speedLimits: settings.showSpeedLimit,
       signal: abort.signal,
     });
     if (abort.signal.aborted || mode !== 'browse') return;

@@ -31,6 +31,8 @@ export interface PlanTripInput {
   units: Units;
   /** The "Also avoid speed & red-light cameras" setting. */
   avoidEnforcement: boolean;
+  /** Ask for speed limits along the routes (one more relay credit per request). */
+  speedLimits?: boolean;
   signal?: AbortSignal;
   /** Defaults to the app's relay client. */
   provider?: RouteProvider;
@@ -61,6 +63,7 @@ export async function planTrip(input: PlanTripInput): Promise<PlanTripResult> {
         origin,
         destination: { lat: input.destination.lat, lon: input.destination.lon },
         units: input.units,
+        ...(input.speedLimits ? { speedLimits: true } : {}),
       },
       input.index ?? EMPTY_INDEX,
       {

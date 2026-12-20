@@ -1,9 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CAMERA_TYPES, type CameraType, type Units } from '@sightroute/core';
+import {
+  CAMERA_TYPES,
+  SPEEDING_THRESHOLDS,
+  type CameraType,
+  type SpeedingThreshold,
+  type Units,
+} from '@sightroute/core';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+
+/** The driver's marker on the trip maps. `dot` is the original dot and halo. */
+export const PUCK_STYLES = ['dot', 'arrow', 'car', 'sports', 'pickup', 'motorbike'] as const;
+export type PuckStyle = (typeof PUCK_STYLES)[number];
 
 export interface SettingsData {
   units: Units;
@@ -20,6 +30,14 @@ export interface SettingsData {
   avoidEnforcementCameras: boolean;
   keepAwake: boolean;
   onboarded: boolean;
+  /** Driver marker on the trip maps. */
+  puckStyle: PuckStyle;
+  /** Show the speed limit sign while navigating (asks the relay for speed limits). */
+  showSpeedLimit: boolean;
+  /** "Warn when over the limit by", stored in mph (0, 5, 10); metric shows 0, 8, 16 km/h. */
+  speedingThreshold: SpeedingThreshold;
+  /** Chime once when going over the limit by the threshold. */
+  speedingChime: boolean;
 }
 
 export interface SettingsState extends SettingsData {
@@ -45,6 +63,10 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   avoidEnforcementCameras: false,
   keepAwake: true,
   onboarded: false,
+  puckStyle: 'dot',
+  showSpeedLimit: true,
+  speedingThreshold: 5,
+  speedingChime: false,
 });
 
 function freshDefaults(): SettingsData {
@@ -95,6 +117,13 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     const v = s[key];
     if (typeof v === 'boolean') out[key] = v;
   }
+  // Driving extras: the driver marker and the speed limit sign.
+  if (PUCK_STYLES.includes(s.puckStyle as PuckStyle)) out.puckStyle = s.puckStyle as PuckStyle;
+  if (SPEEDING_THRESHOLDS.includes(s.speedingThreshold as SpeedingThreshold)) {
+    out.speedingThreshold = s.speedingThreshold as SpeedingThreshold;
+  }
+  if (typeof s.showSpeedLimit === 'boolean') out.showSpeedLimit = s.showSpeedLimit;
+  if (typeof s.speedingChime === 'boolean') out.speedingChime = s.speedingChime;
   return out;
 }
 
