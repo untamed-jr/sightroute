@@ -70,7 +70,12 @@
     "autolinking": {
       "exclude": [
         "@bacons/apple-targets"
-      ]
+      ],
+      "android": {
+        "exclude": [
+          "expo-notifications"
+        ]
+      }
     }
   }
 }

@@ -79,7 +79,8 @@ your app")
   location foreground service and `POST_NOTIFICATIONS` (asked once, at trip start on Android 13+,
   so the trip notification is visible). Background location, microphone, overlay and storage
   permissions are blocked in `app.config.ts`, as is `RECEIVE_BOOT_COMPLETED`, which
-  `expo-notifications` would add: the app schedules nothing for later. The Lock Screen and Apple
+  `expo-notifications` would add: the app schedules nothing for later. That library is not
+  linked into the Android app at all, so it carries no Firebase Cloud Messaging code. The Lock Screen and Apple
   Watch camera alerts are an iPhone-only, opt-in setting; they are local notifications made on
   the phone and send nothing anywhere, so they change no answer here.
 - **Reports sent to OpenStreetMap (decision 2026-12-20: no change to the answers above).** The

@@ -232,6 +232,7 @@ export function useCameraAlerts(
         t.closest = Math.min(t.closest, t.distance);
         if (t.distance > forgetBeyond || t.distance > t.closest + MOVING_AWAY_METERS) {
           map.delete(id);
+          clearNotified(id);
         }
       }
 

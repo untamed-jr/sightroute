@@ -45,6 +45,24 @@ describe('Lock Screen and Apple Watch camera alerts', () => {
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
+  it('never load the notifications module on Android, where it is not linked', async () => {
+    Platform.OS = 'android';
+    let loaded = false;
+    let api: typeof import('../src/alerts/lockScreenAlerts') | undefined;
+    jest.isolateModules(() => {
+      jest.doMock('expo-notifications', () => {
+        loaded = true;
+        return {};
+      });
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      api = require('../src/alerts/lockScreenAlerts') as typeof api;
+    });
+    expect(api!.postCameraNotification(camera, 480, 'imperial', true)).toBe(false);
+    api!.dismissCameraNotification('osm-n7');
+    await expect(api!.requestLockScreenAlertPermission()).resolves.toBe(false);
+    expect(loaded).toBe(false);
+  });
+
   it('post nothing while the app is on screen, where the voice and chime already play', () => {
     appState('active');
     expect(postCameraNotification(camera, 480, 'imperial', true)).toBe(false);

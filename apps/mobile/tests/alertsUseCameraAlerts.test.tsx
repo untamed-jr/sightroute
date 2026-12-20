@@ -210,6 +210,17 @@ describe('useCameraAlerts', () => {
       expect(h.deps.notify).toHaveBeenCalledWith(expect.anything(), 400, 'imperial', false);
     });
 
+    it('takes a camera’s notification away when the card gives up on it, too', async () => {
+      const h = harness();
+      const { result } = await renderHook(() => useCameraAlerts(h.index, on, { deps: h.deps }));
+      h.emit({ kind: 'approach', camera: cam('c1', 300), distanceMeters: 300 });
+      await act(async () => result.current.handleFix(fixAt(0)));
+      // Driving away without the engine ever saying "passed".
+      await act(async () => result.current.handleFix(fixAt(-400)));
+      expect(result.current.alert).toBeNull();
+      expect(h.deps.clearNotification).toHaveBeenCalledWith('c1');
+    });
+
     it('takes a camera’s notification away once it is passed, and the rest when the trip ends', async () => {
       const h = harness();
       const { result, unmount } = await renderHook(() =>

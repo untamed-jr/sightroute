@@ -1,16 +1,17 @@
 import { formatDistance, type Camera, type Units } from '@sightroute/core';
-import * as Notifications from 'expo-notifications';
+import type * as NotificationsModule from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 
 import { notificationStrings } from '../i18n/notifications';
 
 /**
  * How a camera notification interrupts. `timeSensitive` would break through Focus and the
- * notification summary, but iOS honors it only for apps with the Time Sensitive Notifications
- * entitlement, local notifications included, and a new entitlement fails to sign until the
- * provisioning profile has it (as with CarPlay). `active` needs nothing: it lights the screen,
- * sounds, and is mirrored to a paired Apple Watch, which taps the wrist. It doesn't break through
- * a Focus such as Driving that silences Sightroute.
+ * notification summary, but as we understand it iOS honors it only for apps with the Time
+ * Sensitive Notifications capability (an entitlement), local notifications included; we could
+ * not confirm that in Apple's docs, so check before switching. A new entitlement also fails to
+ * sign until the provisioning profile has it (as with CarPlay). `active` needs nothing: it lights
+ * the screen, can sound, and is mirrored to a paired Apple Watch. It doesn't break through a
+ * Focus, such as Driving, that silences Sightroute.
  */
 export const CAMERA_ALERT_INTERRUPTION = 'active' as const;
 
@@ -21,10 +22,31 @@ function notificationId(cameraId: string): string {
 
 /**
  * Offered on iPhone only, where iOS mirrors a notification to a paired Apple Watch. Android
- * already shows the trip in its own notification.
+ * already shows the trip in its own notification, and doesn't link expo-notifications.
  */
 export function lockScreenAlertsSupported(): boolean {
   return Platform.OS === 'ios';
+}
+
+let loaded: typeof NotificationsModule | null | undefined;
+
+/**
+ * expo-notifications, loaded on first use on iPhone only. It is linked into iOS builds only
+ * (`expo.autolinking.android.exclude` in package.json): its Android side brings Firebase Cloud
+ * Messaging, which an app with no push notifications has no use for, and importing it there
+ * would fail for want of its native module.
+ */
+function notifications(): typeof NotificationsModule | null {
+  if (!lockScreenAlertsSupported()) return null;
+  if (loaded === undefined) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      loaded = require('expo-notifications') as typeof NotificationsModule;
+    } catch {
+      loaded = null;
+    }
+  }
+  return loaded;
 }
 
 let handlerSet = false;
@@ -34,7 +56,7 @@ let handlerSet = false;
  * back, it is never shown over the app, where the card, chime and voice already alert. Without
  * a handler, expo-notifications would show it with a sound.
  */
-function ensureForegroundHandler(): void {
+function ensureForegroundHandler(Notifications: typeof NotificationsModule): void {
   if (handlerSet) return;
   handlerSet = true;
   Notifications.setNotificationHandler({
@@ -77,9 +99,10 @@ export function postCameraNotification(
   units: Units,
   sound: boolean,
 ): boolean {
-  if (!lockScreenAlertsSupported()) return false;
-  if (AppState.currentState === 'active') return false;
-  ensureForegroundHandler();
+  if (!lockScreenAlertsSupported() || AppState.currentState === 'active') return false;
+  const Notifications = notifications();
+  if (!Notifications) return false;
+  ensureForegroundHandler(Notifications);
   Notifications.scheduleNotificationAsync({
     identifier: notificationId(camera.id),
     content: cameraNotificationContent(camera, distanceMeters, units, sound),
@@ -90,8 +113,9 @@ export function postCameraNotification(
 
 /** Takes a camera's notification off the Lock Screen and the watch, if it is there. */
 export function dismissCameraNotification(cameraId: string): void {
-  if (!lockScreenAlertsSupported()) return;
-  Notifications.dismissNotificationAsync(notificationId(cameraId)).catch(() => undefined);
+  notifications()
+    ?.dismissNotificationAsync(notificationId(cameraId))
+    .catch(() => undefined);
 }
 
 /**
@@ -99,6 +123,8 @@ export function dismissCameraNotification(cameraId: string): void {
  * setting on. Resolves to whether they are allowed; never rejects.
  */
 export async function requestLockScreenAlertPermission(): Promise<boolean> {
+  const Notifications = notifications();
+  if (!Notifications) return false;
   try {
     const result = await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: true, allowBadge: false },
