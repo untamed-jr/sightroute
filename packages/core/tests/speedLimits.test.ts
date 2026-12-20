@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { destinationPoint } from '../src/geo';
+import { planRoutes } from '../src/planner';
 import { encodePolyline } from '../src/polyline';
+import { CameraIndex } from '../src/spatial';
 import {
   createSpeedingWatcher,
   displaySpeed,
@@ -195,5 +198,45 @@ describe('createSpeedingWatcher', () => {
     expect(w.update(50, 35, 0)).toBe(true);
     expect(w.update(undefined, 35, 0)).toBe(false);
     expect(w.update(50, 35, 0)).toBe(true);
+  });
+});
+
+describe('speed limits through the planner', () => {
+  it('asks on every round and keeps the limits on the recommended Privacy route', async () => {
+    const O = { lat: 40, lon: -75 };
+    const lane = (id: string, east: number, duration: number): Route => {
+      const base = destinationPoint(O, 90, east);
+      return {
+        id,
+        shape: Array.from({ length: 21 }, (_, i) => destinationPoint(base, 0, i * 100)),
+        distanceMeters: 2000,
+        durationSeconds: duration,
+        maneuvers: [],
+        summary: id,
+        speedLimits: [
+          { beginShapeIndex: 0, endShapeIndex: 20, value: east ? 30 : 45, unit: 'mph' },
+        ],
+      };
+    };
+    const cam = destinationPoint(O, 0, 1000);
+    const index = new CameraIndex([{ id: 'c1', type: 'alpr', lat: cam.lat, lon: cam.lon }]);
+    const calls: boolean[] = [];
+    const provider = {
+      async route(r: { speedLimits?: boolean; excludeLocations?: unknown[] }) {
+        calls.push(r.speedLimits === true);
+        return r.excludeLocations?.length ? [lane('around', 500, 700)] : [lane('fast', 0, 600)];
+      },
+    };
+    const plan = await planRoutes(
+      provider,
+      { origin: O, destination: destinationPoint(O, 0, 2000), speedLimits: true },
+      index,
+      { privacy: true, avoidTypes: ['alpr'] },
+    );
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls.every(Boolean)).toBe(true);
+    const recommended = plan.routes.find((r) => r.id === plan.recommendedId)!;
+    expect(recommended.summary).toBe('around');
+    expect(recommended.speedLimits?.[0]?.value).toBe(30);
   });
 });
