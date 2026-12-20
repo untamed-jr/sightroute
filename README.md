@@ -94,6 +94,9 @@ searches in a national network for immigration-related reasons in 2025.
 - **Accessible.** Dynamic Type, VoiceOver and TalkBack labels, large touch targets, high contrast,
   Reduce Motion.
 
+**Coming in a later update:** Apple CarPlay (map, search, route preview and guidance on the car's
+display). The code is in the repository behind a build flag; see [docs/carplay.md](docs/carplay.md).
+
 ## Privacy, plainly
 
 - **No account, no ads, no analytics, no crash-reporting SDKs, nothing sold.**
@@ -161,14 +164,14 @@ Sightroute treats foldables as first-class devices, not stretched phones:
 ## Repository layout
 
 ```
-apps/mobile/        Expo (React Native, TypeScript) app, including modules/fold-posture
+apps/mobile/        Expo (React Native, TypeScript) app, including modules/fold-posture and modules/carplay
 packages/core/      Pure TypeScript: geo math, camera matching, alerts, Privacy route planner
 workers/relay/      Cloudflare Worker privacy relay for routing and search
 tools/camera-data/  OpenStreetMap → camera dataset builder (runs nightly)
 site/               Website and privacy policy (GitHub Pages), plus the published dataset
 store/              App Store and Google Play listings, review notes, privacy answers
 brand/              Logo and icon sources
-docs/               Architecture, release process, owner setup, privacy data flows
+docs/               Architecture, release process, owner setup, privacy data flows, CarPlay
 ```
 
 ## Development quickstart

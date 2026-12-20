@@ -51,7 +51,5 @@ The form's exact fields may change. These are the answers it asks for, in the fo
 
 ## After approval
 
-1. Apple adds `com.apple.developer.carplay-maps` to the App ID.
-2. Regenerate the provisioning profile with `npx eas-cli credentials -p ios` (Build Credentials →
-   set up again), so builds carry the entitlement.
-3. Build the CarPlay scene (see the CarPlay App Programming Guide, "Navigation apps").
+Apple approved the request. The code and the steps to turn it on (App ID capability, regenerating
+the provisioning profile, testing) are in [carplay.md](carplay.md).
