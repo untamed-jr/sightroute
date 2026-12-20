@@ -1,6 +1,6 @@
 import type { Place, PlannedRoutes, ScoredRoute } from '@sightroute/core';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { RouteCard } from '../components/RouteCard';
+import { RouteComparison } from '../components/RouteComparison';
 import { Toggle } from '../components/Toggle';
 import { useCameraIndex } from '../data/useCameraIndex';
 import { strings } from '../i18n';
@@ -23,7 +24,8 @@ import { routingStrings } from '../i18n/routing';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
-import { EMPTY_SUMMARY, summarizeRouteCameras } from '../routing/cameraSummary';
+import { EMPTY_SUMMARY, fastestRoute, summarizeRouteCameras } from '../routing/cameraSummary';
+import { compareRoutes, privacyForPick } from '../routing/compare';
 import { requestForegroundLocation } from '../routing/location';
 import { RoutePreviewMap } from '../routing/RoutePreviewMap';
 import { usePlannedRoutes, type PlanError } from '../routing/usePlannedRoutes';
@@ -156,18 +158,42 @@ function RoutePreview({ destination }: { destination: Place }) {
   );
   // Starts from the last choice made here (or in Settings), and remembers a new one.
   const [privacy, setPrivacy] = useState(() => useSettings.getState().privacyRouteDefault);
+  // "Compare with Privacy route" with the switch off: plans the Privacy route for this preview
+  // only. The switch and the saved default stay as they are; any use of the switch ends it.
+  const [compare, setCompare] = useState(false);
   const onPrivacyChange = (value: boolean) => {
     setPrivacy(value);
+    setCompare(false);
     useSettings.getState().set({ privacyRouteDefault: value });
   };
   const { index } = useCameraIndex();
 
-  const { data, error, loading, retry } = usePlannedRoutes(destination, privacy);
+  // A Privacy plan costs several relay requests (Geoapify credits), so it is made only with the
+  // switch on or when the driver asks to compare.
+  const planPrivacy = privacy || compare;
+  const { data: planned, error, loading, retry } = usePlannedRoutes(destination, planPrivacy);
 
-  // The user's pick holds only for the plan it was made on; a new plan starts on its recommendation.
+  // While the Privacy route for a comparison is found, keep the fastest plan on screen.
+  const fastestPlan = useRef<PlannedRoutes | undefined>(undefined);
+  useEffect(() => {
+    if (planned?.mode === 'fastest') fastestPlan.current = planned;
+  }, [planned]);
+  const shownFastest = compare && !privacy && loading ? fastestPlan.current : undefined;
+  const comparing = shownFastest !== undefined;
+  const data = shownFastest ?? planned;
+
+  // The user's pick holds only for the plan it was made on. A new plan starts on its
+  // recommendation, except a comparison asked for with the switch off, which stays on the
+  // fastest route until the driver picks the other one.
   const [picked, setPicked] = useState<{ plan?: PlannedRoutes; id?: string }>({});
-  const selectedId = picked.plan === data && picked.id ? picked.id : data?.recommendedId;
+  const startId =
+    data?.mode === 'privacy' && !privacy ? fastestRoute(data)?.id : data?.recommendedId;
+  const selectedId = picked.plan === data && picked.id ? picked.id : startId;
   const select = (id: string) => setPicked({ plan: data, id });
+  const comparison = useMemo(
+    () => (data && data.routes.length > 0 ? compareRoutes(data, index, alertTypes) : undefined),
+    [data, index, alertTypes],
+  );
 
   const summaries = useMemo(
     () =>
@@ -189,8 +215,9 @@ function RoutePreview({ destination }: { destination: Place }) {
     if (!data || !selectedId) return;
     const trip = useTrip.getState();
     // The plan's own record, not the switch: right after a toggle the switch can be ahead of the
-    // plan on screen, and reroutes must follow the plan being driven.
-    trip.setPlanned(data, data.mode === 'privacy');
+    // plan on screen, and reroutes must follow the plan being driven. Picking the fastest route
+    // over the Privacy route means reroutes don't go around cameras either.
+    trip.setPlanned(data, privacyForPick(data, selectedId));
     trip.selectRoute(selectedId);
     router.push('/navigate');
   };
@@ -214,11 +241,21 @@ function RoutePreview({ destination }: { destination: Place }) {
   );
 
   let body: ReactNode;
-  if (loading) body = <Skeleton />;
+  if (loading && !comparing) body = <Skeleton />;
   else if (error) body = <PlanProblem error={error} onRetry={retry} />;
   else if (data) {
     body = (
       <>
+        {comparison ? (
+          <RouteComparison
+            comparison={comparison}
+            selectedId={selectedId}
+            onSelect={select}
+            // Without camera data a comparison has nothing to show for the request it costs.
+            onCompare={index && data.mode === 'fastest' ? () => setCompare(true) : undefined}
+            comparing={comparing}
+          />
+        ) : null}
         <View accessibilityRole="radiogroup" style={{ gap: spacing.xs }}>
           {data.routes.map((route) => (
             <RouteCard

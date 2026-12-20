@@ -172,9 +172,18 @@ describe('route preview screen', () => {
 
     const trip = useTrip.getState();
     expect(trip.planned).toBe(PLAN);
-    expect(trip.privacy).toBe(true);
+    // The driver picked the fastest route over the Privacy route: reroutes follow that pick.
+    expect(trip.privacy).toBe(false);
     expect(trip.selectedRouteId).toBe('fast');
     expect(router.push).toHaveBeenCalledWith('/navigate');
+  });
+
+  it('Go keeps rerouting around cameras on the Privacy route', async () => {
+    mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry }));
+    await render(<RoutePreviewScreen />);
+    await fireEvent.press(screen.getByTestId('route-go'));
+    expect(useTrip.getState().privacy).toBe(true);
+    expect(useTrip.getState().selectedRouteId).toBe('private');
   });
 
   it('Go records the Privacy choice the plan was made with', async () => {
@@ -243,6 +252,107 @@ describe('route preview screen', () => {
     await render(<RoutePreviewScreen />);
     expect(screen.queryByTestId('route-retry-degraded')).toBeNull();
     expect(screen.queryByText(t.retry)).toBeNull();
+  });
+
+  describe('route comparison', () => {
+    const c = routingStrings.compare;
+    const FASTEST_PLAN: PlannedRoutes = {
+      ...PLAN,
+      routes: [route('fast', 24, 3)],
+      recommendedId: 'fast',
+      mode: 'fastest',
+      avoidedCount: 0,
+      unavoidableCount: 3,
+    };
+
+    it('shows the fastest and Privacy routes side by side, and either can be picked', async () => {
+      mockPlan.mockImplementation(() => ({ data: PLAN, loading: false, retry }));
+      await render(<RoutePreviewScreen />);
+      // Both test routes run past both test cameras.
+      const fastest = screen.getByTestId('compare-fastest');
+      const privacy = screen.getByTestId('compare-privacy');
+      expect(within(fastest).getByText(c.fastest)).toBeTruthy();
+      expect(within(privacy).getByText(c.privacy)).toBeTruthy();
+      expect(within(privacy).getByText('+5 min')).toBeTruthy();
+      expect(fastest.props.accessibilityLabel).toContain('Fastest · 24 min · 2 cameras');
+      expect(fastest.props.accessibilityLabel).toContain('1 plate reader, 1 speed camera');
+      expect(privacy.props.accessibilityLabel).toContain('Privacy · 29 min · 2 cameras (+5 min)');
+      expect(privacy).toBeChecked();
+
+      await fireEvent.press(fastest);
+      expect(screen.getByTestId('compare-fastest')).toBeChecked();
+      expect(screen.getByTestId('route-card-fast')).toBeChecked();
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(useTrip.getState().selectedRouteId).toBe('fast');
+      expect(useTrip.getState().privacy).toBe(false);
+    });
+
+    it('with Privacy route off, plans the Privacy route only when asked', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy
+          ? { data: PLAN, loading: false, retry }
+          : { data: FASTEST_PLAN, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      expect(mockPlan.mock.calls.every(([, privacy]) => privacy === false)).toBe(true);
+      expect(screen.getByTestId('compare-fastest')).toBeOnTheScreen();
+      expect(screen.queryByTestId('compare-privacy')).toBeNull();
+
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+      expect(screen.getByTestId('compare-privacy')).toBeOnTheScreen();
+      // Comparing is a one-off: the switch and the saved default stay off, and the fastest
+      // route stays selected until the driver picks the other one.
+      expect(screen.getByRole('switch', { name: t.privacyRoute })).not.toBeChecked();
+      expect(useSettings.getState().privacyRouteDefault).toBe(false);
+      expect(screen.getByTestId('compare-fastest')).toBeChecked();
+      expect(screen.queryByRole('button', { name: c.compareButton })).toBeNull();
+
+      await fireEvent.press(screen.getByTestId('compare-privacy'));
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(useTrip.getState().selectedRouteId).toBe('private');
+      expect(useTrip.getState().privacy).toBe(true);
+    });
+
+    it('keeps the fastest route on screen while the Privacy route is found', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy ? { loading: true, retry } : { data: FASTEST_PLAN, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(screen.getByText(c.comparing)).toBeOnTheScreen();
+      expect(screen.getByTestId('compare-fastest')).toBeOnTheScreen();
+      expect(screen.getByTestId('route-card-fast')).toBeOnTheScreen();
+    });
+
+    it('stops comparing when the Privacy route switch is turned off again', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy
+          ? { data: PLAN, loading: false, retry }
+          : { data: FASTEST_PLAN, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, true);
+      await fireEvent.press(screen.getByRole('switch', { name: t.privacyRoute }));
+      expect(mockPlan).toHaveBeenLastCalledWith(DEST, false);
+      expect(screen.getByRole('button', { name: c.compareButton })).toBeOnTheScreen();
+    });
+
+    it('says so when the fastest route is already the Privacy route', async () => {
+      mockPlan.mockImplementation(() => ({
+        data: { ...PLAN, recommendedId: 'fast' },
+        loading: false,
+        retry,
+      }));
+      await render(<RoutePreviewScreen />);
+      expect(screen.getByText(c.samePrivacy)).toBeOnTheScreen();
+      expect(screen.queryByTestId('compare-privacy')).toBeNull();
+    });
   });
 
   it('goes back when opened without a destination', async () => {

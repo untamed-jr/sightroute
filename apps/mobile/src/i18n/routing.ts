@@ -1,4 +1,4 @@
-import type { PlaceCategory, RoadAvoid } from '@sightroute/core';
+import type { CameraType, PlaceCategory, RoadAvoid } from '@sightroute/core';
 
 /**
  * Strings for search and route preview. Kept out of `en.ts` so parallel work on other screens
@@ -8,6 +8,13 @@ const ROAD_AVOID_NAMES: Record<RoadAvoid, string> = {
   tolls: 'tolls',
   highways: 'highways',
   ferries: 'ferries',
+};
+
+const CAMERA_TYPE_ORDER: readonly CameraType[] = ['alpr', 'speed', 'red_light'];
+const CAMERA_TYPE_WORDS: Record<CameraType, [string, string]> = {
+  alpr: ['plate reader', 'plate readers'],
+  speed: ['speed camera', 'speed cameras'],
+  red_light: ['red-light camera', 'red-light cameras'],
 };
 
 export const routingStrings = {
@@ -100,6 +107,34 @@ export const routingStrings = {
     cardLabel: (parts: string[]) => parts.filter(Boolean).join(', '),
     selectHint: 'Selects this route',
     mapLabel: 'Map of the routes',
+  },
+
+  /** The fastest route and the Privacy route side by side, above the route cards. */
+  compare: {
+    title: 'Compare',
+    fastest: 'Fastest',
+    privacy: 'Privacy',
+    /** "Fastest · 23 min · 12 cameras", "Privacy · 27 min · 2 cameras (+4 min)". */
+    option: (name: string, duration: string, cameras: number, extra: number, privacy: boolean) =>
+      `${name} · ${duration} · ${
+        cameras === 0 ? 'no cameras' : `${cameras} ${cameras === 1 ? 'camera' : 'cameras'}`
+      }${privacy ? (extra > 0 ? ` (+${extra} min)` : ' (no extra time)') : ''}`,
+    /** Without camera data: "Fastest · 23 min". */
+    optionNoCameras: (name: string, duration: string) => `${name} · ${duration}`,
+    /** The count of each type, for VoiceOver: "2 plate readers, 1 speed camera". */
+    byType: (counts: Record<CameraType, number>) =>
+      CAMERA_TYPE_ORDER.filter((type) => counts[type] > 0)
+        .map((type) => {
+          const [one, many] = CAMERA_TYPE_WORDS[type];
+          return `${counts[type]} ${counts[type] === 1 ? one : many}`;
+        })
+        .join(', '),
+    extra: (minutes: number) => (minutes > 0 ? `+${minutes} min` : 'No extra time'),
+    compareButton: 'Compare with Privacy route',
+    compareHint: 'Plans a route around plate readers so you can choose between the two',
+    comparing: 'Finding a Privacy route…',
+    samePrivacy: 'The fastest route already has the fewest cameras.',
+    selectHint: 'Selects this route',
   },
 } as const;
 
