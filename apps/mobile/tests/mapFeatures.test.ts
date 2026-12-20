@@ -10,11 +10,22 @@ import {
   compassWord,
   countNearby,
   facingText,
+  HEAT_FADE,
+  HEAT_MAX_ZOOM,
+  MAX_HEAT_FEATURES,
   needsRefeed,
   osmEditUrl,
+  selectHeat,
+  selectPins,
   selectViewport,
 } from '../src/map/cameraFeatures';
-import { CAMERA_GLYPH_IMAGES, cameraLayerStyles } from '../src/map/styles';
+import {
+  CAMERA_GLYPH_IMAGES,
+  cameraLayerStyles,
+  heatmapLayerStyles,
+  MAP_STYLES,
+} from '../src/map/styles';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { contrast, evaluate } from './colorHelpers';
 import { colors } from '../src/theme/tokens';
 
@@ -194,4 +205,151 @@ describe('camera pin styles', () => {
     const halo = glow?.['circle-radius'] as number[];
     for (const i of [4, 6, 8]) expect(halo[i]).toBeCloseTo(pin[i]! * 1.6, 5);
   });
+});
+
+describe('camera density heat map', () => {
+  const ALL = ['alpr', 'speed', 'red_light'] as const;
+  const us = bboxFromBounds([-125, 24, -66, 50]);
+
+  /** `n` cameras spread over the lower 48, in a fixed pseudo-random pattern. */
+  function nationwide(n: number): Camera[] {
+    const out: Camera[] = [];
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < n; i++) {
+      const type = i % 100 === 0 ? 'speed' : i % 300 === 1 ? 'red_light' : 'alpr';
+      out.push({ id: `osm-n${i}`, lat: 25 + rand() * 24, lon: -124 + rand() * 57, type });
+    }
+    return out;
+  }
+  const big = new CameraIndex(nationwide(150_000));
+
+  it('weighs grid cells by their camera count, so the total is every camera shown', () => {
+    const sel = selectHeat(big, us, 3.3, ALL);
+    const total = (sel.aggregates ?? []).reduce((sum, f) => sum + f.properties.n, 0);
+    expect(total).toBe(150_000);
+  });
+
+  it('feeds no pins while the heat map hides them, so a national zoom is selected once', () => {
+    const hidden = selectPins(big, us, 4, ALL, true);
+    expect(hidden.cameras).toEqual([]);
+    expect(hidden.aggregates).toEqual([]);
+    expect(needsRefeed(hidden, us, 4.9)).toBe(false);
+    expect(needsRefeed(hidden, us, HEAT_FADE.start)).toBe(true);
+    const sf = bboxFromBounds([-122.45, 37.75, -122.39, 37.8]);
+    expect(selectPins(big, sf, HEAT_FADE.start, ALL, true)).toEqual(
+      selectViewport(big, sf, HEAT_FADE.start, ALL),
+    );
+    expect(selectPins(big, us, 4, ALL, false)).toEqual(selectViewport(big, us, 4, ALL));
+  });
+
+  it('sends a few thousand weighted points at a national zoom, not 150k', () => {
+    for (const zoom of [3, 3.3, 4, 5, 6, 7, 8]) {
+      const sel = selectHeat(big, us, zoom, ALL);
+      expect(sel.aggregates!.length).toBeLessThanOrEqual(MAX_HEAT_FEATURES);
+    }
+  });
+
+  it('counts only the camera types shown on the map', () => {
+    const sel = selectHeat(big, us, 4, ['speed']);
+    const total = (sel.aggregates ?? []).reduce((sum, f) => sum + f.properties.n, 0);
+    expect(total).toBe(1500);
+    expect(selectHeat(big, us, 4, []).aggregates).toEqual([]);
+  });
+
+  it('feeds nothing once the heat map has faded out, until the zoom band changes', () => {
+    const sel = selectHeat(big, us, HEAT_MAX_ZOOM, ALL);
+    expect(sel.aggregates).toEqual([]);
+    expect(needsRefeed(sel, us, HEAT_MAX_ZOOM + 0.5)).toBe(false);
+    expect(needsRefeed(sel, us, HEAT_MAX_ZOOM - 1)).toBe(true);
+    expect(HEAT_FADE.end).toBeLessThanOrEqual(HEAT_MAX_ZOOM);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '%s: the heat map layer is valid MapLibre style',
+    (scheme) => {
+      const heat = heatmapLayerStyles(colors[scheme]);
+      const pins = cameraLayerStyles(colors[scheme], scheme, { fadeIn: HEAT_FADE });
+      const data = { type: 'FeatureCollection', features: [] } as const;
+      const style = {
+        version: 8 as const,
+        glyphs: MAP_STYLES[scheme].glyphs,
+        sources: { cams: { type: 'geojson' as const, data } },
+        layers: [
+          {
+            id: 'heat',
+            type: 'heatmap' as const,
+            source: 'cams',
+            maxzoom: HEAT_MAX_ZOOM,
+            paint: heat,
+          },
+          { id: 'cluster', type: 'circle' as const, source: 'cams', paint: pins.clusterCircle },
+          { id: 'pin', type: 'circle' as const, source: 'cams', paint: pins.cameraCircle },
+          {
+            id: 'label',
+            type: 'symbol' as const,
+            source: 'cams',
+            layout: pins.clusterLabel.layout,
+            paint: pins.clusterLabel.paint,
+          },
+          {
+            id: 'glyph',
+            type: 'symbol' as const,
+            source: 'cams',
+            layout: pins.cameraGlyph,
+            paint: pins.cameraGlyphPaint,
+          },
+        ],
+      };
+      expect(validateStyleMin(style as never)).toEqual([]);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    '%s: colors density with the look’s ramp, from clear to the hottest color',
+    (scheme) => {
+      const ramp = heatmapLayerStyles(colors[scheme])['heatmap-color'] as unknown[];
+      expect(ramp.slice(0, 2)).toEqual(['interpolate', ['linear']]);
+      expect(ramp[2]).toEqual(['heatmap-density']);
+      // No density: fully transparent, so the map shows through.
+      expect(ramp[3]).toBe(0);
+      expect(String(ramp[4])).toMatch(/^rgba\(.*,\s*0\)$/);
+      expect(ramp[ramp.length - 1]).toBe(colors[scheme].heatmap[colors[scheme].heatmap.length - 1]);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    '%s: the heat map fades out as the pins fade in, over the same zooms',
+    (scheme) => {
+      const heat = heatmapLayerStyles(colors[scheme]);
+      expect(heat['heatmap-opacity']).toEqual([
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        HEAT_FADE.start,
+        expect.any(Number),
+        HEAT_FADE.end,
+        0,
+      ]);
+      const pins = cameraLayerStyles(colors[scheme], scheme, { fadeIn: HEAT_FADE });
+      const opacity = pins.cameraCircle?.['circle-opacity'] as unknown[];
+      expect(opacity.slice(0, 7)).toEqual([
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        HEAT_FADE.start,
+        0,
+        HEAT_FADE.end,
+        1,
+      ]);
+      expect((pins.clusterCircle?.['circle-opacity'] as unknown[])[4]).toBe(0);
+      // Without the heat map the pins are as before.
+      expect(
+        cameraLayerStyles(colors[scheme], scheme).cameraCircle?.['circle-opacity'],
+      ).toBeUndefined();
+    },
+  );
 });

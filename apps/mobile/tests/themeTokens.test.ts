@@ -84,6 +84,23 @@ describe('theme colors', () => {
     },
   );
 
+  it.each(SCHEMES)(
+    '%s: the heat map ramp builds up to a color that stands out on the map',
+    (scheme) => {
+      const ramp = colors[scheme].heatmap;
+      const land = scheme === 'light' ? '#F5F3EF' : '#0E1520';
+      expect(ramp.length).toBeGreaterThanOrEqual(3);
+      // Each step is more distinct from the land than the one before, the hottest clearly so.
+      const ratios = ramp.map((c) => contrast(c, land));
+      for (let i = 1; i < ratios.length; i++) expect(ratios[i]).toBeGreaterThan(ratios[i - 1]!);
+      expect(ratios[ratios.length - 1]).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it('gives Daylight and Night drive their own heat map ramps', () => {
+    expect(colors.light.heatmap).not.toEqual(colors.dark.heatmap);
+  });
+
   it('uses the approved Daylight and Night drive values', () => {
     expect(colors.light.accent).toBe('#2F7BF6');
     expect(colors.dark.accent).toBe('#3BE3C3');

@@ -45,6 +45,8 @@ export interface SettingsData {
   speedingThreshold: SpeedingThreshold;
   /** Chime once when going over the limit by the threshold. */
   speedingChime: boolean;
+  /** Map layers: a camera-density heat map when zoomed out. */
+  mapHeatmap: boolean;
 }
 
 export interface SettingsState extends SettingsData {
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   showSpeedLimit: true,
   speedingThreshold: 5,
   speedingChime: false,
+  mapHeatmap: false,
 });
 
 function freshDefaults(): SettingsData {
@@ -127,6 +130,7 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'keepAwake',
     'liveActivity',
     'onboarded',
+    'mapHeatmap',
   ] as const;
   for (const key of booleans) {
     const v = s[key];

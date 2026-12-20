@@ -47,7 +47,31 @@ describe('settings store', () => {
       showSpeedLimit: true,
       speedingThreshold: 5,
       speedingChime: false,
+      mapHeatmap: false,
     });
+  });
+
+  it('gives settings stored by 0.3.0 the new keys’ defaults, and keeps them once set', async () => {
+    // What 0.3.0 stored: none of the keys added since.
+    const { mapHeatmap: _h, ...old } = { ...DEFAULT_SETTINGS };
+    await AsyncStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ state: { ...old, units: 'metric', onboarded: true }, version: 1 }),
+    );
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState()).toMatchObject({
+      units: 'metric',
+      onboarded: true,
+      mapHeatmap: false,
+    });
+
+    useSettings.getState().set({ mapHeatmap: true });
+    const state = await storedState();
+    useSettings.getState().resetAll();
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state, version: 1 }));
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState()).toMatchObject({ mapHeatmap: true });
+    expect(sanitizeSettings({ mapHeatmap: 'on' })).toEqual({});
   });
 
   it('persists changes to AsyncStorage under sightroute.settings.v1', async () => {

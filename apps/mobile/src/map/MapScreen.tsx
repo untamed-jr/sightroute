@@ -29,8 +29,11 @@ import {
   bboxFromBounds,
   countNearby,
   needsRefeed,
-  selectViewport,
+  selectHeat,
+  selectPins,
   WEDGE_MIN_ZOOM,
+  type HeatPointFeature,
+  type HeatSelection,
   type ViewportSelection,
 } from './cameraFeatures';
 import { LayersSheet } from './LayersSheet';
@@ -46,10 +49,19 @@ import { useUserLocation } from './useUserLocation';
 interface Feed {
   index: CameraIndex;
   types: readonly CameraType[];
+  /** The heat map was on: the pins are left out while it hides them. */
+  heatmap: boolean;
   selection: ViewportSelection;
 }
 
+interface HeatFeed {
+  index: CameraIndex;
+  types: readonly CameraType[];
+  selection: HeatSelection;
+}
+
 const EASE_MS = 600;
+const NO_HEAT: HeatPointFeature[] = [];
 /** The share of the screen the spot sheet covers; the pin is kept in the part above it. */
 const SPOT_SHEET_SHARE = 0.7;
 
@@ -86,6 +98,7 @@ export function MapScreen() {
   const { index } = useCameraIndex();
   // Drawn on the map and counted nearby: the Map layers choice, never the alert types.
   const types = useSettings((s) => s.mapCameraTypes);
+  const heatmap = useSettings((s) => s.mapHeatmap);
   const units = useSettings((s) => s.units);
   const location = useUserLocation();
   const position = location.position;
@@ -94,6 +107,7 @@ export function MapScreen() {
   const cameraRef = useRef<CameraRef>(null);
   const [view, setView] = useState<{ bbox: BBox; zoom: number } | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
+  const [heatFeed, setHeatFeed] = useState<HeatFeed | null>(null);
   const [following, setFollowing] = useState(false);
   const [selected, setSelected] = useState<Camera | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
@@ -114,11 +128,31 @@ export function MapScreen() {
       prev &&
       prev.index === index &&
       prev.types === types &&
+      prev.heatmap === heatmap &&
       !needsRefeed(prev.selection, view.bbox, view.zoom)
         ? prev
-        : { index, types, selection: selectViewport(index, view.bbox, view.zoom, types) },
+        : {
+            index,
+            types,
+            heatmap,
+            selection: selectPins(index, view.bbox, view.zoom, types, heatmap),
+          },
     );
-  }, [index, view, types]);
+  }, [index, view, types, heatmap]);
+
+  // The heat map is fed the same way, from its own coarser selection, and only while it is on.
+  useEffect(() => {
+    if (!heatmap || !index || !view) return;
+    setHeatFeed((prev) =>
+      prev &&
+      prev.index === index &&
+      prev.types === types &&
+      !needsRefeed(prev.selection, view.bbox, view.zoom)
+        ? prev
+        : { index, types, selection: selectHeat(index, view.bbox, view.zoom, types) },
+    );
+  }, [heatmap, index, view, types]);
+  const heat = (heatmap ? heatFeed?.selection.aggregates : undefined) ?? NO_HEAT;
 
   // A parking spot clears itself after 7 days.
   useEffect(() => {
@@ -261,6 +295,8 @@ export function MapScreen() {
             showWedges={(view?.zoom ?? 0) >= WEDGE_MIN_ZOOM - 0.5}
             onPress={selectCamera}
             onPressCluster={zoomInAt}
+            heat={heat}
+            heatmap={heatmap}
           />
         ) : null}
         {parking ? (

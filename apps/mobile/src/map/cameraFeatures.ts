@@ -22,6 +22,18 @@ export const MAX_POINT_FEATURES = 6000;
 export const WEDGE_MIN_ZOOM = 15;
 /** Approximate width of an aggregate cell, in screen points. */
 const CELL_POINTS = 64;
+
+/**
+ * The camera-density heat map (Map layers). Fully shown below `start`, fading out to `end` while
+ * the pins fade in, and not drawn or fed from `HEAT_MAX_ZOOM`.
+ */
+export const HEAT_FADE = { start: 9, end: 11 } as const;
+export const HEAT_MAX_ZOOM = 11;
+/** Heat points sent to the map at most; the grid coarsens until it fits. */
+export const MAX_HEAT_FEATURES = 5000;
+/** Heat cells are finer than the count grid, so the shading follows roads and towns. */
+const HEAT_CELL_POINTS = 12;
+const WORLD: BBox = { minLat: -90, minLon: -180, maxLat: 90, maxLon: 180 };
 const WEDGE_RADIUS_METERS = 40;
 const WEDGE_HALF_ANGLE = 30;
 
@@ -52,6 +64,14 @@ export interface ViewportSelection {
   /** The area the selection covers; select again when the view leaves it. */
   covers: BBox;
   /** Zoom the selection was made for. */
+  zoom: number;
+}
+
+/** What the heat map is fed for a view (see `selectHeat`). */
+export interface HeatSelection {
+  /** Weighted points; always set, so a new zoom band selects again. */
+  aggregates: HeatPointFeature[];
+  covers: BBox;
   zoom: number;
 }
 
@@ -86,7 +106,11 @@ export function containsBBox(outer: BBox, inner: BBox): boolean {
  * Whether a selection must be made again for a view of `view` at `zoom`: the view left the
  * area it covers, or the zoom moved to another band.
  */
-export function needsRefeed(built: ViewportSelection | null, view: BBox, zoom: number): boolean {
+export function needsRefeed(
+  built: (Pick<ViewportSelection, 'covers' | 'zoom'> & { aggregates?: readonly unknown[] }) | null,
+  view: BBox,
+  zoom: number,
+): boolean {
   if (!built) return true;
   if (!containsBBox(built.covers, view)) return true;
   if (built.aggregates) return Math.floor(zoom) !== Math.floor(built.zoom);
@@ -132,16 +156,19 @@ function mainType(a: number, s: number, r: number): CameraType {
 }
 
 /** Grid cell size in degrees of longitude for a zoom (MapLibre's 512 px tiles). */
-export function cellDegrees(zoom: number): number {
-  return (360 * CELL_POINTS) / (512 * 2 ** Math.floor(zoom));
+export function cellDegrees(zoom: number, cellPoints = CELL_POINTS): number {
+  return (360 * cellPoints) / (512 * 2 ** Math.floor(zoom));
 }
 
 /**
  * Groups cameras into a lat/lon grid: one feature per occupied cell, at the mean position of its
  * cameras. A cell with one camera stays that camera.
  */
-export function aggregateCameras(cameras: readonly Camera[], zoom: number): CameraPointFeature[] {
-  const cell = cellDegrees(zoom);
+export function aggregateCameras(
+  cameras: readonly Camera[],
+  zoom: number,
+  cell = cellDegrees(zoom),
+): CameraPointFeature[] {
   const cells = new Map<
     string,
     { lat: number; lon: number; a: number; s: number; r: number; first: Camera }
@@ -222,6 +249,83 @@ export function selectViewport(
     return { cameras: [], aggregates: aggregateCameras(cameras, zoom), covers, zoom };
   }
   return { cameras, covers, zoom };
+}
+
+/**
+ * What the map home feeds the pins: `selectViewport`, except that with the heat map on and the
+ * map zoomed out past where the pins start to fade in, nothing at all (the heat map stands in for
+ * them), so a national view doesn't scan every camera twice.
+ */
+export function selectPins(
+  index: CameraIndex,
+  view: BBox,
+  zoom: number,
+  types: readonly CameraType[],
+  heatmap: boolean,
+): ViewportSelection {
+  if (heatmap && zoom < HEAT_FADE.start)
+    return { cameras: [], aggregates: [], covers: WORLD, zoom };
+  return selectViewport(index, view, zoom, types);
+}
+
+/**
+ * What the camera-density heat map draws for a view: the cameras of `types` in the view plus a
+ * margin, summed into a fine grid. Each point carries its count in `n`, which the layer uses as
+ * its weight, so about 5,000 points stand for all ~150k cameras at a national zoom. The grid
+ * coarsens if the fed area would still need more. From `HEAT_MAX_ZOOM`, where the heat map has
+ * faded out, it feeds nothing.
+ */
+export function selectHeat(
+  index: CameraIndex,
+  view: BBox,
+  zoom: number,
+  types: readonly CameraType[],
+): HeatSelection {
+  if (zoom >= HEAT_MAX_ZOOM || types.length === 0) {
+    return { aggregates: [], covers: WORLD, zoom };
+  }
+  const covers = padBBox(view, 1);
+  const wanted = new Set(types);
+  const cameras = index.within(covers).filter((c) => wanted.has(c.type));
+  let cell = cellDegrees(zoom, HEAT_CELL_POINTS);
+  let points = heatPoints(cameras, cell);
+  while (points.length > MAX_HEAT_FEATURES) {
+    cell *= 2;
+    points = heatPoints(cameras, cell);
+  }
+  return { aggregates: points, covers, zoom };
+}
+
+/** A heat point: where a grid cell's cameras are, and how many (`n`). Nothing else is sent. */
+export type HeatPointFeature = Feature<Point, { n: number }>;
+
+/** 1e-4°, about 10 m: plenty for a heat map, and a smaller payload for the map. */
+const round4 = (v: number) => Math.round(v * 1e4) / 1e4;
+
+/** Sums cameras into a grid of `cell` degrees: one point per occupied cell, at their mean. */
+function heatPoints(cameras: readonly Camera[], cell: number): HeatPointFeature[] {
+  const cells = new Map<number, { lat: number; lon: number; n: number }>();
+  // Cell rows and columns as one number key: 1e6 columns is far more than a world at any zoom.
+  for (const cam of cameras) {
+    const key = Math.floor(cam.lat / cell) * 1e6 + Math.floor(cam.lon / cell);
+    const acc = cells.get(key);
+    if (acc) {
+      acc.lat += cam.lat;
+      acc.lon += cam.lon;
+      acc.n += 1;
+    } else {
+      cells.set(key, { lat: cam.lat, lon: cam.lon, n: 1 });
+    }
+  }
+  const out: HeatPointFeature[] = [];
+  for (const { lat, lon, n } of cells.values()) {
+    out.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [round4(lon / n), round4(lat / n)] },
+      properties: { n },
+    });
+  }
+  return out;
 }
 
 /** Number of cameras of `types` within about a mile of `position`. */
