@@ -118,8 +118,13 @@ searches in a national network for immigration-related reasons in 2025.
 - **Accessible.** Dynamic Type, VoiceOver and TalkBack labels, large touch targets, high contrast,
   Reduce Motion.
 
-**Coming in a later update:** Apple CarPlay (map, search, route preview and guidance on the car's
-display). The code is in the repository behind a build flag; see [docs/carplay.md](docs/carplay.md).
+**Coming in a later update:**
+
+- Apple CarPlay (map, search, route preview and guidance on the car's display). The code is in the
+  repository behind a build flag; see [docs/carplay.md](docs/carplay.md).
+- Your trip on the iPhone Lock Screen and in the Dynamic Island (a Live Activity): the next turn,
+  arrival time and camera warnings without unlocking the phone. Updated on the phone only, with
+  no push server. Also behind a build flag; see [docs/live-activity.md](docs/live-activity.md).
 
 ## Privacy, plainly
 
@@ -189,7 +194,7 @@ Sightroute treats foldables as first-class devices, not stretched phones:
 ## Repository layout
 
 ```
-apps/mobile/        Expo (React Native, TypeScript) app, including modules/fold-posture and modules/carplay
+apps/mobile/        Expo (React Native, TypeScript) app, including modules/fold-posture, modules/carplay and modules/live-activity
 packages/core/      Pure TypeScript: geo math, camera matching, alerts, Privacy route planner
 workers/relay/      Cloudflare Worker privacy relay for routing and search
 tools/camera-data/  OpenStreetMap → camera dataset builder (runs nightly)
@@ -197,7 +202,7 @@ tools/map-style/    Builds the bundled Daylight and Night drive map styles from 
 site/               Website and privacy policy (GitHub Pages), plus the published dataset
 store/              App Store and Google Play listings, review notes, privacy answers
 brand/              Logo and icon sources
-docs/               Architecture, release process, owner setup, privacy data flows, CarPlay
+docs/               Architecture, release process, owner setup, privacy data flows, CarPlay, Live Activity
 ```
 
 ## Development quickstart
