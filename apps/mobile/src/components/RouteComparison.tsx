@@ -102,6 +102,8 @@ export interface RouteComparisonProps {
   onCompare?: () => void;
   /** The Privacy route is being planned. */
   comparing?: boolean;
+  /** Planning the Privacy route failed: says so above the Compare button. */
+  failed?: boolean;
 }
 
 /**
@@ -115,6 +117,7 @@ export function RouteComparison({
   onSelect,
   onCompare,
   comparing = false,
+  failed = false,
 }: RouteComparisonProps) {
   const { colors, spacing, typography } = useTheme();
   const { fastest, privacy, samePrivacy } = comparison;
@@ -137,6 +140,14 @@ export function RouteComparison({
           />
         ) : null}
       </View>
+      {failed ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography.caption, { color: colors.textSecondary }]}
+        >
+          {t.compareFailed}
+        </Text>
+      ) : null}
       {samePrivacy ? (
         <Text style={[typography.caption, { color: colors.textSecondary }]}>{t.samePrivacy}</Text>
       ) : null}

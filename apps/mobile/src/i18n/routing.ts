@@ -133,6 +133,7 @@ export const routingStrings = {
     compareButton: 'Compare with Privacy route',
     compareHint: 'Plans a route around plate readers so you can choose between the two',
     comparing: 'Finding a Privacy route…',
+    compareFailed: 'Couldn’t find a Privacy route to compare. The fastest route is ready.',
     samePrivacy: 'The fastest route already has the fewest cameras.',
     selectHint: 'Selects this route',
   },

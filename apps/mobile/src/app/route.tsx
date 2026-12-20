@@ -178,8 +178,10 @@ function RoutePreview({ destination }: { destination: Place }) {
   useEffect(() => {
     if (planned?.mode === 'fastest') fastestPlan.current = planned;
   }, [planned]);
-  const shownFastest = compare && !privacy && loading ? fastestPlan.current : undefined;
-  const comparing = shownFastest !== undefined;
+  // If it can't be found, the fastest plan stays, with a word and a way to try again.
+  const shownFastest = compare && !privacy && (loading || error) ? fastestPlan.current : undefined;
+  const comparing = shownFastest !== undefined && loading;
+  const compareFailed = shownFastest !== undefined && !loading && error !== undefined;
   const data = shownFastest ?? planned;
 
   // The user's pick holds only for the plan it was made on. A new plan starts on its
@@ -242,7 +244,7 @@ function RoutePreview({ destination }: { destination: Place }) {
 
   let body: ReactNode;
   if (loading && !comparing) body = <Skeleton />;
-  else if (error) body = <PlanProblem error={error} onRetry={retry} />;
+  else if (error && !compareFailed) body = <PlanProblem error={error} onRetry={retry} />;
   else if (data) {
     body = (
       <>
@@ -252,8 +254,15 @@ function RoutePreview({ destination }: { destination: Place }) {
             selectedId={selectedId}
             onSelect={select}
             // Without camera data a comparison has nothing to show for the request it costs.
-            onCompare={index && data.mode === 'fastest' ? () => setCompare(true) : undefined}
+            onCompare={
+              index && data.mode === 'fastest'
+                ? compareFailed
+                  ? retry
+                  : () => setCompare(true)
+                : undefined
+            }
             comparing={comparing}
+            failed={compareFailed}
           />
         ) : null}
         <View accessibilityRole="radiogroup" style={{ gap: spacing.xs }}>
@@ -358,7 +367,7 @@ function RoutePreview({ destination }: { destination: Place }) {
         label={t.go}
         icon="drive"
         accessibilityHint={t.goHint}
-        disabled={!data || !selectedId || loading}
+        disabled={!data || !selectedId || (loading && !comparing)}
         onPress={onGo}
         testID="route-go"
       />

@@ -327,6 +327,25 @@ describe('route preview screen', () => {
       expect(screen.getByTestId('route-card-fast')).toBeOnTheScreen();
     });
 
+    it('keeps the fastest route if the Privacy route can’t be found, and can try again', async () => {
+      useSettings.getState().set({ privacyRouteDefault: false });
+      mockPlan.mockImplementation((_dest, privacy) =>
+        privacy
+          ? { error: 'unavailable', loading: false, retry }
+          : { data: FASTEST_PLAN, loading: false, retry },
+      );
+      await render(<RoutePreviewScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(screen.getByText(c.compareFailed)).toBeOnTheScreen();
+      expect(screen.getByTestId('route-card-fast')).toBeOnTheScreen();
+      expect(screen.getByTestId('route-go')).toBeEnabled();
+      await fireEvent.press(screen.getByRole('button', { name: c.compareButton }));
+      expect(retry).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('route-go'));
+      expect(useTrip.getState().selectedRouteId).toBe('fast');
+      expect(useTrip.getState().privacy).toBe(false);
+    });
+
     it('stops comparing when the Privacy route switch is turned off again', async () => {
       useSettings.getState().set({ privacyRouteDefault: false });
       mockPlan.mockImplementation((_dest, privacy) =>
