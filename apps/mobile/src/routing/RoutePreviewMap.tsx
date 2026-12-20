@@ -13,7 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { routingStrings } from '../i18n/routing';
 import { Attribution } from '../map/overlays';
 import { RouteLayer } from '../map/RouteLayer';
-import { MAP_STYLE_URLS } from '../map/styles';
+import { MAP_STYLES } from '../map/styles';
 import { useTheme } from '../theme/useTheme';
 
 export interface RoutePreviewMapProps {
@@ -104,7 +104,7 @@ export function RoutePreviewMap({
     <View style={styles.fill} accessibilityLabel={routingStrings.route.mapLabel}>
       <MapView
         style={styles.fill}
-        mapStyle={MAP_STYLE_URLS[scheme]}
+        mapStyle={MAP_STYLES[scheme]}
         attribution={false}
         logo={false}
         compass={false}

@@ -39,7 +39,7 @@ import { ParkingLayer } from './ParkingLayer';
 import { GoneReportSheet, ParkingSheet, SpotSheet } from './SpotSheets';
 import { reportStrings } from '../i18n/report';
 import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
-import { MAP_STYLE_URLS, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
+import { MAP_STYLES, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
 import { useUserLocation } from './useUserLocation';
 
 interface Feed {
@@ -196,7 +196,7 @@ export function MapScreen() {
       <MapView
         ref={mapRef}
         style={styles.fill}
-        mapStyle={MAP_STYLE_URLS[scheme]}
+        mapStyle={MAP_STYLES[scheme]}
         attribution={false}
         logo={false}
         compass

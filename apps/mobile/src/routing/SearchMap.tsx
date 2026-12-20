@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution } from '../map/overlays';
-import { MAP_STYLE_URLS, US_CENTER, US_ZOOM } from '../map/styles';
+import { MAP_STYLES, US_CENTER, US_ZOOM } from '../map/styles';
 import { useTheme } from '../theme/useTheme';
 
 /** Zoom around the search bias: the town or neighborhood being searched. */
@@ -22,7 +22,7 @@ export function SearchMap({ near }: { near?: LatLng }) {
     <View style={styles.fill}>
       <MapView
         style={styles.fill}
-        mapStyle={MAP_STYLE_URLS[scheme]}
+        mapStyle={MAP_STYLES[scheme]}
         attribution={false}
         logo={false}
         compass={false}

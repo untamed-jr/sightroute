@@ -2,6 +2,7 @@ import type {
   CircleLayerSpecification,
   FillLayerSpecification,
   LineLayerSpecification,
+  StyleSpecification,
   SymbolLayerSpecification,
 } from '@maplibre/maplibre-react-native';
 import type { CameraType, LatLng } from '@sightroute/core';
@@ -14,10 +15,16 @@ export type ExpressionSpecification = Extract<
   readonly unknown[]
 >;
 
-/** OpenFreeMap vector styles (the only tile host the app talks to). */
-export const MAP_STYLE_URLS: Record<ColorScheme, string> = {
-  light: 'https://tiles.openfreemap.org/styles/liberty',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
+/**
+ * The bundled map styles: Daylight (light) and Night drive (dark). Both are OpenFreeMap Liberty
+ * recolored by `npm run map-style` (tools/map-style), and still load tiles, glyphs and sprites
+ * from OpenFreeMap only. Edit the build script, not the JSON.
+ */
+export const MAP_STYLES: Record<ColorScheme, StyleSpecification> = {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  light: require('../../assets/map/daylight.json') as StyleSpecification,
+  dark: require('../../assets/map/night.json') as StyleSpecification,
+  /* eslint-enable @typescript-eslint/no-require-imports */
 };
 
 /** Shown when location is off: the continental US. */

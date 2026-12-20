@@ -13,7 +13,7 @@ import { mapStrings } from '../i18n/map';
 import { CameraLayer } from '../map/CameraLayer';
 import { PuckLayer } from '../map/PuckLayer';
 import { RouteLayer } from '../map/RouteLayer';
-import { MAP_STYLE_URLS } from '../map/styles';
+import { MAP_STYLES } from '../map/styles';
 import { useTripHub } from '../nav/tripHub';
 import { useFollowZoom } from '../nav/useFollowZoom';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
@@ -188,7 +188,7 @@ export function CarPlayMap() {
     <View style={styles.fill} pointerEvents="none">
       <Map
         style={styles.fill}
-        mapStyle={MAP_STYLE_URLS[scheme]}
+        mapStyle={MAP_STYLES[scheme]}
         compass={false}
         logo={false}
         scaleBar={false}

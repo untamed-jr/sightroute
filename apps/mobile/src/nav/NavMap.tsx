@@ -19,7 +19,7 @@ import { CameraLayer } from '../map/CameraLayer';
 import { Attribution } from '../map/overlays';
 import { RouteLayer } from '../map/RouteLayer';
 import { PuckLayer } from '../map/PuckLayer';
-import { MAP_STYLE_URLS } from '../map/styles';
+import { MAP_STYLES } from '../map/styles';
 import { useSettings } from '../state/settings';
 import type { ColorScheme } from '../theme/tokens';
 import { useReduceMotion } from '../theme/useReduceMotion';
@@ -149,7 +149,7 @@ export const NavMap = memo(function NavMap({
     <View style={styles.fill}>
       <Map
         style={styles.fill}
-        mapStyle={MAP_STYLE_URLS[scheme]}
+        mapStyle={MAP_STYLES[scheme]}
         compass={false}
         logo={false}
         scaleBar={false}
