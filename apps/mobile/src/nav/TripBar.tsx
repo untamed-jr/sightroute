@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { navStrings } from '../i18n/nav';
+import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 export interface TripStat {
@@ -105,5 +106,5 @@ const styles = StyleSheet.create({
   },
   stats: { flex: 1, flexDirection: 'row', alignItems: 'flex-end' },
   stat: { flexShrink: 1 },
-  primaryValue: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  primaryValue: { fontSize: 26, lineHeight: 32, fontFamily: fonts.bold },
 });

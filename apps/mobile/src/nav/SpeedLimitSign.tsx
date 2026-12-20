@@ -2,6 +2,7 @@ import type { Units } from '@sightroute/core';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { drivingStrings } from '../i18n/driving';
+import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { SpeedReadout } from './speedReadout';
 
@@ -104,10 +105,10 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 11,
     lineHeight: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 0.3,
   },
-  signNumber: { color: '#000000', fontSize: 30, lineHeight: 34, fontWeight: '800' },
+  signNumber: { color: '#000000', fontSize: 30, lineHeight: 34, fontFamily: fonts.extrabold },
   speed: {
     ...shadow,
     borderWidth: StyleSheet.hairlineWidth,
@@ -116,5 +117,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  speedNumber: { fontSize: 26, lineHeight: 30, fontWeight: '800' },
+  speedNumber: { fontSize: 26, lineHeight: 30, fontFamily: fonts.extrabold },
 });

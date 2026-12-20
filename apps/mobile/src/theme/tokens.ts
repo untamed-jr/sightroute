@@ -148,21 +148,33 @@ export const radius = {
 export const minTouchTarget = 44;
 
 /**
- * Type ramp using the system font. Sizes are points and scale with the user's
- * text size setting; never put text in a fixed-height container.
+ * Inter family names, one per weight. Android ignores `fontWeight` with a custom font, so each
+ * weight is its own family; `src/theme/fonts.ts` loads them under these names.
+ */
+export const fonts = {
+  regular: 'Inter_400Regular',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  extrabold: 'Inter_800ExtraBold',
+} as const;
+
+/**
+ * Type ramp in Inter. Sizes are points and scale with the user's text size setting; never put
+ * text in a fixed-height container. Set a weight with `fontFamily` from `fonts`, never
+ * `fontWeight`.
  */
 export const typography = {
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
-  heading: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
-  body: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
-  bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
+  title: { fontSize: 28, lineHeight: 34, fontFamily: fonts.bold },
+  heading: { fontSize: 20, lineHeight: 26, fontFamily: fonts.semibold },
+  body: { fontSize: 17, lineHeight: 24, fontFamily: fonts.regular },
+  bodyStrong: { fontSize: 17, lineHeight: 24, fontFamily: fonts.semibold },
   /**
    * Button labels. 19 pt bold counts as WCAG "large text", so white on the Daylight
    * blue (4.0:1) and on the alert red (3.9:1) meet AA.
    */
-  label: { fontSize: 19, lineHeight: 24, fontWeight: '700' },
-  caption: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
-  overline: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 0.6 },
+  label: { fontSize: 19, lineHeight: 24, fontFamily: fonts.bold },
+  caption: { fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  overline: { fontSize: 13, lineHeight: 18, fontFamily: fonts.semibold, letterSpacing: 0.6 },
 } as const;
 
 export interface Theme {

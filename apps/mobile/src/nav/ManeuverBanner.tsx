@@ -2,6 +2,7 @@ import { formatDistance, spokenDistance, type Maneuver, type Units } from '@sigh
 import { StyleSheet, Text, View } from 'react-native';
 
 import { navStrings } from '../i18n/nav';
+import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { ManeuverIcon } from './ManeuverIcon';
 
@@ -120,6 +121,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center' },
   text: { flex: 1 },
-  distance: { fontSize: 34, lineHeight: 40, fontWeight: '700' },
+  distance: { fontSize: 34, lineHeight: 40, fontFamily: fonts.bold },
   then: { backgroundColor: 'rgba(0, 0, 0, 0.18)' },
 });

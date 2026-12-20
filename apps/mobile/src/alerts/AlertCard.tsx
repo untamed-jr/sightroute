@@ -4,6 +4,7 @@ import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, Text, View } fr
 
 import { cameraIconName, Icon } from '../components/Icon';
 import { navStrings } from '../i18n/nav';
+import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ActiveAlert } from './useCameraAlerts';
 
@@ -93,6 +94,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   text: { flex: 1 },
-  distance: { fontSize: 36, lineHeight: 42, fontWeight: '800' },
-  name: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
+  distance: { fontSize: 36, lineHeight: 42, fontFamily: fonts.extrabold },
+  name: { fontSize: 20, lineHeight: 26, fontFamily: fonts.bold },
 });

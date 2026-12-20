@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { routingStrings } from '../i18n/routing';
 import { extraMinutes, fastestRoute, type RouteCameraSummary } from '../routing/cameraSummary';
+import { fonts } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 const t = routingStrings.route;
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   between: { justifyContent: 'space-between', flexWrap: 'nowrap' },
   upper: { textTransform: 'uppercase' },
-  strong: { fontWeight: '600' },
+  strong: { fontFamily: fonts.semibold },
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 32, flexShrink: 1 },
   dots: { flexDirection: 'row', gap: 3 },
   dot: { width: 8, height: 8, borderRadius: 4 },

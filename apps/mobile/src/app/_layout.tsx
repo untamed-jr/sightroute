@@ -1,4 +1,5 @@
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -10,14 +11,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
 import { useSettings, useSettingsHydrated } from '../state/settings';
+import { FONT_SOURCES } from '../theme/fonts';
 import { useTheme } from '../theme/useTheme';
 
-// Keep the splash screen up until stored settings are read, so the first frame
-// is already the right screen (onboarding or map) in the right theme.
+// Keep the splash screen up until stored settings are read and Inter is loaded, so the first
+// frame is already the right screen (onboarding or map) in the right theme and font.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const hydrated = useSettingsHydrated();
+  // If Inter fails to load, carry on in the system font rather than hold the splash screen.
+  const [fontsLoaded, fontError] = useFonts(FONT_SOURCES);
+  const ready = hydrated && (fontsLoaded || fontError !== null);
   const onboarded = useSettings((s) => s.onboarded);
   const { scheme, colors } = useTheme();
 
@@ -43,10 +48,10 @@ export default function RootLayout() {
   }, [colors.background]);
 
   useEffect(() => {
-    if (hydrated) SplashScreen.hideAsync().catch(() => undefined);
-  }, [hydrated]);
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
 
-  if (!hydrated) return null;
+  if (!ready) return null;
 
   return (
     <GestureHandlerRootView style={[styles.fill, { backgroundColor: colors.background }]}>
