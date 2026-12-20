@@ -87,6 +87,14 @@ searches in a national network for immigration-related reasons in 2025.
   route: 29 min, 0 cameras".
 - **Turn-by-turn navigation.** Voice guidance, maneuver banner, ETA, and automatic rerouting that
   keeps your Privacy route choice.
+- **Report a camera to OpenStreetMap.** Touch and hold the map (or tap the pin button) to report a
+  missing plate-reader, speed or red-light camera, or tap "This camera is gone or wrong" on a
+  camera. After a one-time explainer, the app posts a public, anonymous OpenStreetMap note for
+  volunteers to review. Sightroute keeps no copy, and sending is limited to 5 reports an hour.
+- **Where I parked.** At the end of a trip the app offers "Save parking spot here?", and "I parked
+  here" is on the map's pin button. One spot, kept on the phone only with an optional note
+  ("Level 3, row B"), shown as a "P" on the map. Tap it to route back to your car or clear it. It
+  clears itself after 7 days.
 - **Foldables first.** Adaptive layouts for iPhone Duo and Android foldables: map plus side panel
   when open, map above guidance when half-folded, nothing interactive on the hinge.
 - **Works offline where it matters.** The map's camera layer and alerts keep working without a

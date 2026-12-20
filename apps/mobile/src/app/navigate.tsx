@@ -31,6 +31,7 @@ import { useTripHub } from '../nav/tripHub';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
 import type { Navigation } from '../nav/useNavigation';
 import { useTripSession } from '../nav/useTripSession';
+import { ParkingOffer } from '../nav/ParkingOffer';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
 
@@ -411,6 +412,7 @@ function TripView({ mode, nav, alert, onDismissAlert, muted, onMuted }: TripView
                 {navStrings.arrived.body(nav.destination.name)}
               </Text>
             ) : null}
+            {nav.destination ? <ParkingOffer destination={nav.destination} /> : null}
             <Button label={navStrings.arrived.done} onPress={leave} testID="arrived-done" />
           </View>
         </View>

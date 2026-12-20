@@ -19,7 +19,9 @@ import { mapStrings } from '../i18n/map';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
+import { useParking, activeSpot, spotToPlace } from '../state/parking';
 import { useSettings } from '../state/settings';
+import { useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
 import { CameraDetailSheet } from './CameraDetailSheet';
 import { CameraLayer } from './CameraLayer';
@@ -33,6 +35,9 @@ import {
 } from './cameraFeatures';
 import { LayersSheet } from './LayersSheet';
 import { NearbyPanel } from './NearbyPanel';
+import { ParkingLayer } from './ParkingLayer';
+import { GoneReportSheet, ParkingSheet, SpotSheet } from './SpotSheets';
+import { reportStrings } from '../i18n/report';
 import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
 import { MAP_STYLE_URLS, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
 import { useUserLocation } from './useUserLocation';
@@ -85,6 +90,11 @@ export function MapScreen() {
   const [selected, setSelected] = useState<Camera | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [spotAt, setSpotAt] = useState<{ lat: number; lon: number } | null>(null);
+  const [goneCamera, setGoneCamera] = useState<Camera | null>(null);
+  const [parkingOpen, setParkingOpen] = useState(false);
+  const savedSpot = useParking((s) => s.spot);
+  const parking = activeSpot(savedSpot, Date.now());
   const centeredOnUser = useRef(false);
 
   // Feed the layer only the cameras around the view, and only when the view leaves that area.
@@ -99,6 +109,35 @@ export function MapScreen() {
         : { index, types, selection: selectViewport(index, view.bbox, view.zoom, types) },
     );
   }, [index, view, types]);
+
+  // A parking spot clears itself after 7 days.
+  useEffect(() => {
+    useParking.getState().prune();
+  }, []);
+
+  const openSpotSheet = (at: { lat: number; lon: number }) => {
+    setSelected(null);
+    setLayersOpen(false);
+    setSpotAt(at);
+  };
+
+  const openSpotSheetFromButton = () => {
+    const center = view
+      ? {
+          lat: (view.bbox.minLat + view.bbox.maxLat) / 2,
+          lon: (view.bbox.minLon + view.bbox.maxLon) / 2,
+        }
+      : null;
+    const at = position ?? center;
+    if (at) openSpotSheet({ lat: at.lat, lon: at.lon });
+  };
+
+  const routeToParking = () => {
+    if (!parking) return;
+    setParkingOpen(false);
+    useTrip.getState().setDestination(spotToPlace(parking));
+    router.push('/route');
+  };
 
   const showUser = useCallback(
     (zoom?: number) => {
@@ -172,6 +211,10 @@ export function MapScreen() {
         }}
         onRegionDidChange={(e) => onViewState(e.nativeEvent)}
         onPress={() => setSelected(null)}
+        onLongPress={(e) => {
+          const [lon, lat] = e.nativeEvent.lngLat;
+          openSpotSheet({ lat, lon });
+        }}
         testID="map-view"
       >
         <MapCamera
@@ -190,6 +233,15 @@ export function MapScreen() {
             showWedges={(view?.zoom ?? 0) >= WEDGE_MIN_ZOOM - 0.5}
             onPress={selectCamera}
             onPressCluster={zoomInAt}
+          />
+        ) : null}
+        {parking ? (
+          <ParkingLayer
+            spot={parking}
+            onPress={() => {
+              setSelected(null);
+              setParkingOpen(true);
+            }}
           />
         ) : null}
         {granted ? <NativeUserLocation /> : null}
@@ -254,6 +306,14 @@ export function MapScreen() {
             />
           )}
           <IconButton
+            icon="pin"
+            variant="floating"
+            accessibilityLabel={reportStrings.spot.pinButton}
+            accessibilityHint={reportStrings.spot.pinHint}
+            onPress={openSpotSheetFromButton}
+            testID="map-spot"
+          />
+          <IconButton
             icon="locate"
             variant="floating"
             accessibilityLabel={mapStrings.recenter}
@@ -266,8 +326,26 @@ export function MapScreen() {
         </View>
       </View>
 
-      {selected ? (
-        <CameraDetailSheet camera={selected} onClose={() => setSelected(null)} />
+      {goneCamera ? (
+        <GoneReportSheet camera={goneCamera} onClose={() => setGoneCamera(null)} />
+      ) : spotAt ? (
+        <SpotSheet lat={spotAt.lat} lon={spotAt.lon} onClose={() => setSpotAt(null)} />
+      ) : parkingOpen && parking ? (
+        <ParkingSheet
+          spot={parking}
+          now={Date.now()}
+          onRoute={routeToParking}
+          onClose={() => setParkingOpen(false)}
+        />
+      ) : selected ? (
+        <CameraDetailSheet
+          camera={selected}
+          onClose={() => setSelected(null)}
+          onReportGone={() => {
+            setGoneCamera(selected);
+            setSelected(null);
+          }}
+        />
       ) : layersOpen ? (
         <LayersSheet onClose={() => setLayersOpen(false)} />
       ) : null}

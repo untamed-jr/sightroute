@@ -1,0 +1,44 @@
+import type { Place } from '@sightroute/core';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { Button } from '../components/Button';
+import { reportStrings } from '../i18n/report';
+import { useParking } from '../state/parking';
+import { useTheme } from '../theme/useTheme';
+
+/** On arrival: offer to remember where the car is. Saved on the phone only. */
+export function ParkingOffer({ destination }: { destination: Place }) {
+  const { colors, spacing, typography } = useTheme();
+  const [saved, setSaved] = useState(false);
+  const p = reportStrings.parking;
+
+  if (saved) {
+    return (
+      <Text
+        accessibilityRole="text"
+        accessibilityLiveRegion="polite"
+        style={[typography.bodyStrong, { color: colors.accentText }]}
+        testID="parking-offer-saved"
+      >
+        {p.offerSaved}
+      </Text>
+    );
+  }
+  return (
+    <View style={{ gap: spacing.xs }} testID="parking-offer">
+      <Text style={[typography.bodyStrong, { color: colors.text }]}>{p.offerTitle}</Text>
+      <Text style={[typography.caption, { color: colors.textSecondary }]}>{p.offerBody}</Text>
+      <Button
+        label={p.offerYes}
+        icon="pin"
+        variant="secondary"
+        onPress={() => {
+          useParking.getState().save({ lat: destination.lat, lon: destination.lon });
+          setSaved(true);
+        }}
+        testID="parking-offer-save"
+      />
+    </View>
+  );
+}

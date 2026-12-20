@@ -8,12 +8,15 @@ import { Icon, cameraIconName } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { Sheet } from '../components/Sheet';
 import { mapStrings } from '../i18n/map';
+import { reportStrings } from '../i18n/report';
 import { useTheme } from '../theme/useTheme';
 import { facingText, osmEditUrl } from './cameraFeatures';
 
 export interface CameraDetailProps {
   camera: Camera;
   onClose: () => void;
+  /** Starts the "gone or wrong" note to OpenStreetMap. The button shows only when this is set. */
+  onReportGone?: () => void;
 }
 
 function capitalize(text: string): string {
@@ -21,7 +24,7 @@ function capitalize(text: string): string {
 }
 
 /** What we know about one camera, and where to correct it. */
-export function CameraDetail({ camera, onClose }: CameraDetailProps) {
+export function CameraDetail({ camera, onClose, onReportGone }: CameraDetailProps) {
   const { colors, radius, spacing, typography } = useTheme();
   const d = mapStrings.detail;
   const typeName = mapStrings.cameraType[camera.type];
@@ -68,6 +71,16 @@ export function CameraDetail({ camera, onClose }: CameraDetailProps) {
           </View>
         ))}
       </View>
+      {onReportGone ? (
+        <Button
+          label={reportStrings.form.goneTitle}
+          icon="info"
+          variant="secondary"
+          accessibilityHint={reportStrings.spot.reportHint}
+          onPress={onReportGone}
+          testID="camera-report-gone"
+        />
+      ) : null}
       <Button
         label={d.report}
         icon="external"
@@ -81,7 +94,7 @@ export function CameraDetail({ camera, onClose }: CameraDetailProps) {
 }
 
 /** The camera detail as a bottom sheet over the map. Mount it only while a camera is selected. */
-export function CameraDetailSheet({ camera, onClose }: CameraDetailProps) {
+export function CameraDetailSheet({ camera, onClose, onReportGone }: CameraDetailProps) {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -93,7 +106,7 @@ export function CameraDetailSheet({ camera, onClose }: CameraDetailProps) {
           paddingBottom: insets.bottom + spacing.sm,
         }}
       >
-        <CameraDetail camera={camera} onClose={onClose} />
+        <CameraDetail camera={camera} onClose={onClose} onReportGone={onReportGone} />
       </BottomSheetView>
     </Sheet>
   );

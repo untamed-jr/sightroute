@@ -110,6 +110,12 @@ const glyphs = {
       <Path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     </>
   ),
+  pin: (
+    <>
+      <Path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" />
+      <Circle cx={12} cy={10} r={2.4} />
+    </>
+  ),
   check: <Polyline points="5,12.5 10,17.5 19,7" />,
 } satisfies Record<string, ReactElement>;
 
