@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getRelayClient } from '../api/relay';
+import { useLanguage } from '../i18n/language';
 import { getRouteOrigin } from './location';
 
 import { useCameraIndex } from '../data/useCameraIndex';
@@ -115,6 +116,10 @@ export function usePlannedRoutes(
   const destLat = destination?.lat;
   const destLon = destination?.lon;
   const stopKey = stopsKey(stops);
+  // Turn instructions come back in the app's language, so a change re-plans.
+  const language = useLanguage();
+  // The relay client adds the language at send time, so remembered answers are in the old one.
+  const routesLanguage = useRef(language);
   // The stops of the latest render, read when `stopKey` changes.
   const stopList = useRef(stops);
   stopList.current = stops;
@@ -133,8 +138,12 @@ export function usePlannedRoutes(
       cache.current.clear();
       cacheIndex.current = index;
     }
+    if (routesLanguage.current !== language) {
+      routes.current?.clear();
+      routesLanguage.current = language;
+    }
     const roadAvoids = roadAvoidsOf({ avoidTolls, avoidHighways, avoidFerries });
-    const key = `${destId}|${destLat},${destLon}|${stopKey}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}`;
+    const key = `${destId}|${destLat},${destLon}|${stopKey}|${privacy}|${avoidEnforcement}|${units}|${roadAvoids.join(',')}|${speedLimits}|${language}`;
     const cached = cache.current.get(key);
     if (cached) {
       setState({ data: cached, loading: false, stopsKey: stopKey });
@@ -198,6 +207,7 @@ export function usePlannedRoutes(
     avoidHighways,
     avoidFerries,
     speedLimits,
+    language,
     units,
     index,
     indexLoading,

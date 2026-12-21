@@ -328,6 +328,20 @@ describe('usePlannedRoutes', () => {
     expect(route.mock.calls[0]![0].speedLimits).toBe(true);
   });
 
+  it('re-plans when the app language changes, so turn instructions follow it', async () => {
+    useSettings.getState().set({ language: 'en' });
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, true, d));
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+
+    route.mockClear();
+    await act(async () => useSettings.getState().set({ language: 'es' }));
+    await waitFor(() => expect(route).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    useSettings.getState().set({ language: 'system' });
+  });
+
   it('sends no avoid list when every Route option is off', async () => {
     const { provider, route } = fakeProvider();
     const d = deps(provider);
