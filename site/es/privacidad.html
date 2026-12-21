@@ -131,8 +131,13 @@
           Las rutas y las búsquedas pasan por un pequeño relé que operamos en Cloudflare Workers.
           Existe para que Geoapify no vea tu dirección IP (ve la de Cloudflare) y para que la clave
           de rutas no esté en la app. El relé arma una solicitud nueva con solo lo necesario,
-          descarta tu IP y los demás encabezados, no guarda nada y no lleva registros. Geoapify dice
-          que generalmente conserva los datos de las solicitudes exitosas por no más de 24 horas.
+          descarta tu IP y los demás encabezados, no guarda nada sobre ti y no lleva registros. Para
+          ahorrar consultas, el texto de una búsqueda y la zona redondeada (unos 1 km) pueden quedar
+          hasta una hora en la caché de Cloudflare del relé, así que una búsqueda idéntica se
+          responde sin volver a preguntar a Geoapify. No queda ligado a quién buscó (ni IP, ni datos
+          del dispositivo) y se borra solo. Las rutas, las posiciones para el límite de velocidad y
+          las direcciones nunca se guardan en esa caché. Geoapify dice que generalmente conserva los
+          datos de las solicitudes exitosas por no más de 24 horas.
         </p>
 
         <h2>Tus opciones</h2>

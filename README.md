@@ -143,9 +143,11 @@ searches in a national network for immigration-related reasons in 2025.
   search for (with a location hint rounded to about 1 km), and, when you tap a nearby-places
   category (or a search finds no business and the app looks the text up as a business name),
   that category or text and your location rounded to about 1 km. They go through our relay, a
-  Cloudflare Worker that stores nothing, logs nothing and strips your IP address and headers
-  before passing the request to the routing and search service
-  ([Geoapify](https://www.geoapify.com/)).
+  Cloudflare Worker that logs nothing, keeps nothing about you and strips your IP address and
+  headers before passing the request to the routing and search service
+  ([Geoapify](https://www.geoapify.com/)). To save Geoapify credits, search text and the rounded
+  area may sit in the relay's Cloudflare edge cache for up to an hour, so identical searches are
+  answered without asking Geoapify again; it is not tied to who searched and expires on its own.
 - **Map tiles** come straight from [OpenFreeMap](https://openfreemap.org), which sees your IP
   address and the map area you load, like any map website.
 - **The camera dataset** is one nationwide file from GitHub Pages, checked for a newer version when

@@ -1,6 +1,6 @@
 # Sightroute relay
 
-A Cloudflare Worker between the Sightroute app and the routing and search provider. It holds the provider's API key and passes on only what a route or a search needs. It stores nothing and logs nothing.
+A Cloudflare Worker between the Sightroute app and the routing and search provider. It holds the provider's API key and passes on only what a route or a search needs. It logs nothing and stores nothing about who asked. The one thing it keeps is a [short-lived shared cache](#shared-search-cache) of search answers.
 
 The app always speaks the Valhalla (routing) and Pelias (geocoding) API shapes. The relay talks to the provider chosen by `PROVIDER`:
 
@@ -119,7 +119,7 @@ What never reaches the upstream: the client's IP address (`cf-connecting-ip`, `x
 
 > **To verify after the first deploy.** The tests check the request this code builds, not what Cloudflare's edge adds to a Worker's outbound request. Cloudflare's docs don't state what a non-Cloudflare upstream (such as Geoapify) receives as `cf-connecting-ip` when the Worker sets nothing. Before launch, set `PROVIDER = "valhalla"` and point `ROUTE_URL` at a header-echo endpoint once and confirm no client IP arrives. If one does, set the header to a fixed value in `src/upstream.ts` and update `docs/privacy-data-flows.md`.
 
-What the relay keeps: nothing.
+What the relay keeps: nothing about who asked. The only thing it holds is the [shared search cache](#shared-search-cache): sanitized search requests and their answers, for up to an hour, with no IP, hash, token or header.
 
 - Workers Logs, invocation logs, traces and Logpush are all off in `wrangler.toml`.
 - There is no `console` call anywhere in `src/`.
@@ -132,6 +132,20 @@ What this does **not** guarantee:
 - Someone with access to the Cloudflare account could turn logging back on in the dashboard or run `wrangler tail`. The config in this repo is the source of truth, and every deploy re-applies it.
 - The upstream sees the route points, excluded camera points and search text, though not who sent them. [Geoapify's privacy policy](https://www.geoapify.com/privacy-policy/) says it stores each request (including its parameters, headers and the caller's IP address, which for us is Cloudflare's) for access control and usage counting, and that data for successful requests is generally held for no longer than 24 hours. It may also log IP addresses when a request fails. A self-hosted server's logging is up to whoever runs it.
 - `X-Sightroute-Client` ships inside the app, so it is a speed bump against casual abuse, not a secret. The rate limit is the real control.
+
+## Shared search cache
+
+Geoapify's free plan gives 3,000 credits a day for every user together, so the relay keeps answers to identical searches for a short time and answers them without asking Geoapify again (`src/cache.ts`).
+
+- **What is cached:** successful answers to `/v1/autocomplete`, `/v1/search`, `/v1/places` and `/v1/placename` in `geoapify` mode, already translated to the Pelias-like shape the app reads (names, labels, positions, categories; none of Geoapify's raw fields).
+- **What is not:** routes and speed limits (every one is different, and they hold precise points), reverse lookups (a point rounded to about 11 m is almost never shared, so caching one would keep a precise point for nothing), errors and upstream rejections, input errors, and **empty answers**. Empty answers are not cached so that a place added to OpenStreetMap, or one Geoapify failed to find for a moment, shows up at once; a name search that finds nothing (the common case for `/v1/placename`) therefore still costs a credit each time. Caching empty answers for a shorter time is an option for the owner if the daily credits run short.
+- **For how long:** `max-age=3600` (1 hour). Places and addresses change far more slowly than that; an hour keeps the window in which search text sits at Cloudflare short.
+- **The key** is a synthetic `GET` URL under the relay's own host, `https://<relay host>/__cache/v1/geoapify/<endpoint>?<params>`, built only from the sanitized request: the search text trimmed and lower-cased (Geoapify's search ignores case), or the category, the bias point already rounded to 0.01° (about 1 km), the US filter and `lang`, sorted by name. Nothing else is normalized, so requests that could get different answers never share a key. The key never holds the API key (any `apiKey`/`api_key` parameter is dropped even if one slipped in), the app token, the client's IP or its hash, or any header; the tests check this against the stored key and entry. The `v1` segment changes when the stored shape does, so a deploy never serves answers translated by older code.
+- **Order of checks:** the token and the rate limit are checked first, so a cached answer is never served without the token and every hit counts against the per-client limit. Then the cache, then Geoapify.
+- **Fails open:** if the Cache API is missing or throws, the relay asks Geoapify as before.
+- **Header:** successful answers from these endpoints carry `X-Sightroute-Cache: hit` or `miss`, for the smoke test. It reveals nothing about other users beyond what is inherent to any shared cache: whoever holds the app token can tell that someone searched the same text in the same 1 km area at the same Cloudflare data centre within the last hour, though not who. The answer to the client is still `cache-control: no-store`.
+- **Where it works:** the Cache API is per Cloudflare data centre and, per Cloudflare's docs, works on a custom domain or route; Cache API operations on `*.workers.dev` have no effect. On `workers.dev` every lookup misses (the header always says `miss`) and nothing is saved, but nothing breaks. The credit saving needs the relay on a custom domain or a route on a zone.
+- **Geoapify's terms:** checked 2026-12-21, they say nothing about caching results. Their one related rule forbids getting around usage metering by spreading requests across accounts or keys; a cache does not do that, it simply sends fewer requests from the one key.
 
 ## Configuration
 
@@ -149,7 +163,7 @@ Self-hosted Valhalla and Pelias usually run on separate hosts, so with `PROVIDER
 
 Geoapify's free plan allows up to 5 requests a second for the whole key, shared by every user. The relay's own limit is per client (180 a minute), so a busy minute can still hit Geoapify's limit; the app then shows "temporarily unavailable" and the user can retry.
 
-The speed-limit trace counts against the same limit, at most 3 a minute from one phone (the app asks at most once every 20 s). The per-client limit is 180 rather than 60 because one Privacy route plan makes up to 7 route calls (plus a retry if a round fails), search makes one call per keystroke, and mobile carriers put many phones behind one IP address (CGNAT), which all share one key. The period stays 60 seconds, the longest the binding allows.
+The speed-limit trace counts against the same limit, at most 3 a minute from one phone (the app asks at most once every 20 s). The per-client limit is 180 rather than 60 because one Privacy route plan makes up to 7 route calls (plus a retry if a round fails), search asks once typing pauses for 300 ms (and answers from the edge cache and the phone's own memory cost nothing), and mobile carriers put many phones behind one IP address (CGNAT), which all share one key. The period stays 60 seconds, the longest the binding allows.
 
 ## Set the secrets
 

@@ -69,8 +69,9 @@
             <li>Your settings, Home, Work and recent searches are stored only on your phone.</li>
             <li>
               To plan routes and find places, your route points, search text and, for nearby places,
-              your location rounded to about 1&nbsp;km go through our relay, which stores and logs
-              nothing, to Geoapify.
+              your location rounded to about 1&nbsp;km go through our relay, which logs nothing and
+              keeps nothing about you, to Geoapify. Identical searches may be answered from the
+              relay&rsquo;s shared cache for up to an hour.
             </li>
             <li>
               With the speed limit sign on and no route to follow (Drive mode, or off route), your
@@ -236,7 +237,17 @@
             builds a fresh request containing only what is needed for the route or search, plus our
             routing key. Your IP address, device details and every other header are dropped;
           </li>
-          <li>stores nothing and keeps no logs (logging and analytics are switched off);</li>
+          <li>
+            keeps no logs (logging and analytics are switched off) and stores nothing about you;
+          </li>
+          <li>
+            keeps a short-lived shared cache of search answers: search text and the rounded area
+            (about 1&nbsp;km) may sit in the relay&rsquo;s Cloudflare edge cache for up to an hour,
+            so identical searches are answered without asking Geoapify again. It is not tied to who
+            searched (no IP address, device detail or token is kept with it), and it expires on its
+            own. Routes, speed-limit traces and address lookups are never cached, and neither are
+            failed or empty searches;
+          </li>
           <li>
             turns your IP address into a one-way hash and keeps that, in memory only, for about a
             minute to limit how many requests one connection can make, so the free service stays
@@ -326,9 +337,10 @@
         </ul>
         <p>
           We don&rsquo;t control how long these providers keep their own operational records, so
-          please read their policies. Because we don&rsquo;t store your routes, searches or
-          location, we hold none to disclose. If we are legally required to disclose information we
-          do hold (support emails), we will do so only as the law requires.
+          please read their policies. Because we don&rsquo;t store your routes or location, and
+          cached searches are kept for at most an hour with nothing linking them to who searched, we
+          hold nothing tied to you to disclose. If we are legally required to disclose information
+          we do hold (support emails), we will do so only as the law requires.
         </p>
 
         <h2 id="stores">App stores, donations and links</h2>
@@ -360,10 +372,12 @@
         <h2 id="retention">Retention</h2>
         <p>
           Our relay keeps nothing once a request is answered, apart from the short-lived rate-limit
-          counter described above. Geoapify, which plans routes and runs searches, generally keeps
-          the requests it receives from our relay for no longer than 24 hours. We keep support
-          emails only as long as we need them to help you, and you can ask us to delete them at any
-          time. Data on your phone stays until you clear it or uninstall the app.
+          counter and the shared search cache described above, whose entries (search text and an
+          area rounded to about 1&nbsp;km, not tied to you) expire within an hour. Geoapify, which
+          plans routes and runs searches, generally keeps the requests it receives from our relay
+          for no longer than 24 hours. We keep support emails only as long as we need them to help
+          you, and you can ask us to delete them at any time. Data on your phone stays until you
+          clear it or uninstall the app.
         </p>
 
         <h2 id="choices">Your choices</h2>
