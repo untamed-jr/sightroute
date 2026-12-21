@@ -92,7 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       config: { usesNonExemptEncryption: false },
       infoPlist: {
         NSLocationWhenInUseUsageDescription:
-          'Sightroute uses your location to show cameras near you, warn you as you approach them, and guide you along your route. Your location never leaves your phone for alerts.',
+          'Sightroute uses your location to show cameras near you, warn you as you approach them, guide you along your route and show the speed limit of the road you’re on. Your location never leaves your phone for alerts.',
         UIBackgroundModes: ['location', 'audio'],
       },
     },
@@ -157,7 +157,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'expo-location',
         {
           locationWhenInUsePermission:
-            'Sightroute uses your location to show cameras near you, warn you as you approach them, and guide you along your route. Your location never leaves your phone for alerts.',
+            'Sightroute uses your location to show cameras near you, warn you as you approach them, guide you along your route and show the speed limit of the road you’re on. Your location never leaves your phone for alerts.',
           // "When In Use" only: keep the Always, motion and temporary full-accuracy strings out
           // of Info.plist, since the app never asks for them.
           locationAlwaysAndWhenInUsePermission: false,

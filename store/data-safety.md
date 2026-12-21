@@ -49,12 +49,12 @@ Mark these two types as collected. Leave every other type unchecked.
 
 **Location → Precise location**
 
-| Question                            | Answer                                                                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Collected / shared                  | Collected: Yes. Shared: **No** (the relay and Geoapify are service providers working on our instructions).                                                  |
-| Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                                                                           |
-| Is collection required or optional? | **Optional**: only sent when the user asks for a route or for nearby places (then rounded to about 1 km). The map, camera layer and alerts work without it. |
-| Why is it collected?                | **App functionality**                                                                                                                                       |
+| Question                            | Answer                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Collected / shared                  | Collected: Yes. Shared: **No** (the relay and Geoapify are service providers working on our instructions).                                                                                                                                                                                                                                                                                       |
+| Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                                                                                                                                                                                                                                                                                                                |
+| Is collection required or optional? | **Optional**: only sent when the user asks for a route, for nearby places or a business by name (then rounded to about 1 km), or, with the speed-limit sign on (it can be turned off), as a short trace of the last few positions during a trip with no route to read the limit from (Drive mode, off route), at most every 20 s while moving. The map, camera layer and alerts work without it. |
+| Why is it collected?                | **App functionality**                                                                                                                                                                                                                                                                                                                                                                            |
 
 **App activity → In-app search history** ("Information about what a user has searched for in
 your app")
@@ -70,7 +70,14 @@ your app")
 
 - **Live GPS location used for alerts and guidance:** processed only on the device, so it is out
   of scope. This includes location updates the app receives in the background during a trip
-  (iOS `location` mode, Android location foreground service): they are never sent anywhere.
+  (iOS `location` mode, Android location foreground service): they are never sent anywhere for
+  alerts or guidance. The one exception is the speed-limit trace (2026-12-21): with the sign on
+  and no route to read the limit from, the last 3 to 6 positions (about 1 m precision), headings
+  and the seconds between them go through the relay to Geoapify's Map Matching to look up the
+  road's limit. That is already covered by **Precise location** above (collected, not shared,
+  optional, App functionality, not ephemeral since Geoapify may keep it up to 24 hours), so no
+  answer changes. Business-name search (sent only when a search found no business) is the same
+  search text and rounded location, covered by the two types above.
 - **Favorites, recent searches, settings:** stored only on the device. Stops added to a trip are
   kept in memory only, never saved, and are sent only as route points (covered by Precise
   location above).

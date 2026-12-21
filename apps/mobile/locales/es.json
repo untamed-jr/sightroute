@@ -1,3 +1,3 @@
 {
-  "NSLocationWhenInUseUsageDescription": "Sightroute usa tu ubicación para mostrarte las cámaras cerca de ti, avisarte cuando te acerques a ellas y guiarte por tu ruta. Tu ubicación nunca sale de tu teléfono para los avisos."
+  "NSLocationWhenInUseUsageDescription": "Sightroute usa tu ubicación para mostrarte las cámaras cerca de ti, avisarte cuando te acerques a ellas, guiarte por tu ruta y mostrarte el límite de velocidad de la calle por la que vas. Tu ubicación nunca sale de tu teléfono para los avisos."
 }

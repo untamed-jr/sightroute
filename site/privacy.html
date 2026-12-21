@@ -49,7 +49,7 @@
     <main id="main" class="page">
       <article class="wrap prose">
         <h1>Privacy policy</h1>
-        <p class="meta">Effective December 20, 2026</p>
+        <p class="meta">Effective December 21, 2026</p>
 
         <p>
           This policy explains how the Sightroute mobile app and this website (together, the
@@ -71,6 +71,15 @@
               To plan routes and find places, your route points, search text and, for nearby places,
               your location rounded to about 1&nbsp;km go through our relay, which stores and logs
               nothing, to Geoapify.
+            </li>
+            <li>
+              With the speed limit sign on and no route to follow (Drive mode, or off route), your
+              last few positions go the same way to look up the limit of the road you&rsquo;re on.
+              Turn the sign off in Settings to stop it.
+            </li>
+            <li>
+              Location leaves your phone only for a feature that needs it, as listed below. We never
+              store it, sell it or use it for anything else.
             </li>
             <li>Map tiles come from OpenFreeMap and the camera list from GitHub Pages.</li>
             <li>We do not sell or share personal information, and we never will.</li>
@@ -153,6 +162,41 @@
               </tr>
               <tr>
                 <td data-label="What is sent">
+                  When a search finds no business, the same search text again as a business name,
+                  with the same location rounded to about 1&nbsp;km, so a shop or restaurant that
+                  the address search missed can still be found.
+                </td>
+                <td data-label="When">
+                  Only when a search finds no business: when you press Search, or after you stop
+                  typing for about a second. Once per search.
+                </td>
+                <td data-label="Who receives it">
+                  Our relay, then <strong>Geoapify</strong>, which finds places with that name
+                  nearby. Geoapify sees the text and the rounded location.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="What is sent">
+                  To show the speed limit of the road you&rsquo;re on: your last few positions
+                  (about the last 100 to 200&nbsp;m of driving, to about 1&nbsp;m), which way you
+                  were heading, and the seconds between them. Not the time of day.
+                </td>
+                <td data-label="When">
+                  Only with the speed limit sign on (Settings &rarr; Driving; it is on unless you
+                  turn it off), during a drive you start, when there is no route to read the limit
+                  from: in Drive mode, or off route until the new route arrives. Only while moving
+                  faster than about 10&nbsp;mph, at most every 20 seconds, and usually only after
+                  you turn or have driven a while. Never from the map screen.
+                </td>
+                <td data-label="Who receives it">
+                  Our relay, then <strong>Geoapify</strong>, which matches the positions to a road
+                  and returns its speed limit. Geoapify sees the positions but not your IP address,
+                  and keeps them no longer than its other requests (generally 24 hours). The app
+                  keeps the answer in memory only while you are on that road.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="What is sent">
                   Requests for the map images (tiles) of the area on screen
                 </td>
                 <td data-label="When">Whenever the map is shown</td>
@@ -182,9 +226,10 @@
           Routing and search requests go through a small relay we run on Cloudflare Workers. It
           exists so that Geoapify does not see your IP address (it sees Cloudflare&rsquo;s instead)
           and so the routing key stays out of the app. Geoapify still receives the route points,
-          search text and the rounded location of a nearby-places search, though not who sent them.
-          Geoapify says it stores the requests it receives for access control and usage counting,
-          and generally keeps data for successful requests for no longer than 24 hours. The relay:
+          search text, the rounded location of a nearby-places or business-name search, and the
+          short speed-limit traces, though not who sent them. Geoapify says it stores the requests
+          it receives for access control and usage counting, and generally keeps data for successful
+          requests for no longer than 24 hours. The relay:
         </p>
         <ul>
           <li>
@@ -208,11 +253,12 @@
           <li>
             <strong>Your location.</strong> Sightroute asks for location access &ldquo;While Using
             the App&rdquo; only, never &ldquo;Always&rdquo;. It is used on the phone to show where
-            you are, check for nearby cameras and guide you. Location is used in the background only
-            during a drive or navigation session you start (so alerts and guidance keep working with
-            the screen off), and your phone shows that it is in use: iOS shows its location
-            indicator and Android shows a notification. The app never asks for background
-            (&ldquo;always&rdquo;) location, and it does not ask for the microphone.
+            you are, check for nearby cameras and guide you; it leaves the phone only in the
+            requests listed above. Location is used in the background only during a drive or
+            navigation session you start (so alerts and guidance keep working with the screen off),
+            and your phone shows that it is in use: iOS shows its location indicator and Android
+            shows a notification. The app never asks for background (&ldquo;always&rdquo;) location,
+            and it does not ask for the microphone.
           </li>
           <li>
             <strong>Alerts.</strong> Camera checks, alert chimes, voice prompts and vibrations are
@@ -234,7 +280,10 @@
         <h2 id="use">How we use information</h2>
         <p>We use information only to:</p>
         <ul>
-          <li>plan the route, run the search or look up the address you asked for;</li>
+          <li>
+            plan the route, run the search, look up the address you asked for, or show the speed
+            limit of the road you&rsquo;re on;
+          </li>
           <li>keep the relay working and protect it from abuse, as described above;</li>
           <li>answer your emails;</li>
           <li>comply with the law.</li>
@@ -324,9 +373,10 @@
             phone&rsquo;s settings. Sightroute still works as a map and route planner without it.
           </li>
           <li>
-            <strong>Search and routing.</strong> If you don&rsquo;t search or plan routes, nothing
-            goes through our relay to Geoapify. Alerts still work while you drive. The map still
-            loads tiles from OpenFreeMap for the area on screen.
+            <strong>Search and routing.</strong> If you don&rsquo;t search or plan routes, and turn
+            off the speed limit sign (Settings &rarr; Driving), nothing goes through our relay to
+            Geoapify. Alerts still work while you drive. The map still loads tiles from OpenFreeMap
+            for the area on screen.
           </li>
           <li>
             <strong>Saved data.</strong> Clear recent searches and favorites in Settings, or

@@ -132,12 +132,17 @@ searches in a national network for immigration-related reasons in 2025.
 ## Privacy, plainly
 
 - **No account, no ads, no analytics, no crash-reporting SDKs, nothing sold.**
-- **Your live location stays on your phone.** Camera alerts, off-route checks and navigation
-  progress are computed on the device.
+- **Your live location stays on your phone for alerts.** Camera alerts, off-route checks and
+  navigation progress are computed on the device. The one exception is the speed limit sign when
+  there is no route to read the limit from (Drive mode, or off route): it sends your last few
+  positions through the relay to look up the road's limit, at most every 20 seconds while
+  moving. Turn the sign off in Settings to stop it. Location leaves the phone only for a feature
+  that needs it, and is never stored, sold or used for anything else.
 - **What leaves the phone:** only the points of a route you request (start, destination and any
   stops; a Privacy route also sends the positions of cameras to steer around), the text you
   search for (with a location hint rounded to about 1 km), and, when you tap a nearby-places
-  category, that category and your location rounded to about 1 km. They go through our relay, a
+  category (or a search finds no business and the app looks the text up as a business name),
+  that category or text and your location rounded to about 1 km. They go through our relay, a
   Cloudflare Worker that stores nothing, logs nothing and strips your IP address and headers
   before passing the request to the routing and search service
   ([Geoapify](https://www.geoapify.com/)).
