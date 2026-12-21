@@ -1,8 +1,12 @@
 name: Deploy relay
 
 # Manual only: deploys workers/relay to Cloudflare with the Wrangler version pinned in the lockfile.
-# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The Worker's own secrets
-# (UPSTREAM_API_KEY, APP_TOKEN) are set once with `wrangler secret put` and survive deploys.
+# Deploys only from main: run on any other branch, it fails without deploying. The deploy job runs
+# in the GitHub environment `production`; give that environment a deployment-branch rule of `main`
+# (and ideally a required reviewer) and keep CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID there.
+# The `if` below alone is not enough, since a branch's own copy of this file could drop it; the
+# environment's branch rule is what holds. The Worker's own secrets (UPSTREAM_API_KEY, APP_TOKEN)
+# are set once with `wrangler secret put` and survive deploys.
 on:
   workflow_dispatch:
 
@@ -14,9 +18,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  refuse:
+    name: Refuse to deploy from a branch other than main
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::The relay deploys only from main, not from $REF. Merge to main and run the workflow there."
+          exit 1
+
   deploy:
     name: Test and deploy the relay
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -131,6 +131,29 @@ export function mergeBusinesses(overture: Ranked[], tomtom: Ranked[]): Ranked[] 
   return kept.sort((a, b) => b.score - a.score).slice(0, MAX_RESULTS);
 }
 
+/** The shortest word that makes a query worth a TomTom request. */
+export const MIN_FALLBACK_WORD_LETTERS = 3;
+
+/**
+ * Whether `text` is worth asking TomTom about: at least one search word (`queryTokens`) with
+ * {@link MIN_FALLBACK_WORD_LETTERS} or more letters. One- and two-letter fragments and strings of
+ * digits or symbols are left to the index alone, since each TomTom request spends the daily quota.
+ */
+export function fallbackWorthAsking(text: string): boolean {
+  return queryTokens(text).some(
+    (w) => (w.match(/\p{L}/gu)?.length ?? 0) >= MIN_FALLBACK_WORD_LETTERS,
+  );
+}
+
+export interface BusinessOptions {
+  /**
+   * Asked right before TomTom would be called; false skips TomTom (the index answer stands). The
+   * relay counts the request against the client's costly limit here.
+   */
+  allowFallback?: () => Promise<boolean>;
+  now?: number;
+}
+
 /**
  * The business search answer for raw client parameters. Throws `InputError` for bad input.
  * `unavailable` only when the index could not be read and TomTom gave nothing either.
@@ -138,8 +161,9 @@ export function mergeBusinesses(overture: Ranked[], tomtom: Ranked[]): Ranked[] 
 export async function searchBusinesses(
   env: BusinessConfig,
   query: URLSearchParams,
-  now = Date.now(),
+  options: BusinessOptions = {},
 ): Promise<BusinessResult> {
+  const now = options.now ?? Date.now();
   const checked = businessParams(query);
   const bucket = env.PLACES;
   if (!bucket) return { kind: 'no_index' };
@@ -155,7 +179,13 @@ export async function searchBusinesses(
   }
 
   let tomtom: TomtomPlace[] | null = null;
-  if (checked.get('fallback') === '1' && (hits === null || needsFallback(hits))) {
+  if (
+    checked.get('fallback') === '1' &&
+    (hits === null || needsFallback(hits)) &&
+    fallbackWorthAsking(text) &&
+    env.TOMTOM_API_KEY &&
+    (await (options.allowFallback?.() ?? Promise.resolve(true)))
+  ) {
     tomtom = await searchTomtom(env, checked, now);
   }
   if (hits === null && tomtom === null) return { kind: 'unavailable' };

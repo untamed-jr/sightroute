@@ -26,6 +26,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: 'secret-geoapify-key',
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }

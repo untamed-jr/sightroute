@@ -238,6 +238,22 @@ export function classifyUpstream(
   return { kind: 'unavailable', failure: upstreamFailure(raw.status, raw.text) };
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * `message` with every copy of `secret` replaced by `<key>`, in any letter case and also
+ * URL-encoded. An empty secret changes nothing.
+ */
+function redactSecret(message: string, secret: string | undefined): string {
+  if (!secret) return message;
+  const forms = new Set([secret, encodeURIComponent(secret)]);
+  let out = message;
+  for (const form of forms) out = out.replace(new RegExp(escapeRegExp(form), 'gi'), '<key>');
+  return out;
+}
+
 /** A failure detail is cut to this many characters. */
 export const MAX_FAILURE_DETAIL_CHARS = 200;
 
@@ -245,8 +261,10 @@ export const MAX_FAILURE_DETAIL_CHARS = 200;
  * A short, non-sensitive description of a failed upstream answer, for the endpoints that report
  * it (a `/v1/speedlimit` 502 and a `/v1/route` 400): the HTTP status, plus the `message` (or `error`) string of a
  * JSON error body. Anything else in the body never leaves the relay. From the message, `secret`
- * (the API key), any `apiKey=`/`api_key=` value, URLs and decimal numbers (coordinates) are
- * removed, and the whole is cut to {@link MAX_FAILURE_DETAIL_CHARS}.
+ * (the API key, trimmed, in any letter case and URL-encoded), any `apiKey`/`api_key`/`key`/`token`
+ * value after `=` or `:` (also `%3D` or `%3A`), any other run of 20 or more key-like characters,
+ * URLs and decimal numbers (coordinates) are removed, and the whole is cut to
+ * {@link MAX_FAILURE_DETAIL_CHARS}. The relay sends it only with diagnostics (`DIAG_TOKEN`).
  */
 export function upstreamFailureDetail(
   name: string,
@@ -261,10 +279,13 @@ export function upstreamFailureDetail(
     const { message: m, error: e } = json as { message?: unknown; error?: unknown };
     message = typeof m === 'string' ? m : typeof e === 'string' ? e : '';
   }
-  if (secret) message = message.split(secret).join('<key>');
+  message = redactSecret(message, secret?.trim());
   message = message
     .replace(/\bhttps?:\/\/\S+/gi, '<url>')
-    .replace(/api_?key=[^\s&"']*/gi, 'apiKey=<key>')
+    // `apiKey=`, `api_key: `, `key=`, `token:` and their URL-encoded forms (`apiKey%3D...`).
+    .replace(/\b(api_?key|key|token)(\s*[:=]\s*|%3[aAdD])[^\s&"',;]*/gi, '$1=<key>')
+    // Anything else long and key-like (20 or more letters, digits, `_` or `-` in a row).
+    .replace(/[A-Za-z0-9_-]{20,}/g, '<redacted>')
     .replace(/-?\d+\.\d+/g, '<n>')
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')

@@ -26,6 +26,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: KEY,
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }
@@ -122,6 +123,9 @@ describe('place name search', () => {
       ['/v1/placename?text=cafe', 'invalid_coordinates'],
       ['/v1/placename?text=cafe&lat=37.77', 'invalid_coordinates'],
       ['/v1/placename?text=cafe&lat=91&lon=0', 'invalid_coordinates'],
+      // On Earth but outside the US: London, the North Pole.
+      ['/v1/placename?text=cafe&lat=51.51&lon=-0.13', 'invalid_coordinates'],
+      ['/v1/placename?text=cafe&lat=89.99&lon=10', 'invalid_coordinates'],
     ];
     for (const [path, error] of cases) {
       const res = await worker.fetch(req(path), makeEnv());
@@ -146,11 +150,14 @@ describe('place name search', () => {
 
   it('maps Geoapify failures to 502 or upstream_rejected, never echoing the key', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: KEY }, 500));
-    const down = await worker.fetch(req('/v1/placename?text=x&lat=1&lon=2'), makeEnv());
+    const down = await worker.fetch(req('/v1/placename?text=x&lat=37.77&lon=-122.42'), makeEnv());
     expect(down.status).toBe(502);
     expect(await down.text()).not.toContain(KEY);
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: KEY }, 400));
-    const rejected = await worker.fetch(req('/v1/placename?text=x&lat=1&lon=2'), makeEnv());
+    const rejected = await worker.fetch(
+      req('/v1/placename?text=x&lat=37.77&lon=-122.42'),
+      makeEnv(),
+    );
     expect(await rejected.json()).toEqual({ error: 'upstream_rejected' });
   });
 });

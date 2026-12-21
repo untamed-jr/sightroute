@@ -76,11 +76,29 @@ export function resetTomtomState(): void {
 }
 
 /**
- * The POI Search URL for a checked business query (`businessParams`): the text in the path, the
- * rounded point, US only, and the result language.
+ * The search text as it goes into TomTom's URL path: characters that could mean something in a
+ * path or URL (`/`, `\`, `?`, `#`, `%`, `.`) and control characters become spaces, so the text
+ * can only ever be one path segment, whatever TomTom's front end decodes. Empty when nothing is
+ * left.
  */
-export function tomtomUrl(key: string, checked: URLSearchParams): URL {
-  const text = checked.get('text') ?? '';
+export function tomtomQueryText(text: string): string {
+  return (
+    text
+      // eslint-disable-next-line no-control-regex
+      .replace(/[/\\?#%.\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
+}
+
+/**
+ * The POI Search URL for a checked business query (`businessParams`): the text in the path, the
+ * rounded point, US only, and the result language. null when the text is empty once filtered
+ * ({@link tomtomQueryText}).
+ */
+export function tomtomUrl(key: string, checked: URLSearchParams): URL | null {
+  const text = tomtomQueryText(checked.get('text') ?? '');
+  if (text === '') return null;
   const url = new URL(`${TOMTOM_BASE}/${encodeURIComponent(text)}.json`);
   url.searchParams.set('key', key);
   url.searchParams.set('countrySet', 'US');
@@ -161,8 +179,10 @@ export async function searchTomtom(
   now = Date.now(),
 ): Promise<TomtomPlace[] | null> {
   const key = cfg.TOMTOM_API_KEY;
-  if (!key || !takeTomtom(now)) return null;
-  const raw = await requestUpstream(tomtomUrl(key, checked), undefined, {
+  if (!key) return null;
+  const url = tomtomUrl(key, checked);
+  if (!url || !takeTomtom(now)) return null;
+  const raw = await requestUpstream(url, undefined, {
     timeoutMs: TOMTOM_TIMEOUT_MS,
   });
   if (raw.kind === 'failed') {

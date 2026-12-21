@@ -5,7 +5,7 @@ People search for businesses by name, as in any navigation app ("wawa", "joe's p
 ## How a search works
 
 1. While the user types, the app asks the relay's `GET /v1/business?text=&lat=&lon=` beside the usual autocomplete, with the point rounded to 0.01° (about 1 km). The relay answers from the index in R2. No third party sees the search.
-2. When typing pauses for a second, or the user presses Search, and fewer than 3 businesses came back, the app asks again with `fallback=1`. The relay then asks TomTom only if its own answer is thin: fewer than 3 matches whose name (or first word) starts with the text, and no exact match.
+2. When typing pauses for a second, or the user presses Search, and fewer than 3 businesses came back, the app asks again with `fallback=1`. The relay then asks TomTom only if its own answer is thin (fewer than 3 matches whose name, or first word, starts with the text, and no exact match), the text has a word of at least 3 letters, and the client is within its limit of 60 TomTom fallbacks a minute.
 3. The app mixes businesses with the address results. Businesses come first unless the text starts with a number; a town named exactly what was typed stays on top. Each business row shows its kind, its distance from the phone and its address. The credits "Places: Overture Maps" and, when a TomTom place is shown, "Search by TomTom" appear under the results, and on the About screen.
 4. Without the `PLACES` binding the relay answers 404, as if the endpoint did not exist, and the app goes on using `/v1/placename` (Geoapify) as before. Apps 0.2.1 and 0.3.0 never call the new endpoint.
 

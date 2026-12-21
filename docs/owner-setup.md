@@ -179,6 +179,13 @@ write down exactly what D&B has on file.
    | `EXPO_PUBLIC_RELAY_TOKEN` | Secret                       | 6         | `eas-build.yml` (iOS job) |
    | `EXPO_PUBLIC_RELAY_URL`   | **Variable** (Variables tab) | 6         | `eas-build.yml` (iOS job) |
    | `RELEASE_PLEASE_TOKEN`    | Secret, optional             | 15        | `release-please.yml`      |
+   | `RELAY_DIAG_TOKEN`        | Secret, optional             | 6         | `relay-smoke.yml`         |
+
+   The relay deploy runs in the GitHub environment **`production`** (Settings → Environments → New
+   environment). Give it a deployment-branch rule that allows only `main`, ideally a required
+   reviewer, and add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` there as environment
+   secrets too. The data workflows (`places-index.yml`, `speed-limit-packs-publish.yml`) still read
+   the repository-level copies.
 
 7. **Squash merging.** Settings → General → Pull Requests: keep **Allow squash merging** on and
    set its default message to **Pull request title**; turn off merge commits and rebase merging.
@@ -258,9 +265,12 @@ npx wrangler login                          # opens the browser once
 npx wrangler secret put UPSTREAM_API_KEY    # paste the Geoapify API key from step 5
 openssl rand -hex 32                        # makes a random app token; copy it
 npx wrangler secret put APP_TOKEN           # paste that token
+openssl rand -hex 32                        # optional: a diagnostics token for the smoke test
+npx wrangler secret put DIAG_TOKEN          # paste it; save the same value as RELAY_DIAG_TOKEN
 ```
 
-Then deploy it: on GitHub, **Actions → Deploy relay → Run workflow**. It tests the relay and
+Then deploy it: on GitHub, **Actions → Deploy relay → Run workflow** on `main` (any other branch
+is refused). It tests the relay and
 then deploys it, using the two Cloudflare secrets from step 4. (If you deploy before the Worker
 secrets exist, `wrangler secret put` still works afterwards.) You don't need the optional
 `PROVIDER`, `ROUTE_URL` and `GEOCODING_URL` settings unless you later host your own routing

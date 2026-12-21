@@ -54,6 +54,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     ORS_API_KEY: ORS_KEY,
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }

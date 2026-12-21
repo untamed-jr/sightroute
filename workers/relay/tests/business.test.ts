@@ -7,10 +7,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePeliasFeatures } from '../../../packages/core/src/index';
 import worker, { type Env } from '../src/index';
+import { fallbackWorthAsking } from '../src/business';
 import { cellId } from '../src/placesFormat';
-import { clearIndexCache, type IndexBucket } from '../src/placesIndex';
+import {
+  clearIndexCache,
+  MAX_CELLS_PER_QUERY,
+  searchIndex,
+  type IndexBucket,
+} from '../src/placesIndex';
 import {
   resetTomtomState,
+  tomtomQueryText,
+  tomtomUrl,
   takeTomtom,
   TOMTOM_DAILY_CAP,
   TOMTOM_LIMIT,
@@ -36,6 +44,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: 'secret-geoapify-key',
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }
@@ -158,6 +167,13 @@ describe('business search from the index', () => {
     expect((await worker.fetch(req('/v1/business?lat=39.7&lon=-75.5'), env)).status).toBe(400);
     expect((await worker.fetch(req('/v1/business?text=pizza'), env)).status).toBe(400);
     expect((await worker.fetch(req('/v1/business?text=pizza&lat=99&lon=0'), env)).status).toBe(400);
+    // Outside the US: London, and near the North Pole.
+    for (const point of ['lat=51.5&lon=-0.12', 'lat=89.99&lon=10']) {
+      const res = await worker.fetch(req(`/v1/business?text=pizza&${point}&fallback=1`), env);
+      expect(res.status, point).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_coordinates' });
+    }
+    expect(bucket.reads).toHaveLength(0);
     expect((await worker.fetch(req('/v1/business?text=pizza&lat=1&lon=1', 'x'), env)).status).toBe(
       401,
     );
@@ -324,5 +340,120 @@ describe('TomTom limits', () => {
     }
     expect(takeTomtom(t)).toBe(false);
     expect(takeTomtom(Date.UTC(2027, 0, 2, 0, 0, 1))).toBe(true);
+  });
+});
+
+describe('TomTom fallback limits', () => {
+  const thin = `/v1/business?text=wawa&lat=${HERE.lat}&lon=${HERE.lon}&fallback=1`;
+
+  function costly(success: boolean): {
+    limit: ReturnType<typeof vi.fn<(options: RateLimitOptions) => Promise<RateLimitOutcome>>>;
+  } {
+    return {
+      limit: vi.fn<(options: RateLimitOptions) => Promise<RateLimitOutcome>>(async () => ({
+        success,
+      })),
+    };
+  }
+
+  it('counts the costly limit only when TomTom is about to be asked', async () => {
+    const limiter = costly(true);
+    const env = makeEnv({ PLACES: bucket, TOMTOM_API_KEY: TOMTOM_KEY, RL_COSTLY: limiter });
+    // The index has it: TomTom not asked, nothing counted.
+    await worker.fetch(
+      req(`/v1/business?text=rosa%20tacos&lat=${HERE.lat}&lon=${HERE.lon}&fallback=1`),
+      env,
+    );
+    // No fallback=1: nothing counted.
+    await worker.fetch(req(`/v1/business?text=wawa&lat=${HERE.lat}&lon=${HERE.lon}`), env);
+    expect(limiter.limit).not.toHaveBeenCalled();
+    // A thin answer with fallback=1: counted once, then TomTom asked.
+    await worker.fetch(req(thin), env);
+    expect(limiter.limit).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers from the index alone, without TomTom, when the client is over its costly limit', async () => {
+    const res = await worker.fetch(
+      req(`/v1/business?text=rosa&lat=${HERE.lat}&lon=${HERE.lon}&fallback=1`),
+      makeEnv({ PLACES: bucket, TOMTOM_API_KEY: TOMTOM_KEY, RL_COSTLY: costly(false) }),
+    );
+    expect(res.status).toBe(200);
+    expect(await names(res)).toContain('Rosa Tacos');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not ask TomTom when the costly limiter fails, or is missing', async () => {
+    const failing = { limit: async () => Promise.reject(new Error('limiter down')) };
+    for (const RL_COSTLY of [failing, undefined]) {
+      const res = await worker.fetch(
+        req(thin),
+        makeEnv({
+          PLACES: bucket,
+          TOMTOM_API_KEY: TOMTOM_KEY,
+          RL_COSTLY: RL_COSTLY as unknown as RateLimit,
+        }),
+      );
+      expect(res.status).toBe(200);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('never asks TomTom for very short or junk text', async () => {
+    const limiter = costly(true);
+    const env = makeEnv({ PLACES: bucket, TOMTOM_API_KEY: TOMTOM_KEY, RL_COSTLY: limiter });
+    for (const text of ['a', 'wa', 'w%20a%20b', '12345', '%2F%2F..%2F', '%23%3F%25', 'x1%20y2']) {
+      const res = await worker.fetch(
+        req(`/v1/business?text=${text}&lat=${HERE.lat}&lon=${HERE.lon}&fallback=1`),
+        env,
+      );
+      expect(res.status, text).toBe(200);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(limiter.limit).not.toHaveBeenCalled();
+  });
+
+  it('decides what is worth a TomTom request from the words of the text', () => {
+    expect(fallbackWorthAsking('wawa')).toBe(true);
+    expect(fallbackWorthAsking('7 eleven')).toBe(true);
+    expect(fallbackWorthAsking('café')).toBe(true);
+    expect(fallbackWorthAsking('ab')).toBe(false);
+    expect(fallbackWorthAsking('a b c d')).toBe(false);
+    expect(fallbackWorthAsking('1234 5678')).toBe(false);
+    expect(fallbackWorthAsking('!!! ???')).toBe(false);
+  });
+});
+
+describe('TomTom URL path', () => {
+  const checked = (text: string): URLSearchParams =>
+    new URLSearchParams({ text, lat: '39.75', lon: '-75.55' });
+
+  it('keeps the text to one path segment, whatever it holds', () => {
+    for (const text of ['../../../geocode/x', '..\\..\\geocode', 'a/b?c#d%2Fe', 'x%2F..%2Fy']) {
+      const url = tomtomUrl('k', checked(text))!;
+      expect(url.origin).toBe('https://api.tomtom.com');
+      const rest = url.pathname.slice('/search/2/poiSearch/'.length);
+      expect(url.pathname.startsWith('/search/2/poiSearch/'), text).toBe(true);
+      expect(rest, text).toMatch(/^[^/]+\.json$/);
+      expect(decodeURIComponent(rest), text).not.toMatch(/[/\\?#%]|\.\./);
+      expect(url.search).not.toContain('geocode');
+    }
+  });
+
+  it('filters the text and skips TomTom when nothing is left', () => {
+    expect(tomtomQueryText("  ../joe's/pizza  ")).toBe("joe's pizza");
+    expect(tomtomQueryText('wawa')).toBe('wawa');
+    expect(tomtomUrl('k', checked('/..//%?#'))).toBeNull();
+    expect(tomtomUrl('k', checked('wawa'))!.pathname).toBe('/search/2/poiSearch/wawa.json');
+  });
+});
+
+describe('index cells per query', () => {
+  it(`reads at most ${MAX_CELLS_PER_QUERY} cells, nearest first, even near the pole`, async () => {
+    await searchIndex(bucket, 'v1/', 'pizza', 89.99, 10);
+    const cells = new Set(bucket.reads.map((r) => r.key));
+    expect(cells.size).toBeGreaterThan(0);
+    expect(cells.size).toBeLessThanOrEqual(MAX_CELLS_PER_QUERY);
+    expect(cells).toContain(`v1/${cellId(89.99, 10)}.srp`);
   });
 });

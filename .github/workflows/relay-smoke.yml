@@ -8,6 +8,11 @@ name: Relay smoke test
 # Needs the repository variable EXPO_PUBLIC_RELAY_URL and the secret EXPO_PUBLIC_RELAY_TOKEN (the
 # same ones the app build uses). Prints only summaries: never the token, headers or raw bodies.
 #
+# Optional: the secret RELAY_DIAG_TOKEN, the same value as the Worker secret DIAG_TOKEN. With it,
+# every call sends X-Sightroute-Diagnostics, so the relay adds the failure `detail` of a route 400 or
+# speed-limit 502 (printed here) and the X-Sightroute-Cache header (the cache check). Without it,
+# no `detail` is printed and the cache check is skipped.
+#
 # The input `check` can also run the backups-only job, which calls the relay's busy-time backups
 # (LocationIQ and openrouteservice) directly, not through the relay, with the repository secrets
 # LOCATIONIQ_API_KEY and ORS_API_KEY (the same values as the Worker secrets). It costs about 4
@@ -41,6 +46,7 @@ jobs:
     env:
       RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
       RELAY_TOKEN: ${{ secrets.EXPO_PUBLIC_RELAY_TOKEN }}
+      RELAY_DIAG_TOKEN: ${{ secrets.RELAY_DIAG_TOKEN }}
     steps:
       - name: Smoke test
         shell: bash
@@ -59,24 +65,35 @@ jobs:
             failures=$((failures + 1))
           }
 
+          # The diagnostics header, only when RELAY_DIAG_TOKEN is set; and which error fields to
+          # print: `detail` only with diagnostics (the relay sends none without them anyway).
+          diag_args=()
+          error_fields='.key == "error" or .key == "code"'
+          if [ -n "$RELAY_DIAG_TOKEN" ]; then
+            diag_args=(-H "X-Sightroute-Diagnostics: $RELAY_DIAG_TOKEN")
+            error_fields='.key == "error" or .key == "code" or .key == "detail"'
+          else
+            echo "::notice::RELAY_DIAG_TOKEN is not set: no failure detail is printed and the cache check is skipped."
+          fi
+
           # call NAME METHOD PATH [JSON_BODY]: writes the body to $work/NAME.json, the response
           # headers to $work/NAME.headers, and sets $status. No -v or -i, so neither the token nor
           # any header is ever printed; only X-Sightroute-Cache is read from the saved headers.
           call() {
             local name="$1" method="$2" path="$3" body="${4:-}"
             local args=(-sS --max-time 30 -o "$work/$name.json" -D "$work/$name.headers" -w '%{http_code}'
-              -X "$method" -H 'accept: application/json' -H "X-Sightroute-Client: $RELAY_TOKEN")
+              -X "$method" -H 'accept: application/json' -H "X-Sightroute-Client: $RELAY_TOKEN"
+              "${diag_args[@]}")
             if [ -n "$body" ]; then
               args+=(-H 'content-type: application/json' --data "$body")
             fi
             status="$(curl "${args[@]}" "$base$path")" || status="${status:-000}"
             echo "$name: HTTP $status"
             if [ "$status" != 200 ]; then
-              # The relay's own error body is {error, code}, plus on a /v1/speedlimit 502 a short
-              # `detail` (Geoapify's status and sanitized message: no key, URL or coordinates), also sent
-              # with a /v1/route 400.
-              jq -c 'with_entries(select(.key == "error" or .key == "code" or .key == "detail"))' "$work/$name.json" \
-                2>/dev/null || true
+              # The relay's own error body is {error, code}, plus, with diagnostics only, on a
+              # /v1/speedlimit 502 or a /v1/route 400 a short `detail` (Geoapify's status and
+              # sanitized message: no key, URL or coordinates).
+              jq -c "with_entries(select($error_fields))" "$work/$name.json" 2>/dev/null || true
               fail "$name returned HTTP $status"
               return 1
             fi
@@ -224,16 +241,17 @@ jobs:
           if call route_avoids POST /v1/route "$body"; then check_route route_avoids; fi
 
           echo "== route with no road between the points"
-          # San Francisco to Honolulu. The app expects 400 upstream_rejected (a code of 442, or none,
-          # both mean "no route"); a 502 would show "unavailable" instead of "no route found".
-          noroute='{"locations":[{"lat":37.79549,"lon":-122.39368,"type":"break"},{"lat":21.3069,"lon":-157.8583,"type":"break"}],"costing":"auto","directions_options":{"units":"miles","language":"en-US"},"id":"sightroute"}'
+          # Honolulu (Oahu) to Kahului (Maui): both in the US and about 150 km apart, so within the
+          # relay's limits, but on different islands. The app expects 400 upstream_rejected (a code
+          # of 442, or none, both mean "no route"); a 502 would show "unavailable" instead of "no
+          # route found".
+          noroute='{"locations":[{"lat":21.3069,"lon":-157.8583,"type":"break"},{"lat":20.8893,"lon":-156.4729,"type":"break"}],"costing":"auto","directions_options":{"units":"miles","language":"en-US"},"id":"sightroute"}'
           status="$(curl -sS --max-time 30 -o "$work/noroute.json" -w '%{http_code}' -X POST \
             -H 'accept: application/json' -H 'content-type: application/json' \
-            -H "X-Sightroute-Client: $RELAY_TOKEN" --data "$noroute" "$base/v1/route")" \
+            -H "X-Sightroute-Client: $RELAY_TOKEN" "${diag_args[@]}" --data "$noroute" "$base/v1/route")" \
             || status="${status:-000}"
           echo "no_route: HTTP $status"
-          jq -c 'with_entries(select(.key == "error" or .key == "code" or .key == "detail"))' "$work/noroute.json" \
-            2>/dev/null || true
+          jq -c "with_entries(select($error_fields))" "$work/noroute.json" 2>/dev/null || true
           if [ "$status" != 400 ] || ! jq -e '.error == "upstream_rejected"' "$work/noroute.json" >/dev/null; then
             fail "no_route: expected 400 upstream_rejected"
           elif ! jq -e '.code == 442' "$work/noroute.json" >/dev/null; then
@@ -256,13 +274,14 @@ jobs:
           # its edge cache (X-Sightroute-Cache: hit) without spending a Geoapify credit. A miss is
           # only a warning: the Cache API may have no effect on *.workers.dev, and the repeat may
           # land on another Cloudflare data centre.
-          sleep 2
-          if call autocomplete_repeat GET '/v1/autocomplete?text=%20Coffee%20&lat=37.77&lon=-122.42'; then
+          if [ -z "$RELAY_DIAG_TOKEN" ]; then
+            echo "  skipped: the relay sends X-Sightroute-Cache only with diagnostics (RELAY_DIAG_TOKEN)"
+          elif sleep 2 && call autocomplete_repeat GET '/v1/autocomplete?text=%20Coffee%20&lat=37.77&lon=-122.42'; then
             first="$(cache_header autocomplete)"
             repeat="$(cache_header autocomplete_repeat)"
             echo "  first: ${first:-no header}, repeat: ${repeat:-no header}"
             if [ -z "$repeat" ]; then
-              echo "::warning::cache: no X-Sightroute-Cache header; the deployed relay predates the shared search cache."
+              echo "::warning::cache: no X-Sightroute-Cache header; the Worker secret DIAG_TOKEN is unset or differs from RELAY_DIAG_TOKEN, or the deployed relay predates the shared search cache."
             elif [ "$repeat" != hit ]; then
               echo "::warning::cache: the repeated search was a miss. The Cache API may have no effect on *.workers.dev (it then needs a custom domain or route), or the repeat reached another Cloudflare data centre; run again to tell (workers/relay/README.md, Shared search cache)."
             elif ! cmp -s "$work/autocomplete.json" "$work/autocomplete_repeat.json"; then

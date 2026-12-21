@@ -16,6 +16,7 @@ import routeFixture from './fixtures/geoapify-route.json';
 import mapMatchingFixture from './fixtures/geoapify-mapmatching.json';
 
 const TOKEN = 'test-app-token-7f3a';
+const DIAG = 'test-diag-token-91c2';
 const KEY = 'secret-geoapify-key-9c1d';
 const ORIGIN = 'https://relay.example';
 const CLIENT_IP = '203.0.113.7';
@@ -64,14 +65,24 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: KEY,
     APP_TOKEN: TOKEN,
     RL: { limit: vi.fn(async () => ({ success: true })) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
+    DIAG_TOKEN: DIAG,
     ...overrides,
   } as Env;
 }
 
-function req(path: string, init: RequestInit & { token?: string | null } = {}): Request {
-  const { token = TOKEN, headers, ...rest } = init;
+/**
+ * A client request. By default it carries the smoke test's diagnostics header, so the cache header
+ * can be read; `diag: false` makes it a request as the app sends it.
+ */
+function req(
+  path: string,
+  init: RequestInit & { token?: string | null; diag?: string | false } = {},
+): Request {
+  const { token = TOKEN, diag = DIAG, headers, ...rest } = init;
   const h = new Headers(headers);
   if (token !== null) h.set('X-Sightroute-Client', token);
+  if (diag !== false) h.set('X-Sightroute-Diagnostics', diag);
   h.set('cf-connecting-ip', CLIENT_IP);
   h.set('user-agent', 'Sightroute/0.4 (iPhone)');
   return new Request(`${ORIGIN}${path}`, { ...rest, headers: h });
@@ -163,6 +174,27 @@ describe('relay cache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('sends the cache header only with diagnostics', async () => {
+    const env = makeEnv();
+    await worker.fetch(req(PATH), env);
+    // A hit, as the app asks: no header.
+    const app = await worker.fetch(req(PATH, { diag: false }), env);
+    expect(app.status).toBe(200);
+    expect(app.headers.get(CACHE_HEADER)).toBeNull();
+    // A wrong diagnostics token: no header.
+    const wrong = await worker.fetch(req(PATH, { diag: 'not-the-token' }), env);
+    expect(wrong.headers.get(CACHE_HEADER)).toBeNull();
+    // No DIAG_TOKEN secret: nobody gets it, even with a header (empty or not).
+    for (const unset of [makeEnv({ DIAG_TOKEN: undefined }), makeEnv({ DIAG_TOKEN: ' ' })]) {
+      expect((await worker.fetch(req(PATH), unset)).headers.get(CACHE_HEADER)).toBeNull();
+      expect((await worker.fetch(req(PATH, { diag: '' }), unset)).headers.get(CACHE_HEADER)).toBe(
+        null,
+      );
+    }
+    // The answer itself is the same either way.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps every client response no-store, hit or miss', async () => {
     const env = makeEnv();
     const miss = await worker.fetch(req(PATH), env);
@@ -195,6 +227,7 @@ describe('relay cache', () => {
       }`;
       expect(everything).not.toContain(KEY);
       expect(everything).not.toContain(TOKEN);
+      expect(everything).not.toContain(DIAG);
       expect(everything).not.toContain(CLIENT_IP);
       expect(everything).not.toContain('Sightroute/0.4');
       expect(everything).not.toMatch(/api_?key/i);

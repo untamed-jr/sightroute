@@ -48,6 +48,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: KEY,
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }
@@ -78,6 +79,17 @@ const ROUTE_BODY = {
 
 function route(body: unknown = ROUTE_BODY): Request {
   return req('/v1/route', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** The smoke test's diagnostics secret (`DIAG_TOKEN`) and a route request that sends it. */
+const DIAG = 'test-diag-token';
+
+function diagRoute(body: unknown = ROUTE_BODY): Request {
+  return req('/v1/route', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'X-Sightroute-Diagnostics': DIAG },
+  });
 }
 
 type FetchMock = ReturnType<typeof vi.fn<typeof fetch>>;
@@ -542,7 +554,7 @@ describe('no route and upstream failures', () => {
       fetchMock.mockResolvedValueOnce(
         jsonResponse({ statusCode: 400, error: 'Bad Request', message }, 400),
       );
-      const res = await worker.fetch(route(), makeEnv());
+      const res = await worker.fetch(diagRoute(), makeEnv({ DIAG_TOKEN: DIAG }));
       expect(res.status, message).toBe(400);
       expect(await res.json()).toEqual({
         error: 'upstream_rejected',
@@ -555,14 +567,14 @@ describe('no route and upstream failures', () => {
 
   it('maps a 200 with no results to no route', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ results: [], properties: {} }));
-    const res = await worker.fetch(route(), makeEnv());
+    const res = await worker.fetch(diagRoute(), makeEnv({ DIAG_TOKEN: DIAG }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'upstream_rejected', code: NO_ROUTE_CODE });
   });
 
   it('keeps a Valhalla error_code if Geoapify passes one through', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ error_code: 171, message: 'x' }, 400));
-    const res = await worker.fetch(route(), makeEnv());
+    const res = await worker.fetch(diagRoute(), makeEnv({ DIAG_TOKEN: DIAG }));
     expect(await res.json()).toEqual({
       error: 'upstream_rejected',
       code: 171,
@@ -581,7 +593,7 @@ describe('no route and upstream failures', () => {
         400,
       ),
     );
-    const res = await worker.fetch(route(), makeEnv());
+    const res = await worker.fetch(diagRoute(), makeEnv({ DIAG_TOKEN: DIAG }));
     expect(res.status).toBe(400);
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({
@@ -591,12 +603,43 @@ describe('no route and upstream failures', () => {
     expect(text).not.toContain(KEY);
   });
 
+  it('sends no detail as the app asks: without the diagnostics header or DIAG_TOKEN', async () => {
+    const cases: Array<[Request, Env]> = [
+      [route(), makeEnv()],
+      [route(), makeEnv({ DIAG_TOKEN: DIAG })],
+      [diagRoute(), makeEnv()],
+      [
+        req('/v1/route', {
+          method: 'POST',
+          body: JSON.stringify(ROUTE_BODY),
+          headers: { 'X-Sightroute-Diagnostics': 'wrong' },
+        }),
+        makeEnv({ DIAG_TOKEN: DIAG }),
+      ],
+    ];
+    for (const [request, env] of cases) {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ statusCode: 400, message: `bad input ${KEY}` }, 400),
+      );
+      const res = await worker.fetch(request, env);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'upstream_rejected' });
+    }
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ statusCode: 400, message: 'Route not found' }, 400),
+    );
+    const noRoute = await worker.fetch(route(), makeEnv({ DIAG_TOKEN: DIAG }));
+    expect(await noRoute.json()).toEqual({ error: 'upstream_rejected', code: NO_ROUTE_CODE });
+  });
+
   it('keeps the key, URLs and coordinates out of the detail, and cuts it short', async () => {
-    const message = `bad ${KEY} apiKey=${KEY} at 37.79549,-122.39368 ${'x'.repeat(500)}`;
+    const message = `bad ${KEY} apiKey=${KEY} at 37.79549,-122.39368 ${'x '.repeat(300)}`;
     fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 400, message }, 400));
-    const res = await worker.fetch(route(), makeEnv());
+    const res = await worker.fetch(diagRoute(), makeEnv({ DIAG_TOKEN: DIAG }));
     const { detail } = (await res.json()) as { detail: string };
-    expect(detail.startsWith('geoapify HTTP 400: bad <key> apiKey=<key> at <n>,<n> x')).toBe(true);
+    expect(detail.startsWith('geoapify HTTP 400: bad <key> apiKey=<key> at <n>,<n> x x')).toBe(
+      true,
+    );
     expect(detail).toHaveLength(200);
   });
 
@@ -865,6 +908,8 @@ describe('places (category search)', () => {
       '/v1/places?category=gas&lat=37.77',
       '/v1/places?category=gas&lat=91&lon=0',
       '/v1/places?category=gas&lat=x&lon=0',
+      // On Earth but outside the US.
+      '/v1/places?category=gas&lat=51.51&lon=-0.13',
     ];
     const codes: string[] = [];
     for (const path of bad) {
@@ -876,6 +921,7 @@ describe('places (category search)', () => {
       'invalid_category',
       'invalid_category',
       'invalid_category',
+      'invalid_coordinates',
       'invalid_coordinates',
       'invalid_coordinates',
       'invalid_coordinates',
@@ -899,17 +945,26 @@ describe('places (category search)', () => {
 
   it('maps Geoapify failures to 502 or upstream_rejected, never echoing the key', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 500, message: KEY }, 500));
-    const down = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    const down = await worker.fetch(
+      req('/v1/places?category=gas&lat=37.77&lon=-122.42'),
+      makeEnv(),
+    );
     expect(down.status).toBe(502);
     expect(await down.text()).not.toContain(KEY);
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 400, message: KEY }, 400));
-    const rejected = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    const rejected = await worker.fetch(
+      req('/v1/places?category=gas&lat=37.77&lon=-122.42'),
+      makeEnv(),
+    );
     expect(rejected.status).toBe(400);
     expect(await rejected.json()).toEqual({ error: 'upstream_rejected' });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ nope: true }));
-    const junk = await worker.fetch(req('/v1/places?category=gas&lat=1&lon=2'), makeEnv());
+    const junk = await worker.fetch(
+      req('/v1/places?category=gas&lat=37.77&lon=-122.42'),
+      makeEnv(),
+    );
     expect(junk.status).toBe(502);
   });
 
