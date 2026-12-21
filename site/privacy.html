@@ -70,8 +70,10 @@
             <li>
               To plan routes and find places, your route points, search text and, for nearby places,
               your location rounded to about 1&nbsp;km go through our relay, which logs nothing and
-              keeps nothing about you, to Geoapify. Identical searches may be answered from the
-              relay&rsquo;s shared cache for up to an hour.
+              keeps nothing about you, to Geoapify. When Geoapify is busy, the same route or search
+              goes instead to a backup: openrouteservice (HeiGIT, Germany) for routes, LocationIQ
+              (USA) for search. Identical searches may be answered from the relay&rsquo;s shared
+              cache for up to an hour.
             </li>
             <li>
               With the speed limit sign on and no route to follow (Drive mode, or off route), your
@@ -259,6 +261,36 @@
           addresses to deliver and protect traffic, under its own privacy policy.
         </p>
 
+        <h3 id="backups">When Geoapify is busy</h3>
+        <p>
+          If Geoapify has used up its free daily allowance, has an error or doesn&rsquo;t answer in
+          time, the relay sends the same request, with the same data and precision, to a backup so
+          routes and search keep working:
+        </p>
+        <ul>
+          <li>
+            <strong>Routes</strong> go to <strong>openrouteservice</strong>, run by HeiGIT in
+            Heidelberg, Germany: the start, stops and destination, your route options and, for a
+            Privacy route, the camera points to steer around. A Privacy route is never sent without
+            them: if openrouteservice can&rsquo;t take them (a very long trip), nothing is sent and
+            the app says the service is busy.
+          </li>
+          <li>
+            <strong>Searches</strong>, including business-name searches, go to
+            <strong>LocationIQ</strong>, which answers from servers in the USA: the search text and
+            the area rounded to about 1&nbsp;km.
+          </li>
+          <li>
+            Nearby-places categories and speed limits have no backup and are not sent anywhere while
+            Geoapify is busy.
+          </li>
+        </ul>
+        <p>
+          The backups see the same as Geoapify would: no IP address of yours, no device details, no
+          token. The relay only remembers, in memory, until when to leave Geoapify alone, and
+          nothing about any request. We keep nothing from these requests.
+        </p>
+
         <h3 id="on-device">Information that stays on your phone</h3>
         <ul>
           <li>
@@ -318,6 +350,17 @@
             >). It keeps request data for successful requests generally for no longer than 24 hours.
           </li>
           <li>
+            <strong>openrouteservice</strong> (HeiGIT gGmbH, Germany), routing only when Geoapify is
+            busy (<a href="https://heigit.org/privacy-policy/">privacy policy</a>). We have not yet
+            confirmed how long it keeps requests.
+          </li>
+          <li>
+            <strong>LocationIQ</strong> (Unwired Labs, servers in the USA), search only when
+            Geoapify is busy (<a href="https://locationiq.com/privacy">privacy policy</a>). Its
+            policy says it records usage statistics, timestamps and the calling IP address (our
+            relay&rsquo;s, not yours), and states no retention period.
+          </li>
+          <li>
             <strong>Cloudflare</strong>, which hosts our relay (<a
               href="https://www.cloudflare.com/privacypolicy/"
               >privacy policy</a
@@ -375,9 +418,10 @@
           counter and the shared search cache described above, whose entries (search text and an
           area rounded to about 1&nbsp;km, not tied to you) expire within an hour. Geoapify, which
           plans routes and runs searches, generally keeps the requests it receives from our relay
-          for no longer than 24 hours. We keep support emails only as long as we need them to help
-          you, and you can ask us to delete them at any time. Data on your phone stays until you
-          clear it or uninstall the app.
+          for no longer than 24 hours. The backups used when Geoapify is busy, openrouteservice and
+          LocationIQ, keep requests under their own policies (see above). We keep support emails
+          only as long as we need them to help you, and you can ask us to delete them at any time.
+          Data on your phone stays until you clear it or uninstall the app.
         </p>
 
         <h2 id="choices">Your choices</h2>
@@ -389,8 +433,8 @@
           <li>
             <strong>Search and routing.</strong> If you don&rsquo;t search or plan routes, and turn
             off the speed limit sign (Settings &rarr; Driving), nothing goes through our relay to
-            Geoapify. Alerts still work while you drive. The map still loads tiles from OpenFreeMap
-            for the area on screen.
+            Geoapify or its backups. Alerts still work while you drive. The map still loads tiles
+            from OpenFreeMap for the area on screen.
           </li>
           <li>
             <strong>Saved data.</strong> Clear recent searches and favorites in Settings, or
@@ -429,7 +473,8 @@
         <h2 id="international">Where information is processed</h2>
         <p>
           Sightroute is offered in the United States. Our providers may process requests in other
-          countries, where privacy laws may differ from those in your state.
+          countries, where privacy laws may differ from those in your state. In particular, when
+          Geoapify is busy, routes are planned by openrouteservice in Germany.
         </p>
 
         <h2 id="children">Children</h2>

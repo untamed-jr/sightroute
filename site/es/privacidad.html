@@ -140,6 +140,42 @@
           datos de las solicitudes exitosas por no más de 24 horas.
         </p>
 
+        <h2>Cuando Geoapify está ocupado</h2>
+        <p>
+          Si Geoapify agotó su cuota gratuita del día, tiene un error o no responde a tiempo, el
+          relé envía la misma solicitud, con los mismos datos y la misma precisión, a un servicio de
+          respaldo para que las rutas y la búsqueda sigan funcionando:
+        </p>
+        <ul>
+          <li>
+            <strong>Rutas:</strong> van a <strong>openrouteservice</strong>, de HeiGIT, en
+            Heidelberg (Alemania): el punto de salida, las paradas, el destino, tus opciones de ruta
+            y, en una Ruta privada, las cámaras que debe rodear. Una Ruta privada nunca se envía sin
+            ellas: si openrouteservice no las admite (un viaje muy largo), no se envía nada y la app
+            avisa que el servicio está ocupado.
+          </li>
+          <li>
+            <strong>Búsquedas</strong>, también las de negocios por nombre: van a
+            <strong>LocationIQ</strong>, que responde desde servidores en EE. UU.: el texto y la
+            zona redondeada a unos 1 km.
+          </li>
+          <li>
+            Los lugares cercanos y el límite de velocidad no tienen respaldo y no se envían a ningún
+            lado mientras Geoapify está ocupado.
+          </li>
+        </ul>
+        <p>
+          Los respaldos ven lo mismo que vería Geoapify: ni tu dirección IP, ni datos del
+          dispositivo, ni la clave de la app. El relé solo recuerda, en memoria, hasta cuándo dejar
+          de preguntar a Geoapify, y nada de ninguna solicitud. Nosotros no guardamos nada de estas
+          solicitudes. Cada servicio las conserva según su propia política de privacidad:
+          <a href="https://heigit.org/privacy-policy/">openrouteservice (HeiGIT)</a> y
+          <a href="https://locationiq.com/privacy">LocationIQ</a>. LocationIQ dice que registra
+          estadísticas de uso, la hora y la dirección IP que llama (la del relé, no la tuya), sin
+          indicar por cuánto tiempo; aún no hemos confirmado cuánto tiempo conserva HeiGIT las
+          solicitudes.
+        </p>
+
         <h2>Tus opciones</h2>
         <ul>
           <li>
