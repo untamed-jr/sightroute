@@ -71,7 +71,7 @@ describe('buildPack on osmium output', () => {
       properties: { highway: 'residential', maxspeed: '25 mph' },
     };
     const { stats } = await buildPack([JSON.stringify(feature)], { state: 'x' });
-    expect(stats.pack).toMatchObject({ pointsBeforeSimplify: 51, points: 2 });
+    expect(stats.pack).toMatchObject({ pointsBeforeSimplify: 51, pointsSimplified: 2, points: 2 });
   });
 });
 
@@ -94,6 +94,7 @@ describe('summary', () => {
     expect(md).toContain('| 0.0% of 2 km |');
     expect(md).toContain('- delaware bare: `30`');
     expect(md).toContain('gzip -9: **3.9 KB**');
+    expect(md).toContain('Per GB of input .pbf');
     expect(formatSummary([await report('x', 1)], null)).toContain('size unavailable');
   });
 });

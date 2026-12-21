@@ -174,10 +174,17 @@ export class PackBuilder {
   build(): { bytes: Uint8Array; summary: PackSummary } {
     const ids = [...this.tiles.keys()];
     const coords = ids.map((id) => [Math.floor(id / 65536) - 32768, (id % 65536) - 32768]);
-    const minTx = coords.length ? Math.min(...coords.map((c) => c[0] as number)) : 0;
-    const minTy = coords.length ? Math.min(...coords.map((c) => c[1] as number)) : 0;
-    const maxTx = coords.length ? Math.max(...coords.map((c) => c[0] as number)) : -1;
-    const maxTy = coords.length ? Math.max(...coords.map((c) => c[1] as number)) : -1;
+    let minTx = Infinity;
+    let minTy = Infinity;
+    let maxTx = -Infinity;
+    let maxTy = -Infinity;
+    for (const [tx, ty] of coords as Array<[number, number]>) {
+      minTx = Math.min(minTx, tx);
+      minTy = Math.min(minTy, ty);
+      maxTx = Math.max(maxTx, tx);
+      maxTy = Math.max(maxTy, ty);
+    }
+    if (coords.length === 0) [minTx, minTy, maxTx, maxTy] = [0, 0, -1, -1];
     const cols = maxTx - minTx + 1;
     const rows = maxTy - minTy + 1;
     if (cols > 65535 || rows > 65535) throw new RangeError('pack area too large for 16-bit grid');

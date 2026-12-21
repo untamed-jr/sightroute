@@ -84,12 +84,12 @@ export function formatSummary(reports: StateReport[], usPbfBytes: number | null)
   const out: string[] = [];
   out.push('## Speed-limit packs', '');
   out.push(
-    '| State | Input .pbf | Ways read | Kept roads | Raw pack | gzip -9 | Brotli 11 | gzip ÷ pbf | Tiles | Points (before → after simplify) |',
+    '| State | Input .pbf | Ways read | Kept roads | Raw pack | gzip -9 | Brotli 11 | gzip ÷ pbf | Tiles | Points: read → simplified → written |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   );
   for (const r of reports) {
     out.push(
-      `| ${r.state} | ${formatBytes(r.inputPbfBytes)} | ${r.ways.read.toLocaleString('en-US')} | ${r.ways.kept.toLocaleString('en-US')} | ${formatBytes(r.pack.rawBytes)} | ${formatBytes(r.gzipBytes)} | ${formatBytes(r.brotliBytes)} | ${r.inputPbfBytes ? pct(r.gzipBytes, r.inputPbfBytes) : 'n/a'} | ${r.pack.tiles.toLocaleString('en-US')} | ${r.pack.pointsBeforeSimplify.toLocaleString('en-US')} → ${r.pack.points.toLocaleString('en-US')} |`,
+      `| ${r.state} | ${formatBytes(r.inputPbfBytes)} | ${r.ways.read.toLocaleString('en-US')} | ${r.ways.kept.toLocaleString('en-US')} | ${formatBytes(r.pack.rawBytes)} | ${formatBytes(r.gzipBytes)} | ${formatBytes(r.brotliBytes)} | ${r.inputPbfBytes ? pct(r.gzipBytes, r.inputPbfBytes) : 'n/a'} | ${r.pack.tiles.toLocaleString('en-US')} | ${r.pack.pointsBeforeSimplify.toLocaleString('en-US')} → ${r.pack.pointsSimplified.toLocaleString('en-US')} → ${r.pack.points.toLocaleString('en-US')} |`,
     );
   }
 
@@ -125,9 +125,21 @@ export function formatSummary(reports: StateReport[], usPbfBytes: number | null)
     out.push('', '<details><summary>Sample values</summary>', '', ...samples, '', '</details>');
 
   out.push('', '### Whole-US estimate', '');
+  const withPbf = reports.filter((r) => r.inputPbfBytes);
+  const sampledPbf = withPbf.reduce((s, r) => s + (r.inputPbfBytes as number), 0);
+  if (sampledPbf > 0) {
+    const perGb = (f: (r: StateReport) => number) =>
+      formatBytes((withPbf.reduce((s, r) => s + f(r), 0) / sampledPbf) * 1024 ** 3);
+    out.push(
+      `Per GB of input .pbf (sampled states): raw ${perGb((r) => r.pack.rawBytes)}, gzip ${perGb((r) => r.gzipBytes)}, Brotli ${perGb((r) => r.brotliBytes)}.`,
+      '',
+    );
+  }
   const est = estimateUs(reports, usPbfBytes);
   if (!est) {
-    out.push('us-latest.osm.pbf size unavailable, so no estimate.');
+    out.push(
+      'us-latest.osm.pbf size unavailable, so no whole-US total; scale the per-GB rates by hand.',
+    );
   } else {
     out.push(
       `Sampled states' .pbf: ${formatBytes(est.sampledPbfBytes)}; us-latest.osm.pbf: ${formatBytes(est.usPbfBytes)} (×${est.scale.toFixed(2)}).`,

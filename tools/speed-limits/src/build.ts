@@ -36,7 +36,13 @@ export interface BuildStats {
   forms: Record<MaxspeedForm, number>;
   /** Sample of distinct values per unusual form, to eyeball. */
   formSamples: Partial<Record<MaxspeedForm, string[]>>;
-  pack: PackSummary & { pointsBeforeSimplify: number; rawBytes: number };
+  pack: PackSummary & {
+    /** Points of the packed roads as read. */
+    pointsBeforeSimplify: number;
+    /** The same roads after simplification, before tile splitting adds boundary points. */
+    pointsSimplified: number;
+    rawBytes: number;
+  };
 }
 
 export interface BuildOptions {
@@ -79,7 +85,15 @@ export function emptyStats(state: string): BuildStats {
     ) as Record<RoadClass, ClassCoverage>,
     forms: Object.fromEntries(MAXSPEED_FORMS.map((f) => [f, 0])) as Record<MaxspeedForm, number>,
     formSamples: {},
-    pack: { tiles: 0, pieces: 0, points: 0, roads: 0, pointsBeforeSimplify: 0, rawBytes: 0 },
+    pack: {
+      tiles: 0,
+      pieces: 0,
+      points: 0,
+      roads: 0,
+      pointsBeforeSimplify: 0,
+      pointsSimplified: 0,
+      rawBytes: 0,
+    },
   };
 }
 
@@ -151,6 +165,7 @@ export async function buildPack(
     const ordered = limits.reverse ? coords.slice().reverse() : coords;
     const simplified = simplify(ordered, tolerance);
     stats.pack.pointsBeforeSimplify += coords.length;
+    stats.pack.pointsSimplified += simplified.length;
     const added = builder.add({
       coords: simplified,
       classCode,

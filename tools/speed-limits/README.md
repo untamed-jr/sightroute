@@ -74,11 +74,14 @@ Little-endian. Coordinates are integers in 1e-5 degrees (about 1.1 m). Full spec
 - A road is stored in every tile one of its segments passes through, so a long straight
   segment is found even in a tile that holds none of its points.
 
-**Compression: gzip.** The workflow reports gzip -9 and Brotli 11 sizes. gzip is the shipped
-choice because the phone can decode it cheaply: a small pure-JS inflater (such as fflate) or
-the platform's zlib, and iOS/Android HTTP stacks decode it transparently. Brotli is usually
+**Compression: gzip** (proposed; not yet tried in the app, which has no inflater today). The
+workflow reports gzip -9 and Brotli 11 sizes. gzip is the cheaper one to decode on the phone: a
+small pure-JS inflater (such as fflate) or the platform's zlib; the iOS/Android HTTP stacks
+also decode it on the fly if the server sends `Content-Encoding: gzip`. Brotli is usually
 smaller, but needs a much larger JS decoder in a React Native app. Revisit if the measured
-difference is large.
+difference is large. The whole file is compressed, so the phone inflates it once after download
+and keeps the raw pack: its on-device size is the raw size, and the download size is the gzip
+size.
 
 `src/decode.ts` (with `format.ts`, `varint.ts` and `geometry.ts`) has no dependencies and no
 Node imports, so the app can copy it: `openPack(bytes)` reads the header,

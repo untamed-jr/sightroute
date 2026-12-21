@@ -26,8 +26,8 @@ jobs:
   build:
     name: Build and measure packs
     runs-on: ubuntu-latest
-    # Downloads about 3 GB and processes it; a few minutes per large state.
-    timeout-minutes: 30
+    # Expected well under 30 minutes; the extra is slack so a slow download still gets a summary.
+    timeout-minutes: 45
     env:
       # Geofabrik names under north-america/us/. Small, dense, large-rural and large-dense.
       STATES: delaware new-york texas california
