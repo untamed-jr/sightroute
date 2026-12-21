@@ -1,4 +1,5 @@
 import {
+  haversineMeters,
   memoizeRouteProvider,
   type CameraIndex,
   type LatLng,
@@ -10,6 +11,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getRelayClient } from '../api/relay';
+import { getRouteOrigin } from './location';
 
 import { useCameraIndex } from '../data/useCameraIndex';
 import { roadAvoidsOf, useSettings } from '../state/settings';
@@ -48,6 +50,14 @@ interface PlanState {
 }
 
 const NO_STOPS: readonly Place[] = [];
+
+/**
+ * A new fix this close to the last plan's start, this soon after it, is GPS jitter (the map puck
+ * keeps updating while the phone sits still): the plan keeps the earlier start, so its first
+ * request matches the earlier one and is answered from memory instead of costing a relay request.
+ */
+export const ORIGIN_JITTER_METERS = 25;
+export const ORIGIN_REUSE_MS = 2 * 60_000;
 
 /**
  * Plans routes from the current location to `destination`, through `stops` in order, with core's `planRoutes`, through the
@@ -96,6 +106,7 @@ export function usePlannedRoutes(
   routes.current ??= memoizeRouteProvider({
     route: (req, signal) => (parts.current.provider ?? getRelayClient()).route(req, signal),
   });
+  const lastOrigin = useRef<{ point: LatLng; at: number } | null>(null);
   const cacheIndex = useRef<CameraIndex | null>(index);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PlanState>({ loading: destination !== undefined });
@@ -146,7 +157,21 @@ export function usePlannedRoutes(
         roadAvoids,
         signal: controller.signal,
         provider: routes.current ?? undefined,
-        getOrigin: parts.current.getOrigin,
+        getOrigin: async () => {
+          const fresh = await (parts.current.getOrigin ?? getRouteOrigin)();
+          if (!fresh) return fresh;
+          const last = lastOrigin.current;
+          const now = Date.now();
+          if (
+            last &&
+            now - last.at <= ORIGIN_REUSE_MS &&
+            haversineMeters(last.point, fresh) <= ORIGIN_JITTER_METERS
+          ) {
+            return last.point;
+          }
+          lastOrigin.current = { point: fresh, at: now };
+          return fresh;
+        },
       });
       if (!active || controller.signal.aborted) return;
       if (result.error) {
@@ -183,6 +208,7 @@ export function usePlannedRoutes(
   const retry = useCallback(() => {
     cache.current.clear();
     routes.current?.clear();
+    lastOrigin.current = null;
     setAttempt((n) => n + 1);
   }, []);
 

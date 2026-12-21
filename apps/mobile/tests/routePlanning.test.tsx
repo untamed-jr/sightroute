@@ -234,6 +234,49 @@ describe('usePlannedRoutes', () => {
     expect(route.mock.calls[1]![0].excludeLocations?.length).toBeGreaterThan(0);
   });
 
+  it('keeps the start of the first plan when the next fix is only GPS jitter away', async () => {
+    const { provider, route } = fakeProvider(async (req) =>
+      (req.excludeLocations ?? []).length > 0 ? [SCENIC] : [FAST],
+    );
+    // About 5 m north of ORIGIN: the puck moving while the phone sits still.
+    const fixes = [ORIGIN, { lat: 0.000045, lon: 0 }];
+    let i = 0;
+    const d: PlannerDeps = {
+      provider,
+      index: new CameraIndex(CAMERAS),
+      getOrigin: async () => fixes[Math.min(i++, fixes.length - 1)]!,
+    };
+    const { result, rerender } = await renderHook(
+      ({ privacy }: { privacy: boolean }) => usePlannedRoutes(DEST, privacy, d),
+      { initialProps: { privacy: false } },
+    );
+    await waitFor(() => expect(result.current.data?.mode).toBe('fastest'));
+    await rerender({ privacy: true });
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+    expect(route).toHaveBeenCalledTimes(2);
+    expect(route.mock.calls.map((c) => c[0].origin)).toEqual([ORIGIN, ORIGIN]);
+  });
+
+  it('plans from the new position once the phone has really moved', async () => {
+    const { provider, route } = fakeProvider();
+    const far = { lat: 0.001, lon: 0 }; // about 110 m
+    const fixes = [ORIGIN, far];
+    let i = 0;
+    const d: PlannerDeps = {
+      provider,
+      index: new CameraIndex(CAMERAS),
+      getOrigin: async () => fixes[Math.min(i++, fixes.length - 1)]!,
+    };
+    const { result, rerender } = await renderHook(
+      ({ privacy }: { privacy: boolean }) => usePlannedRoutes(DEST, privacy, d),
+      { initialProps: { privacy: false } },
+    );
+    await waitFor(() => expect(result.current.data?.mode).toBe('fastest'));
+    await rerender({ privacy: true });
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+    expect(route.mock.calls[1]![0].origin).toEqual(far);
+  });
+
   it('asks the relay again on retry, even for a request it answered before', async () => {
     const { provider, route } = fakeProvider();
     const d = deps(provider);
