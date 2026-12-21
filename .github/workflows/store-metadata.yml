@@ -51,10 +51,16 @@ jobs:
           APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
           APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
         run: |
+          set -euo pipefail
           if [ -z "$APP_STORE_COPYRIGHT" ]; then
             echo "::warning::APP_STORE_COPYRIGHT is not set: the version number and copyright are left as they are."
           fi
           if [ -z "$APP_REVIEW_PHONE$APP_REVIEW_EMAIL$APP_REVIEW_FIRST_NAME$APP_REVIEW_LAST_NAME" ]; then
             echo "::warning::The APP_REVIEW_* secrets are not set: review details and notes are not pushed."
           fi
-          eas metadata:push --profile production --non-interactive
+          # EAS exits 0 even when Apple refuses a part, so read its output.
+          eas metadata:push --profile production --non-interactive 2>&1 | tee "$RUNNER_TEMP/push.log"
+          if grep -qE "✖|encountered an error" "$RUNNER_TEMP/push.log"; then
+            echo "::error::App Store Connect refused part of the listing (see the log above)."
+            exit 1
+          fi

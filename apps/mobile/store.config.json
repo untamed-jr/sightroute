@@ -46,33 +46,6 @@
         "privacyPolicyUrl": "https://untamed-jr.github.io/sightroute/es/privacidad.html"
       }
     },
-    "categories": ["NAVIGATION", "TRAVEL"],
-    "advisory": {
-      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
-      "contests": "NONE",
-      "gamblingSimulated": "NONE",
-      "gunsOrOtherWeapons": "NONE",
-      "horrorOrFearThemes": "NONE",
-      "matureOrSuggestiveThemes": "NONE",
-      "medicalOrTreatmentInformation": "NONE",
-      "profanityOrCrudeHumor": "NONE",
-      "sexualContentGraphicAndNudity": "NONE",
-      "sexualContentOrNudity": "NONE",
-      "violenceCartoonOrFantasy": "NONE",
-      "violenceRealistic": "NONE",
-      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
-      "ageRatingOverride": "NONE",
-      "koreaAgeRatingOverride": "NONE",
-      "gambling": false,
-      "unrestrictedWebAccess": false,
-      "lootBox": false,
-      "advertising": false,
-      "ageAssurance": false,
-      "healthOrWellnessTopics": false,
-      "messagingAndChat": false,
-      "parentalControls": false,
-      "userGeneratedContent": false,
-      "kidsAgeBand": null
-    }
+    "categories": ["NAVIGATION", "TRAVEL"]
   }
 }

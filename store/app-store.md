@@ -1,7 +1,7 @@
 # App Store listing (App Store Connect)
 
 The **Store metadata** workflow sends the description, promotional text, keywords, name,
-subtitle, URLs, categories, age rating and review details to App Store Connect from
+subtitle, URLs, categories and review details to App Store Connect from
 `apps/mobile/store.config.json` (see [Pushing this listing](#pushing-this-listing)). When you edit
 copy, edit that file and this one together: a test compares the description and promotional text.
 A first version has no What's New. Limits come from Apple's
@@ -160,7 +160,10 @@ out or it doesn't work.
 
 Apple's current questionnaire ([age ratings values and definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions))
 asks about in-app controls, capabilities, mature themes, medical or wellness topics, sexuality or
-nudity, violence and chance-based activities. Answer as follows; the result is **4+**.
+nudity, violence and chance-based activities. Answer it by hand in App Store Connect (App
+Information, Age Rating): EAS Metadata can't send Apple's newer questions ("socialMedia" was
+refused on 2026-12-21), so `store.config.json` leaves it out. Answer as follows; the result is
+**4+**.
 
 | Section                 | Item                                                        | Answer | Why                                                                                               |
 | ----------------------- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
