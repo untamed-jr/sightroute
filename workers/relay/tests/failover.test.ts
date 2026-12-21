@@ -270,32 +270,57 @@ describe('when to fail over, and remembering it', () => {
     expect(calls('ors')).toHaveLength(1);
   });
 
-  it('lets only a quota answer from category search or speed limits rest Geoapify', async () => {
+  const TRACE = JSON.stringify({
+    points: [
+      { lat: 37.7749, lon: -122.4194 },
+      { lat: 37.775, lon: -122.4193 },
+    ],
+  });
+  const speedLimit = (): Request => req('/v1/speedlimit', { method: 'POST', body: TRACE });
+  const PLACES = '/v1/places?category=gas&lat=40.75&lon=-73.99';
+
+  it('lets only a quota answer from category search rest Geoapify', async () => {
     const env = makeEnv();
-    const trace = JSON.stringify({
-      points: [
-        { lat: 37.7749, lon: -122.4194 },
-        { lat: 37.775, lon: -122.4193 },
-      ],
-    });
     // A 5xx on an endpoint with no backup: 502 as before, and routing keeps using Geoapify.
     upstreams.geoapify = (url) =>
       url.pathname === '/v1/routing' ? json(geoapifyRoute) : json({ message: 'Bad Gateway' }, 503);
-    expect(
-      (await worker.fetch(req('/v1/speedlimit', { method: 'POST', body: trace }), env)).status,
-    ).toBe(502);
-    expect(
-      (await worker.fetch(req('/v1/places?category=gas&lat=40.75&lon=-73.99'), env)).status,
-    ).toBe(502);
+    expect((await worker.fetch(req(PLACES), env)).status).toBe(502);
     expect((await worker.fetch(route(), env)).status).toBe(200);
-    expect(calls('geoapify')).toHaveLength(3);
+    expect(calls('geoapify')).toHaveLength(2);
     expect(calls('ors')).toHaveLength(0);
     // A quota answer there does rest it.
     upstreams.geoapify = () => QUOTA();
-    await worker.fetch(req('/v1/speedlimit', { method: 'POST', body: trace }), env);
+    await worker.fetch(req(PLACES), env);
     await worker.fetch(route(), env);
-    expect(calls('geoapify')).toHaveLength(4);
+    expect(calls('geoapify')).toHaveLength(3);
     expect(calls('ors')).toHaveLength(1);
+  });
+
+  it.each([
+    [401, 'Invalid apiKey'],
+    [403, 'Forbidden'],
+    [429, 'Quota exceeded'],
+    [503, 'Bad Gateway'],
+  ])('never rests Geoapify for a speed-limit %i', async (status, message) => {
+    const env = makeEnv();
+    upstreams.geoapify = (url) => {
+      if (url.pathname === '/v1/routing') return json(geoapifyRoute);
+      if (url.pathname === '/v1/mapmatching') return json({ message }, status);
+      return json(geoapifyAutocomplete);
+    };
+    expect((await worker.fetch(speedLimit(), env)).status).toBe(502);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
+    expect((await worker.fetch(req('/v1/search?text=x'), env)).status).toBe(200);
+    expect(calls('geoapify')).toHaveLength(3);
+    expect(calls('ors')).toHaveLength(0);
+    expect(calls('locationiq')).toHaveLength(0);
+  });
+
+  it('still skips the speed-limit call while routing has Geoapify resting', async () => {
+    const env = makeEnv();
+    await worker.fetch(route(), env);
+    expect((await worker.fetch(speedLimit(), env)).status).toBe(502);
+    expect(calls('geoapify')).toHaveLength(1);
   });
 
   it('fails over, without resting Geoapify, when its 200 cannot be translated', async () => {

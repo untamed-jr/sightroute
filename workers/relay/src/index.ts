@@ -267,7 +267,7 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
             geoapifyPlacesToPelias(body, category),
           ),
         noBackup(env),
-        { quotaOnly: true },
+        { remember: 'quota' },
       ),
     ctx,
   );
@@ -344,7 +344,7 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
       return t;
     },
     noBackup(env),
-    { quotaOnly: true },
+    { remember: 'none' },
   );
   if (result.kind === 'unavailable') return json({ error: 'upstream_unavailable', detail }, 502);
   return fromUpstream(result);
