@@ -69,8 +69,11 @@ jobs:
           SLUGS: ${{ steps.states.outputs.slugs }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$RUNNER_TEMP/index.json" \
-            https://download.geofabrik.de/index-v1-nogeom.json
+          if ! curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$RUNNER_TEMP/index.json" \
+            https://download.geofabrik.de/index-v1-nogeom.json; then
+            echo "::warning::Geofabrik's index is unreachable; skipping the slug check"
+            exit 0
+          fi
           missing=0
           for s in $SLUGS; do
             if ! jq -e --arg f "/us/$s-latest.osm.pbf" \
@@ -91,7 +94,12 @@ jobs:
           for state in $SLUGS; do
             pbf="$work/$state-latest.osm.pbf"
             echo "::group::$state"
-            curl -fsSL --retry 3 --retry-connrefused --retry-delay 30 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"
+            if ! curl -fsSL --retry 3 --retry-connrefused --retry-delay 30 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"; then
+              # Geofabrik has refused GitHub runners at times; openstreetmap.fr mirrors the same extracts.
+              echo "::warning::Geofabrik unreachable for $state, using the openstreetmap.fr mirror"
+              curl -fsSL --retry 3 --retry-connrefused --retry-delay 30 -A "$USER_AGENT" -o "$pbf" \
+                "https://download.openstreetmap.fr/extracts/north-america/us/$state-latest.osm.pbf"
+            fi
             ls -l "$pbf"
             npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"
             rm -f "$pbf"
