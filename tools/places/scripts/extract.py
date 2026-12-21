@@ -81,10 +81,16 @@ def main() -> int:
         "--states", default="", help="Two-letter codes, space-separated; empty for all"
     )
     parser.add_argument("--stats", help="Write timing JSON here")
+    parser.add_argument("--temp", help="Folder for DuckDB to spill the sort to")
+    parser.add_argument("--memory", help="DuckDB memory_limit, e.g. 10GB")
     args = parser.parse_args()
 
     source = args.source or S3_SOURCE.format(release=args.release)
     con = duckdb.connect()
+    if args.temp:
+        con.execute(f"SET temp_directory = '{quote(args.temp)}'")
+    if args.memory:
+        con.execute(f"SET memory_limit = '{quote(args.memory)}'")
     if source.startswith("s3://"):
         con.execute("INSTALL httpfs; LOAD httpfs;")
         con.execute("SET s3_region = 'us-west-2'; SET s3_url_style = 'path';")

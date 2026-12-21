@@ -1,0 +1,150 @@
+# Builds the business-search index from Overture Maps Places and measures it.
+#
+# Finds the latest Overture release in the public bucket, pulls the US places with DuckDB
+# (tools/places/scripts/extract.py), packs them into one object per 0.5 degree cell with
+# tools/places, and writes a job summary: place counts, what each cut-off removed, the size of the
+# R2 format next to a measured D1 (SQLite + FTS5) sample, timings, sources and licences. The report
+# files and Overture's attribution page are kept as an artifact; the cells themselves are not (several
+# GB for the whole US).
+#
+# Nothing is published unless the workflow is run by hand with "deploy" ticked: that uploads the
+# cells to the R2 bucket named in workers/relay/wrangler.toml with Wrangler, using the repository
+# secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The bucket must exist first
+# (docs/business-search.md).
+name: Places index
+
+on:
+  push:
+    branches: [claude/inspiring-carson-eaup49, feat/business-search]
+    paths:
+      - 'tools/places/**'
+      - '.github/workflows/places-index.yml'
+  workflow_dispatch:
+    inputs:
+      states:
+        description: Two-letter state codes, space-separated (e.g. "DE NY TX CA"). Empty for the whole US.
+        required: false
+        default: ''
+      release:
+        description: Overture release (e.g. 2026-12-16.0). Empty for the latest.
+        required: false
+        default: ''
+      deploy:
+        description: Upload the cells to R2 (bucket sightroute-places, prefix v1/) after the build.
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places-index-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and measure the index
+    runs-on: ubuntu-latest
+    # The whole US is expected to take 30 to 60 minutes; the rest is slack so a slow pull still
+    # gets a summary.
+    timeout-minutes: 120
+    env:
+      STATES: ${{ inputs.states || '' }}
+      RELEASE: ${{ inputs.release || '' }}
+      BUCKET: sightroute-places
+      PREFIX: v1/
+      USER_AGENT: Sightroute-places-index (github.com/untamed-jr/sightroute)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Free disk space
+        # The extract, DuckDB's sort spill and the cells need about 15 GB for the whole US.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h "$RUNNER_TEMP" | tail -n 1
+      - run: pip install --disable-pip-version-check duckdb==2.0.1
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -w tools/places
+      - name: Find the Overture release
+        id: release
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE" ]; then
+            RELEASE=$(curl -fsSL --retry 3 -A "$USER_AGENT" \
+              'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/' \
+              | grep -o '<Prefix>release/[^<]*/</Prefix>' | sed 's#<Prefix>release/##; s#/</Prefix>##' \
+              | sort -V | tail -n 1)
+          fi
+          echo "Overture release: $RELEASE"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+      - name: Extract US places
+        env:
+          OVERTURE_RELEASE: ${{ steps.release.outputs.release }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/places"
+          mkdir -p "$out" "$RUNNER_TEMP/duckdb"
+          python -I tools/places/scripts/extract.py --release "$OVERTURE_RELEASE" \
+            --states "$STATES" --out "$out/extract.ndjson.gz" --stats "$out/extract.json" \
+            --temp "$RUNNER_TEMP/duckdb" --memory 10GB
+          rm -rf "$RUNNER_TEMP/duckdb"
+          ls -l "$out"
+          df -h "$RUNNER_TEMP" | tail -n 1
+      - name: Build the index
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/places"
+          npm run -s build -w tools/places -- build --input "$out/extract.ndjson.gz" --out "$out" --d1-every 10
+          du -sh "$out/cells"
+          rm -f "$out/d1-sample.sqlite"
+      - name: Overture attribution page
+        if: ${{ !cancelled() }}
+        # Kept with the artifact so the credits in the app and on the site can be checked against it.
+        # Not fatal.
+        run: |
+          curl -fsSL --retry 3 -A "$USER_AGENT" -o "$RUNNER_TEMP/places/overture-attribution.html" \
+            https://docs.overturemaps.org/attribution/ || echo "Attribution page unavailable"
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        env:
+          OVERTURE_RELEASE: ${{ steps.release.outputs.release }}
+        run: |
+          out="$RUNNER_TEMP/places"
+          npm run -s build -w tools/places -- summary --dir "$out" --release "$OVERTURE_RELEASE" > "$out/summary.md"
+          cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$out/summary.md"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: places-index-report
+          path: |
+            ${{ runner.temp }}/places/*.json
+            ${{ runner.temp }}/places/*.md
+            ${{ runner.temp }}/places/*.html
+          retention-days: 7
+      - name: Upload cells to R2
+        if: ${{ inputs.deploy == true }}
+        working-directory: workers/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        # One object per cell, written over the previous month's in place. The relay checks each
+        # object's etag, so a cell replaced mid-search is read again rather than mixed.
+        run: |
+          set -euo pipefail
+          cells="$RUNNER_TEMP/places/cells/$PREFIX"
+          find "$cells" -name '*.srp' -printf '%f\n' | sort > "$RUNNER_TEMP/cells.txt"
+          echo "Uploading $(wc -l < "$RUNNER_TEMP/cells.txt") cells to $BUCKET/$PREFIX"
+          xargs -P 8 -I {} npx wrangler r2 object put "$BUCKET/$PREFIX{}" --file "$cells/{}" \
+            --content-type application/octet-stream --remote < "$RUNNER_TEMP/cells.txt" > /dev/null
+          echo "Done"
