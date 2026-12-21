@@ -86,6 +86,31 @@ jobs:
             fi
           done
           exit $missing
+      - name: Previous manifest
+        if: ${{ env.UPLOAD == 'true' }}
+        working-directory: workers/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        # Read before building: states that fail keep their entry from the manifest in the bucket.
+        # "Not found" means the first publish; any other error (such as a token without R2
+        # access) stops the run here, not after a two-hour build. The concurrency group keeps
+        # another publish from changing the manifest meanwhile.
+        run: |
+          set -uo pipefail
+          prev="$RUNNER_TEMP/previous-manifest.json"
+          if npx wrangler r2 object get "$BUCKET/v1/manifest.json" --remote --file "$prev" > "$RUNNER_TEMP/r2-get.log" 2>&1; then
+            jq -e '.states | length' "$prev" > /dev/null || { echo "::error::The manifest in $BUCKET is not valid JSON"; exit 1; }
+            echo "Previous manifest: $(jq '.states | length' "$prev") states"
+          elif grep -q 'The specified key does not exist' "$RUNNER_TEMP/r2-get.log"; then
+            echo "No manifest in $BUCKET yet (first publish)"
+            rm -f "$prev"
+          else
+            cat "$RUNNER_TEMP/r2-get.log"
+            echo "::error::Couldn't read the manifest in $BUCKET; not publishing a manifest that could drop states"
+            exit 1
+          fi
       - name: Build packs
         id: build
         env:
@@ -125,29 +150,6 @@ jobs:
             echo "failed_count=$(wc -w <<< "$failed")"
           } >> "$GITHUB_OUTPUT"
           echo "Built $(wc -w <<< "$built") states; failed: ${failed:- none}"
-      - name: Previous manifest
-        if: ${{ env.UPLOAD == 'true' }}
-        working-directory: workers/relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        # States that failed keep their entry from the manifest in the bucket. "Not found" means
-        # the first publish; any other error stops here, before a partial manifest replaces it.
-        run: |
-          set -uo pipefail
-          prev="$RUNNER_TEMP/previous-manifest.json"
-          if npx wrangler r2 object get "$BUCKET/v1/manifest.json" --remote --file "$prev" > "$RUNNER_TEMP/r2-get.log" 2>&1; then
-            jq -e '.states | length' "$prev" > /dev/null || { echo "::error::The manifest in $BUCKET is not valid JSON"; exit 1; }
-            echo "Previous manifest: $(jq '.states | length' "$prev") states"
-          elif grep -q 'The specified key does not exist' "$RUNNER_TEMP/r2-get.log"; then
-            echo "No manifest in $BUCKET yet (first publish)"
-            rm -f "$prev"
-          else
-            cat "$RUNNER_TEMP/r2-get.log"
-            echo "::error::Couldn't read the manifest in $BUCKET; not publishing a manifest that could drop states"
-            exit 1
-          fi
       - name: Manifest
         env:
           BUILT: ${{ steps.build.outputs.built }}
