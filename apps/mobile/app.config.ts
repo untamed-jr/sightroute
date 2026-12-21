@@ -11,6 +11,10 @@ const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? '';
 const DATA_BASE_URL =
   process.env.EXPO_PUBLIC_DATA_BASE_URL ?? 'https://untamed-jr.github.io/sightroute/data';
 
+// The location permission prompt. The Spanish one is in locales/es.json.
+const LOCATION_PURPOSE =
+  'Sightroute uses your location to show cameras near you, alert you and guide your trip. Alerts are worked out on your iPhone. For routes, nearby places and speed limits, your location or recent positions are sent through our relay to our routing and search providers. We don’t store them permanently or sell them.';
+
 /**
  * expo-task-manager always adds the `fetch` background mode. Sightroute runs no background
  * fetch, and App Review asks about background modes an app declares but doesn't use.
@@ -94,8 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
       infoPlist: {
-        NSLocationWhenInUseUsageDescription:
-          'Sightroute uses your location to show cameras near you, warn you as you approach them, guide you along your route and show the speed limit of the road you’re on. Your location never leaves your phone for alerts.',
+        NSLocationWhenInUseUsageDescription: LOCATION_PURPOSE,
         UIBackgroundModes: ['location', 'audio'],
       },
     },
@@ -159,8 +162,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       [
         'expo-location',
         {
-          locationWhenInUsePermission:
-            'Sightroute uses your location to show cameras near you, warn you as you approach them, guide you along your route and show the speed limit of the road you’re on. Your location never leaves your phone for alerts.',
+          locationWhenInUsePermission: LOCATION_PURPOSE,
           // "When In Use" only: keep the Always, motion and temporary full-accuracy strings out
           // of Info.plist, since the app never asks for them.
           locationAlwaysAndWhenInUsePermission: false,

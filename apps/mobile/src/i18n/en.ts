@@ -33,8 +33,8 @@ export const en = {
         body: 'Choose a Privacy route that goes around plate readers, or drive as usual and hear a heads-up as you approach a camera.',
       },
       {
-        title: 'Free forever. No account. Your trips stay on your phone.',
-        body: 'No ads, no tracking, nothing sold. Your settings, places and searches are saved only on this device.',
+        title: 'Free. No account. Your saved places stay on your phone.',
+        body: 'No ads, no tracking, nothing sold. Route points and search text go through our relay to its providers to get results. We don’t store them permanently or sell them.',
       },
     ],
     next: 'Next',
@@ -139,7 +139,7 @@ export const en = {
     tagline: 'Free forever. No ads, no tracking, no accounts.',
     version: (version: string) => `Version ${version}`,
     noCatch:
-      'Sightroute is free, with no catch. There is no account to make, nothing is sold, and your trips stay on your phone.',
+      'Sightroute is free, with no catch. There is no account to make, nothing is sold, and your saved places and searches stay on your phone. To plan a route or search, the route points and search text go through our relay to its providers. We don’t store them permanently or sell them.',
     sections: {
       openSource: 'Open source',
       data: 'Map and camera data',

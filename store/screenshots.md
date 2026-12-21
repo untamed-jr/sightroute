@@ -40,16 +40,16 @@ Use the same order on both stores. Captions are short and readable at thumbnail 
 no prices, no other brands, nothing about tickets or police. Shoot in dark mode where noted,
 because the app is dark-first while driving.
 
-| #   | Screen                                                       | Caption                                                     | Setup                                                                                    |
-| --- | ------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 1   | Home map with the camera layer, nearby-count badge           | **Know where the cameras are**                              | Downtown of a large US city with many mapped cameras, light mode.                        |
-| 2   | Camera detail sheet (type, direction, source: OpenStreetMap) | **Every camera, from open map data**                        | Tap an ALPR marker that has a direction.                                                 |
-| 3   | Route preview with Privacy route on, two route cards         | **Privacy routes skip plate readers**                       | A trip where the privacy route avoids most ALPRs, e.g. "Avoids 7 of 9 cameras · +5 min". |
-| 4   | Navigation with the "Camera approaching" card                | **A calm heads-up before each camera**                      | Simulated drive toward a camera, dark mode.                                              |
-| 5   | Turn-by-turn: maneuver banner and trip bar                   | **Clear turn-by-turn guidance**                             | Dark mode.                                                                               |
-| 6   | Drive mode (no route) with an alert                          | **Alerts even without a route**                             | Tap Drive, simulate a drive.                                                             |
-| 7   | iPhone Duo unfolded (map + side panel); Pixel Fold on Play   | **Made for foldables**                                      | Inner display. On the Duo set this is shot 1.                                            |
-| 8   | Settings or About: privacy summary                           | **No account. No tracking. Your trips stay on your phone.** | Settings scrolled to the privacy section.                                                |
+| #   | Screen                                                       | Caption                                     | Setup                                                                                    |
+| --- | ------------------------------------------------------------ | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | Home map with the camera layer, nearby-count badge           | **Know where mapped cameras are**           | Downtown of a large US city with many mapped cameras, light mode.                        |
+| 2   | Camera detail sheet (type, direction, source: OpenStreetMap) | **Every camera, from open map data**        | Tap an ALPR marker that has a direction.                                                 |
+| 3   | Route preview with Privacy route on, two route cards         | **Privacy routes with fewer plate readers** | A trip where the privacy route avoids most ALPRs, e.g. "Avoids 7 of 9 cameras · +5 min". |
+| 4   | Navigation with the "Camera approaching" card                | **A calm heads-up before each camera**      | Simulated drive toward a camera, dark mode.                                              |
+| 5   | Turn-by-turn: maneuver banner and trip bar                   | **Clear turn-by-turn guidance**             | Dark mode.                                                                               |
+| 6   | Drive mode (no route) with an alert                          | **Alerts even without a route**             | Tap Drive, simulate a drive.                                                             |
+| 7   | iPhone Duo unfolded (map + side panel); Pixel Fold on Play   | **Made for foldables**                      | Inner display. On the Duo set this is shot 1.                                            |
+| 8   | Settings or About: privacy summary                           | **No account. No ads. No tracking.**        | Settings scrolled to the privacy section.                                                |
 
 The app changed to the Daylight and Night drive looks on 2026-12-20, so screenshots taken before
 then show the old look. Retake them all.

@@ -33,8 +33,8 @@ export const appEs: Shape<typeof en> = {
         body: 'Elige una Ruta privada que rodea los lectores de placas, o conduce como siempre y escucha un aviso al acercarte a una cámara.',
       },
       {
-        title: 'Gratis para siempre. Sin cuenta. Tus viajes se quedan en tu teléfono.',
-        body: 'Sin anuncios, sin rastreo, nada se vende. Tus ajustes, lugares y búsquedas se guardan solo en este dispositivo.',
+        title: 'Gratis. Sin cuenta. Tus lugares guardados se quedan en tu teléfono.',
+        body: 'Sin anuncios, sin rastreo, nada se vende. Los puntos de la ruta y el texto de búsqueda pasan por nuestro relé a sus proveedores para darte resultados. No los guardamos de forma permanente ni los vendemos.',
       },
     ],
     next: 'Siguiente',
@@ -140,7 +140,7 @@ export const appEs: Shape<typeof en> = {
     tagline: 'Gratis para siempre. Sin anuncios, sin rastreo, sin cuentas.',
     version: (version: string) => `Versión ${version}`,
     noCatch:
-      'Sightroute es gratis, sin trucos. No hay que crear una cuenta, nada se vende y tus viajes se quedan en tu teléfono.',
+      'Sightroute es gratis, sin trucos. No hay que crear una cuenta, nada se vende y tus lugares y búsquedas guardados se quedan en tu teléfono. Para trazar una ruta o buscar, los puntos de la ruta y el texto de búsqueda pasan por nuestro relé a sus proveedores. No los guardamos de forma permanente ni los vendemos.',
     sections: {
       openSource: 'Código abierto',
       data: 'Datos del mapa y de las cámaras',

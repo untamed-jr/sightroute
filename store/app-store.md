@@ -3,8 +3,8 @@
 The **Store metadata** workflow sends the description, promotional text, keywords, name,
 subtitle, URLs, categories, age rating and review details to App Store Connect from
 `apps/mobile/store.config.json` (see [Pushing this listing](#pushing-this-listing)). When you edit
-copy, edit that file and this one together: a test compares the description, promotional text and
-What's New. Limits come from Apple's
+copy, edit that file and this one together: a test compares the description and promotional text.
+A first version has no What's New. Limits come from Apple's
 [app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information)
 and [platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information)
 reference pages (checked 2026-12-18). The character counts below were measured with a script;
@@ -144,12 +144,6 @@ Camera data is community-mapped and may be incomplete or out of date. Always fol
 ```
 
 Count: 3,469 / 4,000 characters.
-
-### What's New (first release)
-
-```text
-First release. See mapped cameras, get alerts as you approach them, plan Privacy routes with stops, and use Sightroute on CarPlay, in English or Spanish.
-```
 
 ## Pushing this listing
 

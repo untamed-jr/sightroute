@@ -256,7 +256,7 @@ describe('app.config in Spanish', () => {
     );
     // Complete about every use (App Review 5.1.1), including the live speed limit.
     expect(config.ios?.infoPlist?.NSLocationWhenInUseUsageDescription).toMatch(/speed limit/);
-    expect(es.NSLocationWhenInUseUsageDescription).toMatch(/límite de velocidad/);
+    expect(es.NSLocationWhenInUseUsageDescription).toMatch(/límites? de velocidad/);
     const localization = (config.plugins ?? []).find(
       (p) => Array.isArray(p) && p[0] === 'expo-localization',
     ) as [string, { supportedLocales: string[] }] | undefined;

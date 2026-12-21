@@ -42,8 +42,8 @@ export const carplayEs: Shape<typeof carplayEn> = {
     ],
     noRoute: ['No hay una ruta transitable a este lugar.', 'No se encontró una ruta'],
     noLocation: [
-      'Activa la ubicación de Sightroute en tu iPhone para planificar una ruta.',
-      'Activa la ubicación en el iPhone',
+      'La ubicación está desactivada para Sightroute y no se puede planificar la ruta.',
+      'Ubicación desactivada',
     ],
   },
 
@@ -52,14 +52,11 @@ export const carplayEs: Shape<typeof carplayEn> = {
     rerouteUnavailable: 'Sin conexión. No se puede recalcular.',
     locating: 'Buscando tu ubicación…',
     permission: [
-      'Activa la ubicación de Sightroute en tu iPhone para iniciar la guía.',
-      'Activa la ubicación en el iPhone',
+      'La ubicación está desactivada para Sightroute y no se puede iniciar la guía.',
+      'Ubicación desactivada',
     ],
     unavailable: ['Sightroute no puede obtener tu ubicación ahora.', 'Ubicación no disponible'],
   },
 
-  setup: [
-    'Abre Sightroute en tu iPhone para terminar de configurarlo.',
-    'Termina la configuración en el iPhone',
-  ],
+  setup: ['Sightroute aún no está configurado.', 'Sin configurar'],
 };
