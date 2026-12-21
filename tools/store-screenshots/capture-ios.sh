@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Captures the raw App Store screenshots on one iOS Simulator (macOS only).
+#
+#   capture-ios.sh <set: 6.9|6.3> <path to Sightroute.app> <out dir>
+#
+# The app must be a screenshot-mode build (EXPO_PUBLIC_SCREENSHOT_MODE=1, see
+# store/screenshots.md). Each shot opens `sightroute://screenshot/<scene>` on a fresh launch of the
+# app and waits for the real screen to load. Options come from the environment:
+#
+#   SHOT_LANG         en (default) or es
+#   HOME_POINT        lat,lon where the phone is (default: Civic Center, San Francisco)
+#   DESTINATION       lat,lon of the route and navigation shots' public destination
+#   DESTINATION_NAME  its name
+#   SEARCH_QUERY      what the search shot types
+#   DRIVE_PATH        space-separated lat,lon points of the Drive shot's simulated drive
+#   DRIVE_SPEED       meters a second (default 11, about 25 mph)
+#   SETTLE            seconds to wait for a screen (default 20)
+set -euo pipefail
+
+set_name=${1:?set name (6.9 or 6.3)}
+app=${2:?path to the .app}
+out=${3:?output dir}
+
+SHOT_LANG=${SHOT_LANG:-en}
+HOME_POINT=${HOME_POINT:-37.7765,-122.4172}
+DESTINATION=${DESTINATION:-37.8029,-122.4484}
+DESTINATION_NAME=${DESTINATION_NAME:-Palace of Fine Arts}
+SEARCH_QUERY=${SEARCH_QUERY:-library}
+# Market Street, heading southwest toward the plate reader at Van Ness (it faces north, so it
+# sees this traffic): about 700 m of approach, straight, so the interpolated drive stays on it.
+DRIVE_PATH=${DRIVE_PATH:-37.77927,-122.41419 37.7712,-122.4243}
+DRIVE_SPEED=${DRIVE_SPEED:-11}
+SETTLE=${SETTLE:-20}
+
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$out/$set_name"
+log() { echo "[$set_name] $*"; }
+
+urlencode() { node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$1"; }
+
+# ---- Simulator --------------------------------------------------------------------------------
+list="$(mktemp)"
+xcrun simctl list devicetypes runtimes -j > "$list"
+read -r device_type runtime device_name < <(npx tsx "$here/src/simulators.ts" "$list" "$set_name")
+log "Simulator: $device_name ($runtime)"
+udid=$(xcrun simctl create "Sightroute shots $set_name" "$device_type" "$runtime")
+cleanup() {
+  xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+  xcrun simctl delete "$udid" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid" -b
+# The app sets its own look per shot; the system follows so system sheets match.
+xcrun simctl ui "$udid" appearance light
+xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active \
+  --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" \
+  --batteryState charged --batteryLevel 100
+
+bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+xcrun simctl install "$udid" "$app"
+# Before the first launch, so no permission prompt covers a shot.
+xcrun simctl privacy "$udid" grant location-always "$bundle_id"
+xcrun simctl location "$udid" set "$HOME_POINT"
+
+# ---- Shots ------------------------------------------------------------------------------------
+# open_scene <scene> [extra query]: a fresh launch straight into the scene.
+open_scene() {
+  local scene=$1 extra=${2:-}
+  xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+  sleep 2
+  xcrun simctl openurl "$udid" "sightroute://screenshot/$scene?lang=$SHOT_LANG$extra"
+}
+
+# capture <file name>
+capture() {
+  xcrun simctl io "$udid" screenshot --type=png "$out/$set_name/$1"
+  log "Captured $1 ($(sips -g pixelWidth -g pixelHeight "$out/$set_name/$1" | awk '/pixel/ {printf "%s ", $2}'))"
+}
+
+# shot <file name> <scene> [extra query] [wait]
+shot() {
+  open_scene "$2" "${3:-}"
+  sleep "${4:-$SETTLE}"
+  capture "$1"
+}
+
+destination="&to=$(urlencode "$DESTINATION")&name=$(urlencode "$DESTINATION_NAME")"
+
+# Warm up: the first launch reads the camera data and fills the tile cache. Not kept.
+open_scene map
+sleep 40
+
+shot 01-map.png map
+shot 02-camera.png camera "" $((SETTLE + 5))
+shot 03-search.png search "&q=$(urlencode "$SEARCH_QUERY")"
+# Planning a Privacy route takes several relay requests.
+shot 04-route.png route "$destination" $((SETTLE + 20))
+shot 05-navigate.png navigate "$destination" $((SETTLE + 30))
+
+# Drive: start at the first point of the path, then drive it. A few frames are kept, since the
+# camera alert and the speed limit sign come and go with the drive; 06-drive.png is the middle.
+read -r -a drive_points <<< "$DRIVE_PATH"
+xcrun simctl location "$udid" set "${drive_points[0]}"
+open_scene drive
+sleep 12
+xcrun simctl location "$udid" start --speed="$DRIVE_SPEED" --interval=1 "${drive_points[@]}"
+sleep 22
+capture drive-a.png
+sleep 8
+capture 06-drive.png
+sleep 8
+capture drive-c.png
+xcrun simctl location "$udid" clear
+xcrun simctl location "$udid" set "$HOME_POINT"
+
+shot 07-heatmap.png heatmap "" $((SETTLE + 10))
+shot 08-privacy.png privacy "" 8
+
+xcrun simctl status_bar "$udid" clear
+log "Done: $(find "$out/$set_name" -name '*.png' | wc -l | tr -d ' ') files in $out/$set_name"

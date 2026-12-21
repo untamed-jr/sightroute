@@ -1,0 +1,163 @@
+# App Store screenshots: builds a screenshot-mode Release app for the iOS Simulator, captures
+# the shot list (store/screenshots.md) on an iPhone 18 Pro Max (6.9") and an iPhone 18 Pro
+# (6.3"), and frames each shot with its caption. Run by hand; nothing here is uploaded to App
+# Store Connect. The raw and framed PNGs are the run's artifacts.
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: Caption and app language
+        type: choice
+        options: [en, es]
+        default: en
+      home_point:
+        description: Where the phone is (lat,lon), a public downtown with many mapped cameras
+        type: string
+        default: '37.7765,-122.4172'
+      destination:
+        description: Public destination of the route and navigation shots (lat,lon)
+        type: string
+        default: '37.8029,-122.4484'
+      destination_name:
+        description: Its name, as the route preview shows it
+        type: string
+        default: Palace of Fine Arts
+      search_query:
+        description: What the search shot types (no business or brand names)
+        type: string
+        default: library
+      drive_path:
+        description: Simulated drive for the Drive shot, space-separated lat,lon points on one straight street
+        type: string
+        default: '37.77927,-122.41419 37.7712,-122.4243'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Capture and frame (iOS Simulator)
+    # Same image as ci.yml and eas-build.yml: Xcode 27.1 and the iPhone 18 simulators.
+    runs-on: xcode-27
+    timeout-minutes: 150
+    env:
+      RAW_DIR: ${{ github.workspace }}/store-screenshots/raw
+      FRAMED_DIR: ${{ github.workspace }}/store-screenshots/framed
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+          xcrun simctl list devicetypes | grep -E "iPhone [0-9]+ Pro" || true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Check the relay settings
+        env:
+          RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
+          RELAY_TOKEN: ${{ secrets.EXPO_PUBLIC_RELAY_TOKEN }}
+        run: |
+          # Without the relay the search, route and navigation shots have nothing to show.
+          if [ -z "$RELAY_URL" ] || [ -z "$RELAY_TOKEN" ]; then
+            echo "::error::Set the repository variable EXPO_PUBLIC_RELAY_URL and the secret EXPO_PUBLIC_RELAY_TOKEN (docs/owner-setup.md)."
+            exit 1
+          fi
+
+      # No CarPlay, Live Activity, Siri or widget flags: the shots don't show them, and their
+      # extensions would only slow the build.
+      - run: npx expo prebuild --platform ios
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
+          EXPO_PUBLIC_RELAY_TOKEN: ${{ secrets.EXPO_PUBLIC_RELAY_TOKEN }}
+
+      # Release: the production JavaScript bundle, no developer menu and no LogBox. The JS is
+      # bundled inside xcodebuild, so the EXPO_PUBLIC_* values must be set on this step.
+      # EXPO_PUBLIC_SCREENSHOT_MODE=1 turns on the sightroute://screenshot/<scene> links
+      # (apps/mobile/src/screenshot); store builds never set it.
+      - name: Build the app for the simulator (Release, screenshot mode)
+        working-directory: apps/mobile/ios
+        env:
+          EXPO_PUBLIC_RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
+          EXPO_PUBLIC_RELAY_TOKEN: ${{ secrets.EXPO_PUBLIC_RELAY_TOKEN }}
+          EXPO_PUBLIC_SCREENSHOT_MODE: '1'
+        run: |
+          log="$RUNNER_TEMP/xcodebuild.log"
+          status=0
+          xcodebuild -workspace Sightroute.xcworkspace -scheme Sightroute \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" "$log" | sort -u | head -n 200 || true
+          tail -n 40 "$log"
+          exit "$status"
+
+      - name: Find the app
+        id: app
+        run: |
+          app=$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$app" ]; then
+            echo "::error::No .app in the build products."
+            exit 1
+          fi
+          echo "Built $app ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"))"
+          echo "path=$app" >> "$GITHUB_OUTPUT"
+
+      - name: Capture on the 6.9-inch simulator (iPhone 18 Pro Max)
+        env:
+          SHOT_LANG: ${{ inputs.language }}
+          HOME_POINT: ${{ inputs.home_point }}
+          DESTINATION: ${{ inputs.destination }}
+          DESTINATION_NAME: ${{ inputs.destination_name }}
+          SEARCH_QUERY: ${{ inputs.search_query }}
+          DRIVE_PATH: ${{ inputs.drive_path }}
+          APP: ${{ steps.app.outputs.path }}
+        run: tools/store-screenshots/capture-ios.sh 6.9 "$APP" "$RAW_DIR"
+
+      - name: Capture on the 6.3-inch simulator (iPhone 18 Pro)
+        # The 6.3-inch set is the one Apple requires, so it runs even if the 6.9-inch one failed.
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env:
+          SHOT_LANG: ${{ inputs.language }}
+          HOME_POINT: ${{ inputs.home_point }}
+          DESTINATION: ${{ inputs.destination }}
+          DESTINATION_NAME: ${{ inputs.destination_name }}
+          SEARCH_QUERY: ${{ inputs.search_query }}
+          DRIVE_PATH: ${{ inputs.drive_path }}
+          APP: ${{ steps.app.outputs.path }}
+        run: tools/store-screenshots/capture-ios.sh 6.3 "$APP" "$RAW_DIR"
+
+      - name: Frame with captions
+        if: ${{ !cancelled() }}
+        env:
+          SHOT_LANG: ${{ inputs.language }}
+        run: npm run frame -w tools/store-screenshots -- --in "$RAW_DIR" --out "$FRAMED_DIR" --lang "$SHOT_LANG"
+
+      - name: Upload the raw screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-screenshots-raw-${{ inputs.language }}-${{ github.run_number }}
+          path: store-screenshots/raw
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the framed screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-screenshots-framed-${{ inputs.language }}-${{ github.run_number }}
+          path: store-screenshots/framed
+          if-no-files-found: warn
+          retention-days: 30
