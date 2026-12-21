@@ -72,6 +72,18 @@ export interface Env extends UpstreamConfig, BackupConfig, BusinessConfig {
   /** Workers Rate Limiting binding: 180 requests per 60 s per client (see wrangler.toml). */
   RL: RateLimit;
   /**
+   * The tighter limit for requests that cost provider credits whatever the cache holds: routes,
+   * speed limits and the TomTom business fallback, each counted on its own (see wrangler.toml).
+   * Missing (a misconfigured deploy): those requests answer 503, like a failing limiter.
+   */
+  RL_COSTLY: RateLimit;
+  /**
+   * Optional secret for the smoke test. Only a request whose `X-Sightroute-Diagnostics` header
+   * matches it gets the diagnostics: the `detail` of a 400 or 502 and the `X-Sightroute-Cache`
+   * header. Unset: nobody gets them.
+   */
+  DIAG_TOKEN?: string;
+  /**
    * R2 bucket with the speed-limit packs (`packs.ts`). Optional: until the owner creates the
    * bucket and binds it, the pack routes answer 404 and the app uses the live lookup.
    */
@@ -79,11 +91,17 @@ export interface Env extends UpstreamConfig, BackupConfig, BusinessConfig {
 }
 
 const CLIENT_HEADER = 'X-Sightroute-Client';
+const DIAGNOSTICS_HEADER = 'X-Sightroute-Diagnostics';
 const RETRY_AFTER_SECONDS = '60';
 
 type Route = {
   method: 'GET' | 'POST';
   auth: boolean;
+  /**
+   * Also counted against the tighter `RL_COSTLY` limit, under this scope: requests that spend
+   * provider credits on every call (the cache never answers them).
+   */
+  costly?: 'route' | 'speedlimit';
   handle: (req: Request, env: Env, ctx?: ExecutionContext) => Promise<Response>;
   /** Without this (a missing binding), the route does not exist: 404 before anything else. */
   enabled?: (env: Env) => boolean;
@@ -91,7 +109,7 @@ type Route = {
 
 const ROUTES: Record<string, Route> = {
   '/v1/health': { method: 'GET', auth: false, handle: async () => json({ ok: true }) },
-  '/v1/route': { method: 'POST', auth: true, handle: handleRoute },
+  '/v1/route': { method: 'POST', auth: true, costly: 'route', handle: handleRoute },
   '/v1/autocomplete': { method: 'GET', auth: true, handle: geocoder('autocomplete') },
   '/v1/search': { method: 'GET', auth: true, handle: geocoder('search') },
   '/v1/reverse': { method: 'GET', auth: true, handle: geocoder('reverse') },
@@ -103,7 +121,12 @@ const ROUTES: Record<string, Route> = {
     handle: handleBusiness,
     enabled: (env) => env.PLACES !== undefined,
   },
-  '/v1/speedlimit': { method: 'POST', auth: true, handle: handleSpeedLimit },
+  '/v1/speedlimit': {
+    method: 'POST',
+    auth: true,
+    costly: 'speedlimit',
+    handle: handleSpeedLimit,
+  },
 };
 
 /**
@@ -136,6 +159,16 @@ function tokenMatches(given: string | null, expected: string | undefined): boole
   return diff === 0;
 }
 
+/**
+ * Whether this request may see diagnostics (failure `detail`, the cache header): only with
+ * `DIAG_TOKEN` set and a matching `X-Sightroute-Diagnostics` header. The app never sends one.
+ */
+function wantsDiagnostics(request: Request, env: Env): boolean {
+  const secret = env.DIAG_TOKEN?.trim();
+  if (!secret) return false;
+  return tokenMatches(request.headers.get(DIAGNOSTICS_HEADER)?.trim() ?? null, secret);
+}
+
 /** `detail` is added to a rejection only (`upstreamFailureDetail`). */
 function fromUpstream(
   result: UpstreamResult,
@@ -162,11 +195,14 @@ function translated(
 }
 
 /**
- * Runs a Geoapify search through the shared cache (`cache.ts`) and answers with
- * `X-Sightroute-Cache: hit` or `miss`. The key comes from the sanitized parameters only.
+ * Runs a Geoapify search through the shared cache (`cache.ts`). With diagnostics only
+ * (`wantsDiagnostics`), answers with `X-Sightroute-Cache: hit` or `miss`: to anyone else the
+ * header would tell whether someone searched that text nearby within the hour. The key comes from
+ * the sanitized parameters only.
  */
 async function cachedSearch(
   request: Request,
+  env: Env,
   endpoint: CachedEndpoint,
   checked: URLSearchParams,
   load: () => Promise<UpstreamResult>,
@@ -174,7 +210,8 @@ async function cachedSearch(
 ): Promise<Response> {
   const key = cacheKeyUrl(new URL(request.url).origin, 'geoapify', endpoint, checked);
   const { result, cache } = await withCache(key, load, ctx);
-  return fromUpstream(result, result.kind === 'ok' ? { [CACHE_HEADER]: cache } : undefined);
+  const show = result.kind === 'ok' && wantsDiagnostics(request, env);
+  return fromUpstream(result, show ? { [CACHE_HEADER]: cache } : undefined);
 }
 
 /** Search backup: LocationIQ at `url`, within its rate limits, or null without its key. */
@@ -204,13 +241,14 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       const backup: Backup | null = key
         ? (timeoutMs) => callOrs(key, body, id, timeoutMs, takeOrs)
         : null;
-      // Geoapify's reason for a 400, for the smoke test. A rejection never fails over, so it is
-      // only ever Geoapify's.
+      // Geoapify's reason for a 400, for the smoke test only (`wantsDiagnostics`). A rejection
+      // never fails over, so it is only ever Geoapify's.
+      const diagnostics = wantsDiagnostics(request, env);
       let detail: string | undefined;
       const result = await withFailover(async () => {
         const raw = await requestUpstream(url);
         const r = classifyUpstream(raw, geoapifyRouteErrorCode);
-        if (r.kind === 'rejected')
+        if (r.kind === 'rejected' && diagnostics)
           detail = upstreamFailureDetail('geoapify', raw, env.UPSTREAM_API_KEY);
         return translated(r, (text) => geoapifyRouteToValhalla(text, id));
       }, backup);
@@ -244,7 +282,7 @@ function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
           );
         // Reverse points (about 11 m) are rarely shared, so they are never cached.
         if (endpoint === 'reverse') return fromUpstream(await load());
-        return cachedSearch(request, endpoint, params, load, ctx);
+        return cachedSearch(request, env, endpoint, params, load, ctx);
       }
       case 'valhalla':
         return fromUpstream(await callUpstream(geocodeUrl(env, endpoint, params)));
@@ -265,6 +303,7 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
   const category = params.get('category') ?? '';
   return cachedSearch(
     request,
+    env,
     'places',
     params,
     () =>
@@ -294,6 +333,7 @@ async function handlePlaceName(
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   return cachedSearch(
     request,
+    env,
     'placename',
     params,
     () =>
@@ -314,9 +354,14 @@ async function handlePlaceName(
  * when the app allows it (`business.ts`). Works in either provider mode: neither Geoapify nor the
  * Valhalla server is asked. Without the `PLACES` binding: 404, as before the endpoint existed.
  * Never cached: the index is already Sightroute's, and TomTom answers may not be kept.
+ *
+ * TomTom is asked only within the client's costly limit (`RL_COSTLY`, scope `fallback`), counted
+ * only when TomTom would really be asked. Over it, the index answer comes back on its own.
  */
 async function handleBusiness(request: Request, env: Env): Promise<Response> {
-  const result = await searchBusinesses(env, new URL(request.url).searchParams);
+  const result = await searchBusinesses(env, new URL(request.url).searchParams, {
+    allowFallback: async () => (await checkRateLimit(env.RL_COSTLY, request, 'fallback')) === 'ok',
+  });
   switch (result.kind) {
     case 'ok':
       return json(result.body);
@@ -336,8 +381,9 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   const { url, body } = geoapifyMapMatchingRequest(env, trace);
-  // Why a 502 happened, for the smoke test (`upstreamFailureDetail`): never the key, a URL or a
-  // coordinate. Stays as set here when Geoapify was resting and so never asked.
+  // Why a 502 happened, for the smoke test only (`wantsDiagnostics`, `upstreamFailureDetail`):
+  // never the key, a URL or a coordinate. Stays as set here when Geoapify was resting and so never
+  // asked.
   let detail = 'geoapify resting after an earlier failure, not asked';
   const result = await withFailover(
     async () => {
@@ -353,7 +399,11 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
     noBackup(env),
     { remember: 'none' },
   );
-  if (result.kind === 'unavailable') return json({ error: 'upstream_unavailable', detail }, 502);
+  if (result.kind === 'unavailable') {
+    // `JSON.stringify` leaves out an undefined `detail`.
+    const shown = wantsDiagnostics(request, env) ? detail : undefined;
+    return json({ error: 'upstream_unavailable', detail: shown }, 502);
+  }
   return fromUpstream(result);
 }
 
@@ -373,6 +423,20 @@ const packRoute: Route = {
   },
 };
 
+/** The 429 or 503 answer when `limiter` refuses this request, or null to go on. */
+async function rateLimited(
+  limiter: RateLimit | undefined,
+  request: Request,
+  scope?: string,
+): Promise<Response | null> {
+  const limit = await checkRateLimit(limiter, request, scope);
+  if (limit === 'limited') {
+    return errorResponse('rate_limited', 429, { 'retry-after': RETRY_AFTER_SECONDS });
+  }
+  if (limit === 'unavailable') return errorResponse('rate_limiter_unavailable', 503);
+  return null;
+}
+
 async function handleRequest(
   request: Request,
   env: Env,
@@ -389,11 +453,12 @@ async function handleRequest(
     if (!tokenMatches(request.headers.get(CLIENT_HEADER), env.APP_TOKEN)) {
       return errorResponse('unauthorized', 401);
     }
-    const limit = await checkRateLimit(env.RL, request);
-    if (limit === 'limited') {
-      return errorResponse('rate_limited', 429, { 'retry-after': RETRY_AFTER_SECONDS });
+    const limited = await rateLimited(env.RL, request);
+    if (limited) return limited;
+    if (route.costly) {
+      const costlyLimited = await rateLimited(env.RL_COSTLY, request, route.costly);
+      if (costlyLimited) return costlyLimited;
     }
-    if (limit === 'unavailable') return errorResponse('rate_limiter_unavailable', 503);
   }
 
   try {

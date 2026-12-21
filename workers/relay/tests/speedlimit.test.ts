@@ -24,6 +24,7 @@ import {
   MAX_TRACE_POINTS,
   MIN_TRACE_POINTS,
 } from '../src/sanitize';
+import { upstreamFailureDetail } from '../src/upstream';
 import fixture from './fixtures/geoapify-mapmatching.json';
 import docsExample from './fixtures/geoapify-mapmatching-docs.json';
 
@@ -39,6 +40,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     UPSTREAM_API_KEY: KEY,
     APP_TOKEN: TOKEN,
     RL: { limit: async () => ({ success: true }) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...overrides,
   } as Env;
 }
@@ -403,11 +405,17 @@ describe('speed limit response', () => {
   });
 });
 
+const DIAG = 'test-diag-token';
+
 describe('speed limit failure detail', () => {
+  /** A failing lookup as the smoke test makes it: with `DIAG_TOKEN` set and the header sent. */
   async function detailOf(
     env: Env = makeEnv(),
   ): Promise<{ status: number; body: Record<string, unknown> }> {
-    const res = await worker.fetch(speedLimit(TRACE), env);
+    const res = await worker.fetch(speedLimit(TRACE, { 'X-Sightroute-Diagnostics': DIAG }), {
+      ...env,
+      DIAG_TOKEN: DIAG,
+    });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   }
 
@@ -434,10 +442,10 @@ describe('speed limit failure detail', () => {
   });
 
   it('cuts a long message to about 200 characters', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x'.repeat(5000) }, 503));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x '.repeat(2500) }, 503));
     const { body } = await detailOf();
     expect(String(body.detail).length).toBeLessThanOrEqual(200);
-    expect(String(body.detail)).toMatch(/^geoapify HTTP 503: x+/);
+    expect(String(body.detail)).toMatch(/^geoapify HTTP 503: x( x)+$/);
   });
 
   it('gives only the status when the error body is not JSON', async () => {
@@ -471,6 +479,47 @@ describe('speed limit failure detail', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe('only with diagnostics', () => {
+    async function bodyOf(env: Env, headers: Record<string, string> = {}): Promise<unknown> {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'boom' }, 500));
+      const res = await worker.fetch(speedLimit(TRACE, headers), env);
+      expect(res.status).toBe(502);
+      return res.json();
+    }
+    const header = { 'X-Sightroute-Diagnostics': DIAG };
+
+    it('sends no detail without the header', async () => {
+      expect(await bodyOf(makeEnv({ DIAG_TOKEN: DIAG }))).toEqual({
+        error: 'upstream_unavailable',
+      });
+    });
+
+    it('sends no detail with a wrong header', async () => {
+      const wrong = { 'X-Sightroute-Diagnostics': `${DIAG}x` };
+      expect(await bodyOf(makeEnv({ DIAG_TOKEN: DIAG }), wrong)).toEqual({
+        error: 'upstream_unavailable',
+      });
+    });
+
+    it('sends no detail to anyone when DIAG_TOKEN is unset or blank', async () => {
+      expect(await bodyOf(makeEnv(), header)).toEqual({ error: 'upstream_unavailable' });
+      const blank = { 'X-Sightroute-Diagnostics': '' };
+      expect(await bodyOf(makeEnv({ DIAG_TOKEN: '' }), blank)).toEqual({
+        error: 'upstream_unavailable',
+      });
+      expect(await bodyOf(makeEnv({ DIAG_TOKEN: ' \n' }), blank)).toEqual({
+        error: 'upstream_unavailable',
+      });
+    });
+
+    it('matches a DIAG_TOKEN stored with surrounding spaces', async () => {
+      expect(await bodyOf(makeEnv({ DIAG_TOKEN: `${DIAG}\n` }), header)).toEqual({
+        error: 'upstream_unavailable',
+        detail: 'geoapify HTTP 500: boom',
+      });
+    });
+  });
+
   it('leaves successful answers and rejections without a detail', async () => {
     expect((await detailOf()).body.detail).toBeUndefined();
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'bad' }, 400));
@@ -494,5 +543,49 @@ describe("speed limit from the docs' real response example", () => {
     expect(shape).toHaveLength(3);
     expect(shape[0]!.lat).toBeCloseTo(line[244]![1]!, 5);
     expect(shape[2]!.lon).toBeCloseTo(line[246]![0]!, 5);
+  });
+});
+
+describe('upstreamFailureDetail', () => {
+  const K = '0123456789abcdef0123456789abcdef';
+  function detail(message: string, secret: string | undefined = K): string {
+    const raw = { kind: 'response' as const, status: 400, text: JSON.stringify({ message }) };
+    return upstreamFailureDetail('geoapify', raw, secret);
+  }
+
+  it('removes the key in any letter case', () => {
+    const out = detail(`Invalid key ${K.toUpperCase()} and ${K}`);
+    expect(out).toBe('geoapify HTTP 400: Invalid key <key> and <key>');
+  });
+
+  it('removes the key when the stored secret has surrounding spaces', () => {
+    const out = detail(`Invalid key ${K}`, `${K}\n`);
+    expect(out).not.toContain(K);
+    expect(detail(`Invalid key ${K}`, ' \n')).not.toContain(K);
+  });
+
+  it('removes values after key:, key=, token: and their URL-encoded forms', () => {
+    for (const message of [
+      'apiKey: abc123',
+      'api_key=abc123',
+      'key=abc123',
+      'KEY : abc123',
+      'token:abc123',
+      'apiKey%3Dabc123',
+      'apikey%3aabc123',
+    ]) {
+      const out = detail(message, undefined);
+      expect(out, message).not.toContain('abc123');
+      expect(out, message).toMatch(/=<key>$/);
+    }
+  });
+
+  it('removes long key-like strings it was not told about', () => {
+    const other = 'ZZZZ0000yyyy1111xxxx2222';
+    expect(detail(`bad ${other} here`, undefined)).toBe('geoapify HTTP 400: bad <redacted> here');
+  });
+
+  it('keeps an ordinary message readable', () => {
+    expect(detail('"waypoints" is required')).toBe('geoapify HTTP 400: "waypoints" is required');
   });
 });

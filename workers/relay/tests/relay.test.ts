@@ -7,7 +7,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as entry from '../src/index';
 import worker, { type Env } from '../src/index';
-import { MAX_BODY_BYTES, MAX_EXCLUDE_LOCATIONS, MAX_TEXT_LENGTH } from '../src/sanitize';
+import { clientKey, clientNetwork, ipv6Prefix64 } from '../src/ratelimit';
+import {
+  MAX_BODY_BYTES,
+  MAX_EXCLUDE_LOCATIONS,
+  MAX_TEXT_LENGTH,
+  MAX_TRIP_KM,
+} from '../src/sanitize';
 
 const TOKEN = 'test-app-token';
 const KEY = 'secret-upstream-key';
@@ -17,20 +23,24 @@ interface FakeLimiter {
   limit: ReturnType<typeof vi.fn<(options: RateLimitOptions) => Promise<RateLimitOutcome>>>;
 }
 
-function makeEnv(overrides: Partial<Env> = {}): Env & { RL: FakeLimiter } {
-  const RL: FakeLimiter = {
+function fakeLimiter(): FakeLimiter {
+  return {
     limit: vi.fn<(options: RateLimitOptions) => Promise<RateLimitOutcome>>(async () => ({
       success: true,
     })),
   };
+}
+
+function makeEnv(overrides: Partial<Env> = {}): Env & { RL: FakeLimiter; RL_COSTLY: FakeLimiter } {
   return {
     PROVIDER: 'valhalla',
     UPSTREAM_BASE: 'https://valhalla.example',
     UPSTREAM_API_KEY: KEY,
     APP_TOKEN: TOKEN,
-    RL,
+    RL: fakeLimiter(),
+    RL_COSTLY: fakeLimiter(),
     ...overrides,
-  } as Env & { RL: FakeLimiter };
+  } as Env & { RL: FakeLimiter; RL_COSTLY: FakeLimiter };
 }
 
 /** Headers a real phone and Cloudflare's edge would attach. None may reach the upstream. */
@@ -640,6 +650,94 @@ describe('route', () => {
   });
 });
 
+describe('route limits (US only, bounded trip length)', () => {
+  function route(locations: unknown[], exclude?: unknown[]): Request {
+    const body = { ...ROUTE_BODY, locations, exclude_locations: exclude ?? [] };
+    return req('/v1/route', { method: 'POST', body: JSON.stringify(body) });
+  }
+  const SF = { lat: 37.7749, lon: -122.4194 };
+  const OAKLAND = { lat: 37.8044, lon: -122.2712 };
+
+  it('accepts trips in the contiguous US, Alaska, Hawaii and Puerto Rico', async () => {
+    const trips = [
+      [SF, OAKLAND],
+      // Long but real drives: New York to Miami, Seattle to Miami, Key West to Bellingham.
+      [
+        { lat: 40.7128, lon: -74.006 },
+        { lat: 25.7617, lon: -80.1918 },
+      ],
+      [
+        { lat: 47.6062, lon: -122.3321 },
+        { lat: 25.7617, lon: -80.1918 },
+      ],
+      [
+        { lat: 24.5551, lon: -81.78 },
+        { lat: 48.7519, lon: -122.4787 },
+      ],
+      // Anchorage to Fairbanks, Honolulu to Kailua, San Juan to Ponce.
+      [
+        { lat: 61.2181, lon: -149.9003 },
+        { lat: 64.8378, lon: -147.7164 },
+      ],
+      [
+        { lat: 21.3069, lon: -157.8583 },
+        { lat: 21.4022, lon: -157.7394 },
+      ],
+      [
+        { lat: 18.4655, lon: -66.1057 },
+        { lat: 18.0111, lon: -66.6141 },
+      ],
+      // The start, 3 stops and the destination.
+      [SF, OAKLAND, SF, OAKLAND, SF],
+    ];
+    for (const locations of trips) {
+      const res = await worker.fetch(route(locations, [OAKLAND]), makeEnv());
+      expect(res.status, JSON.stringify(locations)).toBe(200);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(trips.length);
+  });
+
+  it('refuses a location or avoid point outside the US', async () => {
+    const LONDON = { lat: 51.5074, lon: -0.1278 };
+    const ATLANTIC = { lat: 43.65, lon: -49.38 };
+    const cases = [
+      route([SF, LONDON]),
+      route([LONDON, SF]),
+      route([SF, OAKLAND], [LONDON]),
+      route([SF, OAKLAND], [OAKLAND, { lat: 0, lon: 0 }]),
+      route([SF, ATLANTIC]),
+    ];
+    for (const r of cases) {
+      const res = await worker.fetch(r, makeEnv());
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_coordinates' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it(`refuses a trip over ${MAX_TRIP_KM} km in straight lines between neighbouring locations`, async () => {
+    const LA = { lat: 34.0522, lon: -118.2437 };
+    const NYC = { lat: 40.7128, lon: -74.006 };
+    // Los Angeles and New York, back and forth: about 15,700 km.
+    const zigzag = await worker.fetch(route([LA, NYC, LA, NYC, LA]), makeEnv());
+    expect(zigzag.status).toBe(400);
+    expect(await zigzag.json()).toEqual({ error: 'trip_too_long' });
+    // Two legs of one coast-to-coast trip are already over.
+    const twice = await worker.fetch(route([LA, NYC, LA]), makeEnv());
+    expect(twice.status).toBe(400);
+    // Anchorage to Miami.
+    const far = await worker.fetch(
+      route([
+        { lat: 61.2181, lon: -149.9003 },
+        { lat: 25.7617, lon: -80.1918 },
+      ]),
+      makeEnv(),
+    );
+    expect(await far.json()).toEqual({ error: 'trip_too_long' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('upstream failures', () => {
   it('returns 502 {error:"upstream_unavailable"} when fetch throws', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('network down'));
@@ -749,5 +847,99 @@ describe('rate limit', () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: 'rate_limiter_unavailable' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keys an IPv6 client on its /64, an IPv4 client on its full address', async () => {
+    const keyOf = (ip: string): Promise<string> =>
+      clientKey(new Request(ORIGIN, { headers: { 'cf-connecting-ip': ip } }));
+    // One /64, written compressed and expanded, with different interface ids.
+    const same = await Promise.all([
+      keyOf('2001:db8:85a3:1::1'),
+      keyOf('2001:0db8:85a3:0001:ffff:0000:0000:0042'),
+      keyOf('2001:DB8:85A3:1:abcd::'),
+      keyOf('2001:db8:85a3:1:1:2:3:4'),
+    ]);
+    expect(new Set(same).size).toBe(1);
+    // Another /64 next door, and IPv4 addresses next to each other, all differ.
+    const differ = await Promise.all([
+      keyOf('2001:db8:85a3:1::1'),
+      keyOf('2001:db8:85a3:2::1'),
+      keyOf('203.0.113.7'),
+      keyOf('203.0.113.8'),
+    ]);
+    expect(new Set(differ).size).toBe(4);
+  });
+
+  it('reads the /64 of compressed, expanded and mapped IPv6 addresses', () => {
+    expect(ipv6Prefix64('2001:db8::1')).toBe('2001:db8:0:0');
+    expect(ipv6Prefix64('2001:0db8:0000:0042:0000:8a2e:0370:7334')).toBe('2001:db8:0:42');
+    expect(ipv6Prefix64('::1')).toBe('0:0:0:0');
+    expect(ipv6Prefix64('::ffff:192.0.2.1')).toBe('0:0:0:0');
+    expect(ipv6Prefix64('fe80::1%eth0')).toBe('fe80:0:0:0');
+    expect(ipv6Prefix64('1:2:3:4:5:6:7::')).toBe('1:2:3:4');
+    expect(ipv6Prefix64('203.0.113.7')).toBeNull();
+    expect(ipv6Prefix64('1::2::3')).toBeNull();
+    expect(ipv6Prefix64('1:2:3:4:5:6:7:8:9')).toBeNull();
+    expect(ipv6Prefix64('12345::')).toBeNull();
+    expect(clientNetwork('203.0.113.7')).toBe('203.0.113.7');
+    expect(clientNetwork('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+  });
+});
+
+describe('costly limit (routes, speed limits)', () => {
+  const ROUTE = JSON.stringify(ROUTE_BODY);
+  const TRACE = JSON.stringify({
+    points: [
+      { lat: 38.5, lon: -121.5 },
+      { lat: 38.501, lon: -121.5 },
+    ],
+  });
+
+  it('counts routes and speed limits, each under its own key, and nothing else', async () => {
+    const env = makeEnv({ PROVIDER: 'geoapify' } as Partial<Env>);
+    fetchMock.mockImplementation(async () => new Response('down', { status: 503 }));
+    await worker.fetch(clientReq('/v1/route', { method: 'POST', body: ROUTE }), env);
+    await worker.fetch(clientReq('/v1/route', { method: 'POST', body: ROUTE }), env);
+    await worker.fetch(clientReq('/v1/speedlimit', { method: 'POST', body: TRACE }), env);
+    await worker.fetch(clientReq('/v1/search?text=x'), env);
+    await worker.fetch(clientReq('/v1/reverse?lat=37.7&lon=-122.4'), env);
+    const keys = env.RL_COSTLY.limit.mock.calls.map(([o]) => o.key);
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+    // Every request still counts against the general limit, under another key.
+    const general = env.RL.limit.mock.calls.map(([o]) => o.key);
+    expect(general).toHaveLength(5);
+    expect(general).not.toContain(keys[0]);
+    expect(general).not.toContain(keys[2]);
+  });
+
+  it('answers 429 when the costly limit says no, without calling upstream', async () => {
+    for (const [path, body] of [
+      ['/v1/route', ROUTE],
+      ['/v1/speedlimit', TRACE],
+    ] as const) {
+      const env = makeEnv({ PROVIDER: 'geoapify' } as Partial<Env>);
+      env.RL_COSTLY.limit.mockResolvedValueOnce({ success: false });
+      const res = await worker.fetch(req(path, { method: 'POST', body }), env);
+      expect(res.status, path).toBe(429);
+      expect(await res.json()).toEqual({ error: 'rate_limited' });
+      expect(res.headers.get('retry-after')).toBe('60');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed (503) when the costly limiter throws or is not bound', async () => {
+    const throwing = makeEnv();
+    throwing.RL_COSTLY.limit.mockRejectedValueOnce(new Error('limiter down'));
+    const unbound = makeEnv({ RL_COSTLY: undefined } as unknown as Partial<Env>);
+    for (const env of [throwing, unbound]) {
+      const res = await worker.fetch(req('/v1/route', { method: 'POST', body: ROUTE }), env);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'rate_limiter_unavailable' });
+    }
+    // Search does not need it.
+    expect((await worker.fetch(req('/v1/search?text=x'), unbound)).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

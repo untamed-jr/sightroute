@@ -34,6 +34,11 @@ import {
 
 /** Cells with any part this close to the point are read. */
 export const SEARCH_RADIUS_M = 25_000;
+/**
+ * Most index cells read for one query, nearest first. Inside the US a 25 km circle touches at most
+ * 8 cells (in Alaska); only far north, where a degree of longitude is short, would it touch more.
+ */
+export const MAX_CELLS_PER_QUERY = 9;
 /** Matches farther than this are dropped (a cell read can reach past the radius). */
 export const MAX_DISTANCE_M = 40_000;
 /** The first read of a cell: its header, and for most cells everything. */
@@ -467,7 +472,7 @@ export async function searchIndex(
 ): Promise<IndexHit[]> {
   const tokens = queryTokens(text);
   if (tokens.length === 0) return [];
-  const cells = cellsNear(lat, lon, SEARCH_RADIUS_M);
+  const cells = cellsNear(lat, lon, SEARCH_RADIUS_M).slice(0, MAX_CELLS_PER_QUERY);
   const texts = await Promise.all(
     cells.map((c) => searchCell(bucket, `${prefix}${c}.srp`, tokens, now)),
   );

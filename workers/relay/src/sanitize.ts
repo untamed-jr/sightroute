@@ -12,6 +12,15 @@ export const MAX_EXCLUDE_LOCATIONS = 50;
  * the relay takes no more than the app can send. Apps up to 0.3.0 always send 2.
  */
 export const MAX_LOCATIONS = 5;
+/**
+ * Longest route the relay asks for: the straight-line distance between neighbouring `locations`,
+ * added up. Geoapify charges a credit per 500 km, so without a cap one request between far-apart
+ * points (or zig-zagging between them) costs dozens of credits. 5,000 km is more than any drive
+ * within the contiguous US (Key West to the far corner of Washington is about 4,500 km in a
+ * straight line), so no real trip is refused; the cap only stops the zig-zag. Not 1,500 km: that
+ * would refuse ordinary long drives such as New York to Miami (about 1,750 km).
+ */
+export const MAX_TRIP_KM = 5_000;
 /** Search bias: 0.01° is about 1 km. */
 export const BIAS_DECIMALS = 2;
 /** Reverse geocoding: 0.0001° is about 11 m, enough to name the tapped place. */
@@ -26,6 +35,7 @@ export type InputErrorCode =
   | 'text_too_long'
   | 'too_many_exclusions'
   | 'invalid_category'
+  | 'trip_too_long'
   | 'body_too_large';
 
 export class InputError extends Error {
@@ -67,6 +77,17 @@ function readPoint(params: URLSearchParams): { lat: number; lon: number } | null
   if (lat === null && lon === null) return null;
   if (lat === null || lon === null) throw new InputError('invalid_coordinates');
   return { lat: parseCoord(lat, isLat), lon: parseCoord(lon, isLon) };
+}
+
+/**
+ * A required point inside the US ({@link US_BOXES}), for the searches around a point: category,
+ * place-name and business search. The app only searches in the US; a point elsewhere would spend
+ * provider credits (and, near the poles, many index reads) for nothing.
+ */
+function readUsPoint(params: URLSearchParams): { lat: number; lon: number } {
+  const point = readPoint(params);
+  if (!point || !inUs(point.lat, point.lon)) throw new InputError('invalid_coordinates');
+  return point;
 }
 
 function readText(params: URLSearchParams): string {
@@ -136,14 +157,13 @@ function isPlaceCategory(v: string | null): v is PlaceCategory {
 
 /**
  * Builds the category search query: `category`, one of {@link PLACE_CATEGORIES}, and the point to
- * search around, required and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
+ * search around, required, in the US and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
  * client parameter is dropped.
  */
 export function placesParams(params: URLSearchParams): URLSearchParams {
   const category = params.get('category');
   if (!isPlaceCategory(category)) throw new InputError('invalid_category');
-  const point = readPoint(params);
-  if (!point) throw new InputError('invalid_coordinates');
+  const point = readUsPoint(params);
   const out = new URLSearchParams();
   out.set('category', category);
   out.set('lat', String(roundTo(point.lat, BIAS_DECIMALS)));
@@ -155,13 +175,12 @@ export function placesParams(params: URLSearchParams): URLSearchParams {
 
 /**
  * Builds the place-name search query (`/v1/placename`): `text` as search takes it, and the point
- * to search around, required and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
+ * to search around, required, in the US and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
  * client parameter is dropped.
  */
 export function placeNameParams(params: URLSearchParams): URLSearchParams {
   const text = readText(params);
-  const point = readPoint(params);
-  if (!point) throw new InputError('invalid_coordinates');
+  const point = readUsPoint(params);
   const out = new URLSearchParams();
   out.set('text', text);
   out.set('lat', String(roundTo(point.lat, BIAS_DECIMALS)));
@@ -173,7 +192,7 @@ export function placeNameParams(params: URLSearchParams): URLSearchParams {
 
 /**
  * Builds the business search query (`/v1/business`): `text` as search takes it, the point to search
- * around, required and rounded to {@link BIAS_DECIMALS} like the search bias, `lang=es` when asked,
+ * around, required, in the US and rounded to {@link BIAS_DECIMALS} like the search bias, `lang=es` when asked,
  * and `fallback=1` when the app allows the fallback provider (TomTom) for this query. Any other
  * client parameter is dropped.
  */
@@ -289,8 +308,11 @@ function sanitizeCostingOptions(v: unknown): JsonObject | null {
   return Object.keys(auto).length > 0 ? { auto } : null;
 }
 
+/** A route location or avoid point: on Earth and inside the US ({@link US_BOXES}). */
 function sanitizeWaypoint(v: unknown): JsonObject {
-  if (!isObject(v) || !isLat(v.lat) || !isLon(v.lon)) throw new InputError('invalid_coordinates');
+  if (!isObject(v) || !isLat(v.lat) || !isLon(v.lon) || !inUs(v.lat, v.lon)) {
+    throw new InputError('invalid_coordinates');
+  }
   const out: JsonObject = {};
   for (const key of WAYPOINT_KEYS) {
     const value = v[key];
@@ -301,7 +323,8 @@ function sanitizeWaypoint(v: unknown): JsonObject {
 
 /**
  * Validates and minimises a Valhalla route body. Route endpoints keep full precision: they are the
- * trip itself, and rounding them would route to the wrong street.
+ * trip itself, and rounding them would route to the wrong street. Every location and avoid point
+ * must be in the US, and the locations together at most {@link MAX_TRIP_KM} apart.
  */
 export function sanitizeRouteBody(text: string): JsonObject {
   let parsed: unknown;
@@ -331,7 +354,13 @@ export function sanitizeRouteBody(text: string): JsonObject {
   if (directions) out.directions_options = directions;
   const costing = sanitizeCostingOptions(parsed.costing_options);
   if (costing) out.costing_options = costing;
-  out.locations = locations.map(sanitizeWaypoint);
+  const waypoints = locations.map(sanitizeWaypoint);
+  out.locations = waypoints;
+  // sanitizeWaypoint checked that every lat and lon is a number.
+  const points = waypoints.map((w) => ({ lat: Number(w.lat), lon: Number(w.lon) }));
+  let tripMeters = 0;
+  for (let i = 1; i < points.length; i++) tripMeters += metersBetween(points[i - 1]!, points[i]!);
+  if (tripMeters > MAX_TRIP_KM * 1000) throw new InputError('trip_too_long');
   if (Array.isArray(exclude)) out.exclude_locations = exclude.map(sanitizeWaypoint);
   // Sightroute's own flag (not Valhalla's): ask for speed limits. Only a literal true passes.
   if (parsed.speed_limits === true) out.speed_limits = true;

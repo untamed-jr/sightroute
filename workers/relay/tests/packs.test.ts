@@ -38,6 +38,7 @@ function makeEnv(packs?: ReturnType<typeof fakeBucket>, limited = false): Env {
     UPSTREAM_API_KEY: 'k',
     APP_TOKEN: TOKEN,
     RL: { limit: vi.fn(async () => ({ success: !limited })) },
+    RL_COSTLY: { limit: async () => ({ success: true }) },
     ...(packs ? { PACKS: packs as unknown as R2Bucket } : {}),
   } as unknown as Env;
 }

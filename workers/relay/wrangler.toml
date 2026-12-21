@@ -35,7 +35,8 @@ head_sampling_rate = 0
 
 # --- Upstream -----------------------------------------------------------------------------------
 # Secrets (never in this file): UPSTREAM_API_KEY, APP_TOKEN, and optionally LOCATIONIQ_API_KEY and
-# ORS_API_KEY (the busy-time backups, see README.md). Set with `wrangler secret put`.
+# ORS_API_KEY (the busy-time backups, see README.md) and DIAG_TOKEN (the smoke test's diagnostics,
+# see README.md). Set with `wrangler secret put`.
 [vars]
 # "geoapify": translate to and from Geoapify's Routing and Geocoding APIs (the key goes in as
 # `apiKey`). "valhalla": pass requests through to a Valhalla/Pelias server, e.g. self-hosted.
@@ -74,6 +75,20 @@ namespace_id = "7001"
 
 [ratelimits.simple]
 limit = 180
+period = 60
+
+# A tighter limit, per client and per kind, for requests that spend provider credits on every call:
+# routes (`route`), speed-limit lookups (`speedlimit`) and the TomTom business fallback
+# (`fallback`, counted only when TomTom would be asked). Each kind has its own 60 a minute, so a
+# burst of route plans never blocks speed limits. One Privacy route plan is up to about 7 route
+# calls, so 60 still lets one phone (or a few behind one carrier IP) plan several times a minute;
+# the app asks for a speed limit at most 3 times a minute. A missing binding answers 503.
+[[ratelimits]]
+name = "RL_COSTLY"
+namespace_id = "7002"
+
+[ratelimits.simple]
+limit = 60
 period = 60
 
 # --- Speed-limit packs --------------------------------------------------------------------------
