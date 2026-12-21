@@ -1,5 +1,6 @@
 import { CAMERA_TYPES, type CameraType, type Units } from '@sightroute/core';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Linking, Text } from 'react-native';
 import { LiveActivityModule } from '../../modules/live-activity';
 import {
@@ -21,6 +22,8 @@ import { liveActivityStrings } from '../i18n/liveActivity';
 import { notificationStrings } from '../i18n/notifications';
 import { mapStrings } from '../i18n/map';
 import { isLiveActivitySupported } from '../liveActivity/session';
+import { SCREENSHOT_MODE } from '../screenshot/mode';
+import { takeScreenshotRequest } from '../screenshot/requests';
 import { useCameraDataStatus } from '../state/cameraData';
 import { usePlaces } from '../state/places';
 import {
@@ -45,6 +48,8 @@ export default function SettingsScreen() {
   // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
   useLanguage();
   const { colors, typography } = useTheme();
+  // App Store screenshots only (src/screenshot): the privacy shot opens on "Your data".
+  const [atEnd] = useState(() => SCREENSHOT_MODE && takeScreenshotRequest('settingsAtEnd'));
   const s = strings.settings;
   const a = accessibilityStrings.settings;
   const settings = useSettings();
@@ -107,7 +112,7 @@ export default function SettingsScreen() {
   const distanceLabels = s.alertDistanceOptions[settings.units];
 
   return (
-    <Screen title={s.title} onBack={goBack} testID="settings">
+    <Screen title={s.title} onBack={goBack} testID="settings" startAtEnd={atEnd}>
       <Card title={s.sections.alerts} flush>
         <Toggle
           label={s.alertSound}
