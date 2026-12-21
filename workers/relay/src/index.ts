@@ -7,7 +7,9 @@
  *
  * The app always speaks Valhalla (routes) and Pelias (search). With `PROVIDER = "geoapify"` the
  * relay translates to and from Geoapify (`geoapify.ts`); with `"valhalla"` it passes requests
- * through to a Valhalla/Pelias server.
+ * through to a Valhalla/Pelias server. In Geoapify mode, when Geoapify is out of credits or down,
+ * search falls over to LocationIQ and routing to openrouteservice, if their keys are set
+ * (`failover.ts`).
  *
  * This is the Worker entry module: workerd treats every runtime export here as an entrypoint, so
  * export only the default handler (and types).
@@ -27,6 +29,16 @@ import {
   geoapifyRouteUrl,
 } from './geoapify';
 import { CACHE_HEADER, cacheKeyUrl, withCache, type CachedEndpoint } from './cache';
+import {
+  NO_BACKUP,
+  takeLocationiq,
+  takeOrs,
+  withFailover,
+  type Backup,
+  type BackupConfig,
+} from './failover';
+import { callLocationiq, locationiqGeocodeUrl, locationiqPlaceNameUrl } from './locationiq';
+import { callOrs } from './ors';
 import { checkRateLimit } from './ratelimit';
 import {
   forwardGeocodeParams,
@@ -49,7 +61,7 @@ import {
   type UpstreamResult,
 } from './upstream';
 
-export interface Env extends UpstreamConfig {
+export interface Env extends UpstreamConfig, BackupConfig {
   /** Shared token the app sends in `X-Sightroute-Client`. Secret. */
   APP_TOKEN: string;
   /** Workers Rate Limiting binding: 180 requests per 60 s per client (see wrangler.toml). */
@@ -146,14 +158,39 @@ async function cachedSearch(
   return fromUpstream(result, result.kind === 'ok' ? { [CACHE_HEADER]: cache } : undefined);
 }
 
+/** Search backup: LocationIQ at `url`, within its rate limits, or null without its key. */
+function locationiqBackup(env: Env, url: (key: string) => URL): Backup | null {
+  const key = env.LOCATIONIQ_API_KEY;
+  if (!key) return null;
+  return async (timeoutMs) =>
+    takeLocationiq() ? callLocationiq(url(key), timeoutMs) : { kind: 'unavailable' };
+}
+
+/**
+ * For Geoapify endpoints with no backup (category search, speed limits): while Geoapify rests
+ * after a failure, answer "busy" without calling it. Only when a backup key is set, since only
+ * then does the relay remember failures at all.
+ */
+function noBackup(env: Env): Backup | null {
+  return env.LOCATIONIQ_API_KEY || env.ORS_API_KEY ? NO_BACKUP : null;
+}
+
 async function handleRoute(request: Request, env: Env): Promise<Response> {
   const body = sanitizeRouteBody(await readBodyText(request));
   switch (provider(env)) {
     case 'geoapify': {
       const { url } = geoapifyRouteUrl(env, body);
       const id = typeof body.id === 'string' ? body.id : undefined;
-      const result = await callUpstream(url, undefined, geoapifyRouteErrorCode);
-      return fromUpstream(translated(result, (text) => geoapifyRouteToValhalla(text, id)));
+      const key = env.ORS_API_KEY;
+      const backup: Backup | null = key
+        ? async (timeoutMs) =>
+            takeOrs() ? callOrs(key, body, id, timeoutMs) : { kind: 'unavailable' }
+        : null;
+      const result = await withFailover(async () => {
+        const r = await callUpstream(url, undefined, geoapifyRouteErrorCode);
+        return translated(r, (text) => geoapifyRouteToValhalla(text, id));
+      }, backup);
+      return fromUpstream(result);
     }
     case 'valhalla': {
       // Sightroute's speed-limit flag is not a Valhalla option.
@@ -172,10 +209,14 @@ function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
       endpoint === 'reverse' ? reverseGeocodeParams(query) : forwardGeocodeParams(query);
     switch (provider(env)) {
       case 'geoapify': {
-        const load = async (): Promise<UpstreamResult> =>
-          translated(
-            await callUpstream(geoapifyGeocodeUrl(env, endpoint, params)),
-            geoapifyGeocodeToPelias,
+        const load = (): Promise<UpstreamResult> =>
+          withFailover(
+            async () =>
+              translated(
+                await callUpstream(geoapifyGeocodeUrl(env, endpoint, params)),
+                geoapifyGeocodeToPelias,
+              ),
+            locationiqBackup(env, (key) => locationiqGeocodeUrl(key, endpoint, params)),
           );
         // Reverse points (about 11 m) are rarely shared, so they are never cached.
         if (endpoint === 'reverse') return fromUpstream(await load());
@@ -192,6 +233,7 @@ function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
 /**
  * Category search near a point (the search screen's quick chips). Geoapify only: Pelias has no
  * category search the passthrough could use, so `valhalla` mode answers 502 without calling out.
+ * There is no backup: while Geoapify is out it answers 502 too (`noBackup`).
  */
 async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const params = placesParams(new URL(request.url).searchParams);
@@ -201,9 +243,13 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
     request,
     'places',
     params,
-    async () =>
-      translated(await callUpstream(geoapifyPlacesUrl(env, params)), (body) =>
-        geoapifyPlacesToPelias(body, category),
+    () =>
+      withFailover(
+        async () =>
+          translated(await callUpstream(geoapifyPlacesUrl(env, params)), (body) =>
+            geoapifyPlacesToPelias(body, category),
+          ),
+        noBackup(env),
       ),
     ctx,
   );
@@ -211,7 +257,8 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
 
 /**
  * Places whose name matches the text near a point (Geoapify Places `name` filter, 1 credit). The
- * app asks only when a search found no businesses. Geoapify only, like category search.
+ * app asks only when a search found no businesses. Geoapify only, like category search; while
+ * Geoapify is out, a LocationIQ search bounded to the same area stands in.
  */
 async function handlePlaceName(
   request: Request,
@@ -224,24 +271,33 @@ async function handlePlaceName(
     request,
     'placename',
     params,
-    async () =>
-      translated(await callUpstream(geoapifyPlaceNameUrl(env, params)), geoapifyPlaceNameToPelias),
+    () =>
+      withFailover(
+        async () =>
+          translated(
+            await callUpstream(geoapifyPlaceNameUrl(env, params)),
+            geoapifyPlaceNameToPelias,
+          ),
+        locationiqBackup(env, (key) => locationiqPlaceNameUrl(key, params)),
+      ),
     ctx,
   );
 }
 
 /**
  * The posted limit on the road the driver is on, from a short trace of recent fixes (Geoapify
- * Map Matching, 1 credit). Geoapify only: `valhalla` mode answers 502 without calling out.
+ * Map Matching, 1 credit). Geoapify only: `valhalla` mode answers 502 without calling out, and
+ * there is no backup, so while Geoapify is out the app gets no limit (502), as before.
  */
 async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   const { url, body } = geoapifyMapMatchingRequest(env, trace);
-  const result = await callUpstream(url, body);
-  return fromUpstream(
-    translated(result, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1)),
-  );
+  const result = await withFailover(async () => {
+    const r = await callUpstream(url, body);
+    return translated(r, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1));
+  }, noBackup(env));
+  return fromUpstream(result);
 }
 
 async function handleRequest(

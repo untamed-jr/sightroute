@@ -1,0 +1,66 @@
+[
+  {
+    "place_id": "321978604508",
+    "osm_id": "34633854",
+    "osm_type": "way",
+    "licence": "https://locationiq.com/attribution",
+    "lat": "40.7484284",
+    "lon": "-73.9856546198733",
+    "boundingbox": ["40.7479226", "40.7489422", "-73.9864855", "-73.9848259"],
+    "class": "tourism",
+    "type": "attraction",
+    "display_name": "Empire State Building, 350, 5th Avenue, Korea Town, Midtown South, Manhattan, Manhattan Community Board 5, New York County, New York City, New York, 10001, United States of America",
+    "display_place": "Empire State Building",
+    "display_address": "350, 5th Avenue, Midtown South, New York City, New York, 10001, USA",
+    "address": {
+      "name": "Empire State Building",
+      "house_number": "350",
+      "road": "5th Avenue",
+      "suburb": "Midtown South",
+      "city": "New York City",
+      "state": "New York",
+      "postcode": "10001",
+      "country": "United States of America",
+      "country_code": "us"
+    }
+  },
+  {
+    "place_id": "321978604509",
+    "osm_id": "175905",
+    "osm_type": "relation",
+    "licence": "https://locationiq.com/attribution",
+    "lat": "40.7127281",
+    "lon": "-74.0060152",
+    "boundingbox": ["40.476578", "40.91763", "-74.258843", "-73.700233"],
+    "class": "place",
+    "type": "city",
+    "display_name": "New York City, New York, United States of America",
+    "display_place": "New York City",
+    "display_address": "New York, USA",
+    "address": {
+      "name": "New York City",
+      "state": "New York",
+      "country": "United States of America",
+      "country_code": "us"
+    }
+  },
+  {
+    "place_id": "321978604510",
+    "osm_id": "7068811",
+    "osm_type": "relation",
+    "licence": "https://locationiq.com/attribution",
+    "lat": "43.6534817",
+    "lon": "-79.3839347",
+    "class": "place",
+    "type": "city",
+    "display_name": "Toronto, Ontario, Canada",
+    "display_place": "Toronto",
+    "display_address": "Ontario, Canada",
+    "address": {
+      "name": "Toronto",
+      "state": "Ontario",
+      "country": "Canada",
+      "country_code": "ca"
+    }
+  }
+]

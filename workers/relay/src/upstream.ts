@@ -39,10 +39,43 @@ export function provider(cfg: UpstreamConfig): Provider | null {
 
 export type GeocodeEndpoint = 'autocomplete' | 'search' | 'reverse';
 
+/**
+ * Why an upstream call failed, read from the HTTP status (and, for 429, the wording of the body,
+ * which never leaves the relay). `failover.ts` uses it to decide how long to stop asking Geoapify:
+ * - `quota`: the key is refused or out of credits (401, 402, 403, or a 429 that says so);
+ * - `rate`: a plain 429, most likely a per-second burst limit;
+ * - `error`: a network error, a timeout, a redirect, a 404 or a 5xx.
+ * Absent when the call itself worked but its answer could not be translated.
+ */
+export type UpstreamFailure = 'quota' | 'rate' | 'error';
+
 export type UpstreamResult =
-  { kind: 'ok'; body: string } | { kind: 'rejected'; code?: number } | { kind: 'unavailable' };
+  | { kind: 'ok'; body: string }
+  | { kind: 'rejected'; code?: number }
+  | { kind: 'unavailable'; failure?: UpstreamFailure };
 
 export const UPSTREAM_TIMEOUT_MS = 10_000;
+
+/**
+ * Error bodies are read only this far (never passed on). Generous, since a 400 body may echo a
+ * long routing URL and still has to parse as JSON for its no-route code.
+ */
+export const MAX_ERROR_BODY_BYTES = 64 * 1024;
+
+/** Extra request settings for the backup providers. Geoapify calls never set them. */
+export interface RequestOptions {
+  /** Added to the fresh request headers, e.g. openrouteservice's `Authorization` key. */
+  headers?: Record<string, string>;
+  /** Defaults to {@link UPSTREAM_TIMEOUT_MS}. */
+  timeoutMs?: number;
+}
+
+/**
+ * A raw upstream answer: the status and body text (an error body cut at
+ * {@link MAX_ERROR_BODY_BYTES}), or `failed` when there was no HTTP answer at all.
+ */
+export type RawUpstreamResponse =
+  { kind: 'response'; status: number; text: string } | { kind: 'failed' };
 
 function trimSlash(url: string): string {
   return url.replace(/\/+$/, '');
@@ -80,11 +113,91 @@ export const valhallaErrorCode: ErrorCodeReader = (json) => {
   return undefined;
 };
 
-async function readErrorCode(res: Response, read: ErrorCodeReader): Promise<number | undefined> {
+/** Reads at most `limit` bytes of a body as text, then cancels the rest. */
+async function readLimited(res: Response, limit: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
   try {
-    return read(await res.json());
+    while (size < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.byteLength;
+    }
   } catch {
-    // Not JSON: no code to report.
+    return '';
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const bytes = new Uint8Array(Math.min(size, limit));
+  let offset = 0;
+  for (const chunk of chunks) {
+    const part = chunk.subarray(0, bytes.length - offset);
+    bytes.set(part, offset);
+    offset += part.byteLength;
+    if (offset >= bytes.length) break;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Sends one upstream request, built from scratch: a fresh URL, `accept` (plus `content-type` with
+ * a body, and any `options.headers`), no cookies or credentials, redirects not followed, and a
+ * timeout. Returns the status and body text, or `failed` without an HTTP answer.
+ */
+export async function requestUpstream(
+  url: URL,
+  body?: string,
+  options: RequestOptions = {},
+): Promise<RawUpstreamResponse> {
+  const headers = new Headers({ accept: 'application/json' });
+  if (body !== undefined) headers.set('content-type', 'application/json');
+  for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
+
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      ...(body === undefined ? {} : { body }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(options.timeoutMs ?? UPSTREAM_TIMEOUT_MS),
+    });
+  } catch {
+    return { kind: 'failed' };
+  }
+
+  if (res.status >= 200 && res.status < 300) {
+    try {
+      return { kind: 'response', status: res.status, text: await res.text() };
+    } catch {
+      return { kind: 'failed' };
+    }
+  }
+  return {
+    kind: 'response',
+    status: res.status,
+    text: await readLimited(res, MAX_ERROR_BODY_BYTES),
+  };
+}
+
+/** Wording of an answer that says the account is out of credits or over a daily quota. */
+const QUOTA_WORDING =
+  /quota|credit|daily|per day|\bday\b|exhaust|exceeded your|plan limit|payment/i;
+
+/** Classifies a failed status (see {@link UpstreamFailure}); `text` is the cut error body. */
+export function upstreamFailure(status: number, text: string): UpstreamFailure {
+  if (status === 401 || status === 402 || status === 403) return 'quota';
+  if (status === 429) return QUOTA_WORDING.test(text) ? 'quota' : 'rate';
+  return 'error';
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
     return undefined;
   }
 }
@@ -97,40 +210,22 @@ async function readErrorCode(res: Response, read: ErrorCodeReader): Promise<numb
  * - 400 or 422 (bad input or no route): `rejected`, with the code `readCode` finds in the body
  *   (by default Valhalla's `error_code`). Only that number leaves this function, never the body.
  * - Anything else, including network errors, timeouts, redirects, 401/403/429 (our key or quota)
- *   404 (a misconfigured upstream URL) and 5xx: `unavailable`.
+ *   404 (a misconfigured upstream URL) and 5xx: `unavailable`, with the {@link UpstreamFailure}
+ *   that `failover.ts` reads.
  */
 export async function callUpstream(
   url: URL,
   body?: string,
   readCode: ErrorCodeReader = valhallaErrorCode,
+  options?: RequestOptions,
 ): Promise<UpstreamResult> {
-  const headers = new Headers({ accept: 'application/json' });
-  if (body !== undefined) headers.set('content-type', 'application/json');
-
-  let res: Response;
-  try {
-    res = await fetch(url.toString(), {
-      method: body === undefined ? 'GET' : 'POST',
-      headers,
-      ...(body === undefined ? {} : { body }),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-  } catch {
-    return { kind: 'unavailable' };
-  }
-
-  if (res.status >= 200 && res.status < 300) {
-    try {
-      return { kind: 'ok', body: await res.text() };
-    } catch {
-      return { kind: 'unavailable' };
-    }
-  }
-  if (res.status === 400 || res.status === 422) {
-    const code = await readErrorCode(res, readCode);
+  const raw = await requestUpstream(url, body, options);
+  if (raw.kind === 'failed') return { kind: 'unavailable', failure: 'error' };
+  if (raw.status >= 200 && raw.status < 300) return { kind: 'ok', body: raw.text };
+  if (raw.status === 400 || raw.status === 422) {
+    const json = parseJson(raw.text);
+    const code = json === undefined ? undefined : readCode(json);
     return code === undefined ? { kind: 'rejected' } : { kind: 'rejected', code };
   }
-  await res.body?.cancel();
-  return { kind: 'unavailable' };
+  return { kind: 'unavailable', failure: upstreamFailure(raw.status, raw.text) };
 }
