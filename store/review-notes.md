@@ -20,7 +20,9 @@ Location: the app asks for "While Using the App" only and never for "Always". UI
 - "location": during a trip the user starts (turn-by-turn navigation, or Drive mode, which gives camera alerts without a route), location updates keep coming when the screen is locked or another app is in front, so guidance and camera alerts keep working. The user starts the session with a tap while the app is open. iOS shows its blue location indicator for the whole session. Updates stop when the user taps End, on arrival, or when the trip screen closes. Nothing is recorded or stored.
 - "audio": plays the short alert chime and spoken guidance while the screen is off or the app is in the background during a trip. The app never records audio.
 
-Privacy: no analytics, ads, tracking or third-party SDKs that collect data. Camera alerts are computed on the device. Only the points of a requested route (start, destination and any stops), the text of a search and, for a nearby-places search, the location rounded to about 1 km are sent, through our own no-log relay, to the routing and search provider. Map tiles are loaded from OpenFreeMap.
+Privacy: no analytics, ads, tracking or third-party SDKs that collect data. Camera alerts are computed on the device. Only the points of a requested route (start, destination and any stops), the text of a search, the location rounded to about 1 km for nearby and business results and, when the speed limit sign is shown without a route, the last few positions are sent, through our own no-log relay, to the routing and search services. Map tiles are loaded from OpenFreeMap.
+
+Also in this build: CarPlay navigation (map, search, route preview, turn-by-turn with camera warnings), a Live Activity for the running trip, Siri/Shortcuts actions, and Home and Lock Screen widgets showing a camera count. The app is in English and Spanish.
 
 How to test (any US location; in the Simulator use Features > Location > Freeway Drive or a custom location in a US city):
 1. Finish the three onboarding cards and allow location While Using.
