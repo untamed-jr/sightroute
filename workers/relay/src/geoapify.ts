@@ -8,8 +8,9 @@
  * into a Geoapify routing GET, and Geoapify's answers back into the shapes
  * `parseValhallaResponse` and `parsePeliasFeatures` in `@sightroute/core` read.
  *
- * Everything sent upstream is rebuilt here from values `sanitize.ts` already checked. Nothing in
- * an upstream error body (which can echo the request URL, and with it the key) is passed on.
+ * Everything sent upstream is rebuilt here from values `sanitize.ts` already checked. An upstream
+ * error body (which can echo the request URL, and with it the key) is never passed on; a route or
+ * speed-limit failure carries only its sanitized message (`upstreamFailureDetail`).
  */
 
 import { encodePolyline, type Point } from './polyline';
@@ -526,10 +527,12 @@ export function geoapifyRouteToValhalla(text: string, id?: string): UpstreamResu
 }
 
 /**
- * Geoapify documents no error body for "no route". Its 400 body is
- * `{statusCode, error, message}`; a message that says no route or path was found becomes
- * {@link NO_ROUTE_CODE}, and a Valhalla `error_code` passed through is kept. Anything else stays
- * without a code (the app treats that as no route too). The message itself is never passed on.
+ * Geoapify's 400 body is `{statusCode, error, message}`, with Valhalla's wording for routing
+ * failures ("No path could be found for input", "No suitable edges near location"; its how-to on
+ * unreachable waypoints). A message that says no route, path or road was found becomes
+ * {@link NO_ROUTE_CODE}, and a Valhalla `error_code` passed through is kept. Anything else (input
+ * errors, distance limits) stays without a code (the app treats that as no route too). Only the
+ * sanitized `detail` of `/v1/route` carries the message out.
  */
 export function geoapifyRouteErrorCode(json: unknown): number | undefined {
   if (!isObject(json)) return undefined;
@@ -540,7 +543,7 @@ export function geoapifyRouteErrorCode(json: unknown): number | undefined {
 }
 
 const NO_ROUTE_PATTERN =
-  /\bno\s+(?:\w+\s+)?(?:route|path)\b|\b(?:find|found|build|calculate)\s+(?:a\s+|any\s+)?(?:route|path)\b|\b(?:route|path)\s+(?:\w+\s+){0,3}not\s+(?:be\s+)?found\b|\bunreachable\b/i;
+  /\bno\s+(?:\w+\s+)?(?:route|path)\b|\b(?:find|found|build|calculate)\s+(?:a\s+|any\s+)?(?:route|path)\b|\b(?:route|path)\s+(?:\w+\s+){0,3}not\s+(?:be\s+)?found\b|\bunreachable\b|\bno\s+suitable\s+edges\b|\bunconnected\s+regions\b/i;
 
 // --- Geocoding ----------------------------------------------------------------------------------
 

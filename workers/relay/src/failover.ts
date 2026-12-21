@@ -132,21 +132,24 @@ export const NO_BACKUP: Backup = async () => ({ kind: 'unavailable' });
  * Geoapify every time, its failure passed on, nothing remembered. A rejection (bad input or no
  * route) is an answer, never a reason to fail over.
  *
- * `quotaOnly`: remember only a quota answer. For the endpoints with no backup (category search,
- * speed limits), so that one of their 5xx or timeouts does not push routing and search onto the
- * backups for a minute.
+ * `remember`: which of this call's failures rest Geoapify. `'quota'` for category search, which has
+ * no backup, so one of its 5xx or timeouts does not push routing and search onto the backups for a
+ * minute. `'none'` for speed limits: map matching can refuse or limit on its own while routing and
+ * search still work. Either way, a rest already running is honoured.
  */
 export async function withFailover(
   primary: () => Promise<UpstreamResult>,
   backup: Backup | null,
-  { quotaOnly = false }: { quotaOnly?: boolean } = {},
+  { remember = 'all' }: { remember?: 'all' | 'quota' | 'none' } = {},
 ): Promise<UpstreamResult> {
   if (!backup) return primary();
   if (geoapifyResting()) return backup(UPSTREAM_TIMEOUT_MS);
   const started = Date.now();
   const result = await primary();
   if (result.kind !== 'unavailable') return result;
-  if (!quotaOnly || result.failure === 'quota') noteGeoapifyFailure(result.failure);
+  if (remember === 'all' || (remember === 'quota' && result.failure === 'quota')) {
+    noteGeoapifyFailure(result.failure);
+  }
   const left = REQUEST_BUDGET_MS - (Date.now() - started);
   return backup(Math.min(UPSTREAM_TIMEOUT_MS, Math.max(MIN_BACKUP_TIMEOUT_MS, left)));
 }

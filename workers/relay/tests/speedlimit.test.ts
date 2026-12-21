@@ -11,7 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePolyline } from '../../../packages/core/src/index';
-import { resetFailoverState } from '../src/failover';
+import { noteGeoapifyFailure, resetFailoverState } from '../src/failover';
 import {
   MAX_MATCH_DISTANCE_METERS,
   TRACE_EPOCH,
@@ -464,14 +464,11 @@ describe('speed limit failure detail', () => {
 
   it('says so when Geoapify was resting after an earlier quota answer and was not asked', async () => {
     const env = makeEnv({ LOCATIONIQ_API_KEY: 'liq' } as Partial<Env>);
-    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Quota exceeded' }, 429));
-    const first = await detailOf(env);
-    expect(first.body.detail).toBe('geoapify HTTP 429: Quota exceeded');
-    const calls = fetchMock.mock.calls.length;
-    const second = await detailOf(env);
-    expect(second.status).toBe(502);
-    expect(second.body.detail).toBe('geoapify resting after an earlier failure, not asked');
-    expect(fetchMock.mock.calls.length).toBe(calls);
+    noteGeoapifyFailure('quota');
+    const { status, body } = await detailOf(env);
+    expect(status).toBe(502);
+    expect(body.detail).toBe('geoapify resting after an earlier failure, not asked');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('leaves successful answers and rejections without a detail', async () => {

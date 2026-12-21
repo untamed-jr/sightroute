@@ -136,17 +136,18 @@ function tokenMatches(given: string | null, expected: string | undefined): boole
   return diff === 0;
 }
 
-function fromUpstream(result: UpstreamResult, extra?: Record<string, string>): Response {
+/** `detail` is added to a rejection only (`upstreamFailureDetail`). */
+function fromUpstream(
+  result: UpstreamResult,
+  extra?: Record<string, string>,
+  detail?: string,
+): Response {
   switch (result.kind) {
     case 'ok':
       return json(result.body, 200, extra);
     case 'rejected':
-      return json(
-        result.code === undefined
-          ? { error: 'upstream_rejected' }
-          : { error: 'upstream_rejected', code: result.code },
-        400,
-      );
+      // `JSON.stringify` leaves out an undefined `code` or `detail`.
+      return json({ error: 'upstream_rejected', code: result.code, detail }, 400);
     case 'unavailable':
       return errorResponse('upstream_unavailable', 502);
   }
@@ -203,11 +204,17 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       const backup: Backup | null = key
         ? (timeoutMs) => callOrs(key, body, id, timeoutMs, takeOrs)
         : null;
+      // Geoapify's reason for a 400, for the smoke test. A rejection never fails over, so it is
+      // only ever Geoapify's.
+      let detail: string | undefined;
       const result = await withFailover(async () => {
-        const r = await callUpstream(url, undefined, geoapifyRouteErrorCode);
+        const raw = await requestUpstream(url);
+        const r = classifyUpstream(raw, geoapifyRouteErrorCode);
+        if (r.kind === 'rejected')
+          detail = upstreamFailureDetail('geoapify', raw, env.UPSTREAM_API_KEY);
         return translated(r, (text) => geoapifyRouteToValhalla(text, id));
       }, backup);
-      return fromUpstream(result);
+      return fromUpstream(result, undefined, detail);
     }
     case 'valhalla': {
       // Sightroute's speed-limit flag is not a Valhalla option.
@@ -267,7 +274,7 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
             geoapifyPlacesToPelias(body, category),
           ),
         noBackup(env),
-        { quotaOnly: true },
+        { remember: 'quota' },
       ),
     ctx,
   );
@@ -344,7 +351,7 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
       return t;
     },
     noBackup(env),
-    { quotaOnly: true },
+    { remember: 'none' },
   );
   if (result.kind === 'unavailable') return json({ error: 'upstream_unavailable', detail }, 502);
   return fromUpstream(result);
