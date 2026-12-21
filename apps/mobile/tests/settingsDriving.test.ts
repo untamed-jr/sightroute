@@ -37,3 +37,19 @@ describe('driving settings', () => {
     ).toEqual({});
   });
 });
+
+describe('offline speed-limit settings', () => {
+  it('download the packs automatically, on Wi-Fi only, by default', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({
+      speedLimitPacksAuto: true,
+      speedLimitPacksWifiOnly: true,
+    });
+  });
+
+  it('keep stored booleans and drop anything else', () => {
+    expect(
+      sanitizeSettings({ speedLimitPacksAuto: false, speedLimitPacksWifiOnly: false }),
+    ).toEqual({ speedLimitPacksAuto: false, speedLimitPacksWifiOnly: false });
+    expect(sanitizeSettings({ speedLimitPacksAuto: 'no', speedLimitPacksWifiOnly: 0 })).toEqual({});
+  });
+});

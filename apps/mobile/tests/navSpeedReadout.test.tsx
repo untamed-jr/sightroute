@@ -42,7 +42,12 @@ const settings = {
 
 describe('speedReadout', () => {
   it('shows the limit where the driver is and their speed, in mph', () => {
-    expect(speedReadout(nav(30), settings)).toEqual({ limit: 35, speed: 30, over: false });
+    expect(speedReadout(nav(30), settings)).toEqual({
+      limit: 35,
+      speed: 30,
+      over: false,
+      source: 'route',
+    });
   });
 
   it('is over only by the threshold, comparing the displayed numbers', () => {
@@ -73,6 +78,7 @@ describe('speedReadout', () => {
       limit: 35,
       speed: null,
       over: false,
+      source: 'route',
     });
     expect(speedReadout(nav(30, { weakSignal: true }), settings).speed).toBeNull();
   });
@@ -89,6 +95,7 @@ describe('speedReadout', () => {
       limit: 45,
       speed: 30,
       over: false,
+      source: 'live',
     });
     expect(speedReadout(nav(51, { mode: 'drive' }), settings, LIVE).over).toBe(true);
     expect(speedReadout(nav(30, { mode: 'drive' }), settings, null)).toEqual({
@@ -96,6 +103,14 @@ describe('speedReadout', () => {
       speed: 30,
       over: false,
     });
+  });
+
+  it('marks where the limit came from: the route, a pack or the live lookup', () => {
+    const drive = nav(30, { mode: 'drive' });
+    expect(speedReadout(drive, settings, { ...LIVE, source: 'pack' }).source).toBe('pack');
+    expect(speedReadout(drive, settings, { ...LIVE, source: 'live' }).source).toBe('live');
+    expect(speedReadout(nav(30), settings, { ...LIVE, source: 'pack' }).source).toBe('route');
+    expect(speedReadout(drive, settings, null).source).toBeUndefined();
   });
 
   it('off route or rerouting, shows the live limit until the new route is followed', () => {

@@ -387,3 +387,8 @@ export function getRelayClient(): RelayClient {
   shared ??= createRelayClient(extraString('relayUrl'), extraString('relayToken'), getLanguage);
   return shared;
 }
+
+/** The relay's base URL (no trailing slash) and app token, for requests outside the client. */
+export function relayConfig(): { url: string; token: string } {
+  return { url: extraString('relayUrl').replace(/\/+$/, ''), token: extraString('relayToken') };
+}

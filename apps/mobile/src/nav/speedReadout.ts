@@ -9,6 +9,7 @@ import {
   type Units,
 } from '@sightroute/core';
 
+import type { LimitSource, SourcedLimit } from '../speedLimits/speedLimitFeed';
 import type { LiveLimit } from './liveSpeedLimit';
 import type { NavSnapshot } from './navigationSession';
 
@@ -20,6 +21,11 @@ export interface SpeedReadout {
   speed: number | null;
   /** Over the limit by at least the threshold, by the numbers on screen. */
   over: boolean;
+  /**
+   * Where the limit came from, when there is one: the route, a speed-limit pack on the phone or
+   * the live lookup. Internal (tests); the sign looks the same whatever the source.
+   */
+  source?: LimitSource;
 }
 
 export const NO_SPEED_READOUT: SpeedReadout = Object.freeze({
@@ -45,8 +51,9 @@ function needsLiveLimit(nav: ReadoutNav): boolean {
 }
 
 /**
- * Whether the live speed limit (`liveSpeedLimit.ts`, from recent positions through the relay) is
- * wanted now: the sign is on, the trip is running, and there is no route to read the limit from.
+ * Whether the limit for the road the driver is on (`useSpeedLimit`: a speed-limit pack on the
+ * phone, else the live lookup through the relay) is wanted now: the sign is on, the trip is
+ * running, and there is no route to read the limit from.
  */
 export function liveSpeedLimitWanted(
   nav: ReadoutNav & Pick<NavSnapshot, 'status'>,
@@ -58,30 +65,40 @@ export function liveSpeedLimitWanted(
 /**
  * The speed readout for a trip snapshot. On the route, the limit is the route's known limit for
  * the segment the driver is snapped to. In Drive mode, and off route or rerouting, it is `live`:
- * the limit for the road the driver is on, from `liveSpeedLimit.ts`. With no data there is no
- * limit, never a guess. The speed is shown only from a valid GPS speed on a usable fix.
+ * the limit for the road the driver is on, from a speed-limit pack or the live lookup
+ * (`useSpeedLimit`). With no data there is no limit, never a guess. The speed is shown only from
+ * a valid GPS speed on a usable fix.
  */
 export function speedReadout(
   nav: ReadoutNav,
   settings: SpeedReadoutSettings,
-  live: LiveLimit | null = null,
+  live: SourcedLimit | LiveLimit | null = null,
 ): SpeedReadout {
   if (!settings.showSpeedLimit) return NO_SPEED_READOUT;
   const rawSpeed = nav.weakSignal ? undefined : nav.fix?.speed;
   const speed = isValidSpeed(rawSpeed) ? displaySpeed(rawSpeed, settings.units) : null;
   let limit: number | null = null;
+  let source: LimitSource | undefined;
   if (needsLiveLimit(nav)) {
-    limit = live
-      ? displaySpeedLimit({ ...live, beginShapeIndex: 0, endShapeIndex: 1 }, settings.units)
-      : null;
+    if (live) {
+      const { value, unit } = live;
+      limit = displaySpeedLimit(
+        { value, unit, beginShapeIndex: 0, endShapeIndex: 1 },
+        settings.units,
+      );
+      source = 'source' in live ? live.source : 'live';
+    }
   } else if (nav.progress) {
     const span = speedLimitAt(nav.route, nav.progress.shapeIndex);
     limit = span ? displaySpeedLimit(span, settings.units) : null;
+    if (span) source = 'route';
   }
   const over =
     speed !== null &&
     limit !== null &&
     isOverSpeedLimit(speed, limit, speedingThresholdIn(settings.speedingThreshold, settings.units));
   if (speed === null && limit === null) return NO_SPEED_READOUT;
-  return { limit, speed, over };
+  return limit === null || source === undefined
+    ? { limit, speed, over }
+    : { limit, speed, over, source };
 }

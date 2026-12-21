@@ -54,10 +54,10 @@ function setup(opts: { answer?: (trace: TracePoint[]) => SpeedLimitAnswer } = {}
   const live = createLiveSpeedLimit({ request, now: () => now, onChange });
   const d = driver();
   /** Drives `seconds` more, a fix a second, answering any request with `opts.answer`. */
-  async function drive(seconds: number, active = true, by = d) {
+  async function drive(seconds: number, active = true, by = d, mayAsk = true) {
     for (let i = 0; i < seconds; i++) {
       now += 1000;
-      live.update(by.next(), active);
+      live.update(by.next(), active, mayAsk);
       if (opts.answer) await answerAll(opts.answer);
     }
   }
@@ -110,6 +110,21 @@ afterEach(() => {
 });
 
 describe('live speed limit', () => {
+  it('while paused (a speed-limit pack answers), keeps following the road but never asks', async () => {
+    const s = setup({ answer: ahead(40, 5000) });
+    await s.drive(60, true, s.d, false);
+    expect(s.request).not.toHaveBeenCalled();
+    expect(s.live.limit()).toBeNull();
+    // Unpaused: asks as soon as it may, with the trace it kept meanwhile.
+    await s.drive(1);
+    expect(s.request).toHaveBeenCalledTimes(1);
+    expect(s.live.limit()).toEqual({ value: 40, unit: 'mph' });
+    // Paused again: the answer is kept while still on that road, with no new request.
+    await s.drive(30, true, s.d, false);
+    expect(s.live.limit()).toEqual({ value: 40, unit: 'mph' });
+    expect(s.request).toHaveBeenCalledTimes(1);
+  });
+
   it('asks once there is a short trace, with the recent fixes oldest first', async () => {
     const s = setup();
     await s.drive(1);
