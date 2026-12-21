@@ -51,7 +51,7 @@ Mark these two types as collected. Leave every other type unchecked.
 
 | Question                            | Answer                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Collected / shared                  | Collected: Yes. Shared: **No** (the relay, Geoapify and, when Geoapify is busy, openrouteservice and LocationIQ are service providers working on our instructions).                                                                                                                                                                                                                              |
+| Collected / shared                  | Collected: Yes. Shared: **No** (the relay, Geoapify, TomTom for the business-search fallback and, when Geoapify is busy, openrouteservice and LocationIQ are service providers working on our instructions).                                                                                                                                                                                     |
 | Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                                                                                                                                                                                                                                                                                                                |
 | Is collection required or optional? | **Optional**: only sent when the user asks for a route, for nearby places or a business by name (then rounded to about 1 km), or, with the speed-limit sign on (it can be turned off), as a short trace of the last few positions during a trip with no route to read the limit from (Drive mode, off route), at most every 20 s while moving. The map, camera layer and alerts work without it. |
 | Why is it collected?                | **App functionality**                                                                                                                                                                                                                                                                                                                                                                            |
@@ -135,3 +135,12 @@ our behalf only to serve that request, like Geoapify, so it stays **not shared**
 HeiGIT's could not be read yet (`TODO(owner)`), "processed ephemerally" stays **No**. Category
 search and speed limits have no backup. The encryption answer also covers them: the relay calls
 both over HTTPS.
+
+Business search (2026-12-21) changes no answer. Business names are looked up in our own copy of
+Overture Maps Places, hosted with the relay, so no third party sees most of them. When that copy
+finds too little, after typing pauses or on Search, the relay sends the search text, the point
+rounded to about 1 km, the US filter and the language to TomTom (TomTom International B.V.,
+Netherlands), without the user's IP address or any identifier, over HTTPS. TomTom processes it on
+our behalf only to answer that search, so it stays **not shared**; its answers are not kept by the
+relay or the app. Its retention could not be read yet (`TODO(owner)`), so "processed ephemerally"
+stays **No**.
