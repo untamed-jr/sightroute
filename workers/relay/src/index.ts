@@ -28,6 +28,7 @@ import {
   geoapifyRouteToValhalla,
   geoapifyRouteUrl,
 } from './geoapify';
+import { searchBusinesses, type BusinessConfig } from './business';
 import { CACHE_HEADER, cacheKeyUrl, withCache, type CachedEndpoint } from './cache';
 import {
   NO_BACKUP,
@@ -61,7 +62,7 @@ import {
   type UpstreamResult,
 } from './upstream';
 
-export interface Env extends UpstreamConfig, BackupConfig {
+export interface Env extends UpstreamConfig, BackupConfig, BusinessConfig {
   /** Shared token the app sends in `X-Sightroute-Client`. Secret. */
   APP_TOKEN: string;
   /** Workers Rate Limiting binding: 180 requests per 60 s per client (see wrangler.toml). */
@@ -75,6 +76,8 @@ type Route = {
   method: 'GET' | 'POST';
   auth: boolean;
   handle: (req: Request, env: Env, ctx?: ExecutionContext) => Promise<Response>;
+  /** Without this (a missing binding), the route does not exist: 404 before anything else. */
+  enabled?: (env: Env) => boolean;
 };
 
 const ROUTES: Record<string, Route> = {
@@ -85,6 +88,12 @@ const ROUTES: Record<string, Route> = {
   '/v1/reverse': { method: 'GET', auth: true, handle: geocoder('reverse') },
   '/v1/places': { method: 'GET', auth: true, handle: handlePlaces },
   '/v1/placename': { method: 'GET', auth: true, handle: handlePlaceName },
+  '/v1/business': {
+    method: 'GET',
+    auth: true,
+    handle: handleBusiness,
+    enabled: (env) => env.PLACES !== undefined,
+  },
   '/v1/speedlimit': { method: 'POST', auth: true, handle: handleSpeedLimit },
 };
 
@@ -285,6 +294,24 @@ async function handlePlaceName(
 }
 
 /**
+ * Businesses by name near a point, from Sightroute's own Overture index, with TomTom as a fallback
+ * when the app allows it (`business.ts`). Works in either provider mode: neither Geoapify nor the
+ * Valhalla server is asked. Without the `PLACES` binding: 404, as before the endpoint existed.
+ * Never cached: the index is already Sightroute's, and TomTom answers may not be kept.
+ */
+async function handleBusiness(request: Request, env: Env): Promise<Response> {
+  const result = await searchBusinesses(env, new URL(request.url).searchParams);
+  switch (result.kind) {
+    case 'ok':
+      return json(result.body);
+    case 'no_index':
+      return errorResponse('not_found', 404);
+    case 'unavailable':
+      return errorResponse('upstream_unavailable', 502);
+  }
+}
+
+/**
  * The posted limit on the road the driver is on, from a short trace of recent fixes (Geoapify
  * Map Matching, 1 credit). Geoapify only: `valhalla` mode answers 502 without calling out, and
  * there is no backup, so while Geoapify is out the app gets no limit (502), as before.
@@ -310,7 +337,7 @@ async function handleRequest(
   ctx?: ExecutionContext,
 ): Promise<Response> {
   const route = ROUTES[new URL(request.url).pathname];
-  if (!route) return errorResponse('not_found', 404);
+  if (!route || (route.enabled && !route.enabled(env))) return errorResponse('not_found', 404);
   if (request.method !== route.method) {
     return errorResponse('method_not_allowed', 405, { allow: route.method });
   }

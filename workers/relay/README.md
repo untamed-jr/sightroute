@@ -13,16 +13,17 @@ In `geoapify` mode, when Geoapify is out of credits or down, the relay answers f
 
 Every endpoint except `/v1/health` needs the header `X-Sightroute-Client: <APP_TOKEN>`.
 
-| Method and path                        | Upstream (`geoapify`)                         | Upstream (`valhalla`)                                   | Notes                                                                                                                                                |
-| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/health`                       | none                                          | none                                                    | `{"ok":true}`. No token, no rate limit.                                                                                                              |
-| `POST /v1/route`                       | `GET {UPSTREAM_BASE}/v1/routing`              | `POST {ROUTE_URL}` (default `{UPSTREAM_BASE}/route/v1`) | Valhalla JSON body, at most 32 KB, 2 to 5 `locations` (start, up to 3 stops, destination), at most 50 `exclude_locations`.                           |
-| `GET /v1/autocomplete?text=&lat=&lon=` | `GET {UPSTREAM_BASE}/v1/geocode/autocomplete` | `GET {GEOCODING_URL}/autocomplete`                      | `text` is 1 to 200 characters. `lat`/`lon` are optional and go together, and are rounded to 2 decimals (about 1 km).                                 |
-| `GET /v1/search?text=&lat=&lon=`       | `GET {UPSTREAM_BASE}/v1/geocode/search`       | `GET {GEOCODING_URL}/search`                            | Same as autocomplete.                                                                                                                                |
-| `GET /v1/reverse?lat=&lon=`            | `GET {UPSTREAM_BASE}/v1/geocode/reverse`      | `GET {GEOCODING_URL}/reverse`                           | The tapped point, capped at 4 decimals (about 11 m).                                                                                                 |
-| `GET /v1/places?category=&lat=&lon=`   | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Category search. `category` is `gas`, `food`, `coffee`, `ev_charging`, `parking` or `groceries`. `lat`/`lon` are required and rounded to 2 decimals. |
-| `GET /v1/placename?text=&lat=&lon=`    | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Places by name (business name search). `text` as for search; `lat`/`lon` are required and rounded to 2 decimals.                                     |
-| `POST /v1/speedlimit`                  | `POST {UPSTREAM_BASE}/v1/mapmatching`         | none: answers 502 `upstream_unavailable`                | The posted limit on the road the driver is on, from 2 to 8 recent fixes. JSON body at most 2 KB.                                                     |
+| Method and path                        | Upstream (`geoapify`)                         | Upstream (`valhalla`)                                   | Notes                                                                                                                                                                                                                 |
+| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/health`                       | none                                          | none                                                    | `{"ok":true}`. No token, no rate limit.                                                                                                                                                                               |
+| `POST /v1/route`                       | `GET {UPSTREAM_BASE}/v1/routing`              | `POST {ROUTE_URL}` (default `{UPSTREAM_BASE}/route/v1`) | Valhalla JSON body, at most 32 KB, 2 to 5 `locations` (start, up to 3 stops, destination), at most 50 `exclude_locations`.                                                                                            |
+| `GET /v1/autocomplete?text=&lat=&lon=` | `GET {UPSTREAM_BASE}/v1/geocode/autocomplete` | `GET {GEOCODING_URL}/autocomplete`                      | `text` is 1 to 200 characters. `lat`/`lon` are optional and go together, and are rounded to 2 decimals (about 1 km).                                                                                                  |
+| `GET /v1/search?text=&lat=&lon=`       | `GET {UPSTREAM_BASE}/v1/geocode/search`       | `GET {GEOCODING_URL}/search`                            | Same as autocomplete.                                                                                                                                                                                                 |
+| `GET /v1/reverse?lat=&lon=`            | `GET {UPSTREAM_BASE}/v1/geocode/reverse`      | `GET {GEOCODING_URL}/reverse`                           | The tapped point, capped at 4 decimals (about 11 m).                                                                                                                                                                  |
+| `GET /v1/places?category=&lat=&lon=`   | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Category search. `category` is `gas`, `food`, `coffee`, `ev_charging`, `parking` or `groceries`. `lat`/`lon` are required and rounded to 2 decimals.                                                                  |
+| `GET /v1/placename?text=&lat=&lon=`    | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Places by name (business name search). `text` as for search; `lat`/`lon` are required and rounded to 2 decimals.                                                                                                      |
+| `GET /v1/business?text=&lat=&lon=`     | none: Sightroute's own Overture index in R2   | same                                                    | Businesses by name. `text` and `lat`/`lon` as for `/v1/placename`. `fallback=1` lets the relay ask TomTom when the index finds too little. 404 without the `PLACES` binding. See [Business search](#business-search). |
+| `POST /v1/speedlimit`                  | `POST {UPSTREAM_BASE}/v1/mapmatching`         | none: answers 502 `upstream_unavailable`                | The posted limit on the road the driver is on, from 2 to 8 recent fixes. JSON body at most 2 KB.                                                                                                                      |
 
 Successful responses are a Valhalla route (`{trip, id}`) or a Pelias-like GeoJSON `FeatureCollection`. In `valhalla` mode they are the upstream JSON, unchanged.
 
@@ -114,6 +115,7 @@ What reaches the upstream, and nothing more:
 - **Search:** `text`, the map-center bias rounded to 0.01°, and the US filter (`filter=countrycode:us`, or `boundary.country=US` for Pelias). Other query parameters are dropped.
 - **Reverse:** the point, rounded to 0.0001°, and the US filter.
 - **Places by name:** the search text, the fixed business categories, and the point rounded to 0.01° as a 50 km circle and a proximity bias.
+- **Business search:** nothing, usually: `/v1/business` is answered from Sightroute's own copy of Overture Maps Places in R2. Only with `fallback=1`, a thin answer and `TOMTOM_API_KEY` set does TomTom get the search text and the point rounded to 0.01°, with `countrySet=US` and the language.
 - **Speed limit:** 2 to 8 recent points of the drive, at 5 decimals (about 1 m), their whole-degree bearings, and the seconds between them counted from a fixed date (not the time of day). Sent only while the speed-limit sign is on and the driver is moving with no route to read limits from. Geoapify keeps request data for up to 24 hours under its privacy policy; the relay keeps nothing.
 - **Always:** the relay's own key (`apiKey` for Geoapify, `api_key` for Valhalla/Pelias), and the headers `accept` (and `content-type` on Valhalla route POSTs). Nothing else.
 
@@ -148,6 +150,18 @@ Geoapify's free plan gives 3,000 credits a day for every user together, so the r
 - **Header:** successful answers from these endpoints carry `X-Sightroute-Cache: hit` or `miss`, for the smoke test. It reveals nothing about other users beyond what is inherent to any shared cache: whoever holds the app token can tell that someone searched the same text in the same 1 km area at the same Cloudflare data centre within the last hour, though not who. The answer to the client is still `cache-control: no-store`.
 - **Where it works:** the Cache API is per Cloudflare data centre. Cloudflare's docs disagree about `*.workers.dev`: one page says Cache API operations there have no effect, while the Cache API page implies they work. The smoke test settles it for a deploy: if its repeated search reports `X-Sightroute-Cache: miss`, the cache is not taking effect on that host, nothing is saved there and nothing breaks, and the credit saving needs the relay on a custom domain or a route on a zone. If it reports `hit`, the cache works there and everything in this section applies.
 - **Geoapify's terms:** checked 2026-12-21, they say nothing about caching results. Their one related rule forbids getting around usage metering by spreading requests across accounts or keys; a cache does not do that, it simply sends fewer requests from the one key.
+
+## Business search
+
+`GET /v1/business` finds businesses by name near a point, like a navigation app's search (`src/business.ts`). Design, costs and the monthly refresh are in [docs/business-search.md](../../docs/business-search.md).
+
+- **Main source: Overture Maps Places**, self-hosted. `.github/workflows/places-index.yml` builds an index of the US places (confidence at least 0.4, closed places dropped) with `tools/places` and can upload it to the R2 bucket `sightroute-places`, one object per 0.5° cell under `v1/`. The relay reads only the few compressed blocks a query needs with ranged reads (`src/placesIndex.ts`), and keeps recently read blocks in isolate memory (at most 24 MB). No third party sees these searches.
+- **Ranking:** name match (whole name, name starts with the text, first word, any word), then distance (within 40 km of the rounded point), then Overture's confidence. At most 10 results.
+- **Fallback: TomTom Search API** (POI Search, `src/tomtom.ts`), only when the app sends `fallback=1` (it does once typing pauses or on submit, never per keystroke), the index found fewer than 3 good matches and no exact one, and `TOMTOM_API_KEY` is set. TomTom places are merged in, ranked the same way, and dropped when the index already has the same name within 150 m.
+- **TomTom limits, per isolate:** 2,000 a UTC day (free tier: 2,500), 5 a second; after a 403, none until midnight UTC; after a 429, a 5xx or a timeout, none for 60 s. The index answer is returned either way.
+- **Never cached:** neither answer goes through the shared search cache, and TomTom answers are never stored or added to the index. TomTom's terms are not verified (docs.tomtom.com could not be read); see the doc above.
+- **`source`:** every feature carries `source` (`overture` or `tomtom`), plus `address`, `category`, and `phone` and `website` when known, so the app can show the right credit.
+- **Without the binding** the route does not exist: 404 `not_found` before the token check, exactly as before. 0.2.1 and 0.3.0 apps never call it.
 
 ## Overflow switch-over
 
@@ -189,17 +203,20 @@ A Privacy route past a limit is refused with 502 and never sent without its avoi
 
 ## Configuration
 
-| Name                 | Kind    | Default                        | Purpose                                                                                                        |
-| -------------------- | ------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `PROVIDER`           | var     | `geoapify`                     | `geoapify` (translate to Geoapify) or `valhalla` (pass through to Valhalla/Pelias). Anything else returns 502. |
-| `UPSTREAM_BASE`      | var     | `https://api.geoapify.com`     | Base of the API.                                                                                               |
-| `ROUTE_URL`          | var     | `{UPSTREAM_BASE}/route/v1`     | `valhalla` only: full Valhalla route URL, for a self-hosted Valhalla, e.g. `https://valhalla.example/route`.   |
-| `GEOCODING_URL`      | var     | `{UPSTREAM_BASE}/geocoding/v1` | `valhalla` only: Pelias prefix, for a self-hosted Pelias, e.g. `https://pelias.example/v1`.                    |
-| `UPSTREAM_API_KEY`   | secret  | none                           | Sent as `apiKey` (Geoapify) or `api_key` (Valhalla/Pelias). Leave unset for an upstream that needs no key.     |
-| `APP_TOKEN`          | secret  | none                           | Value the app sends in `X-Sightroute-Client`. If unset, every request gets 401.                                |
-| `LOCATIONIQ_API_KEY` | secret  | none                           | `geoapify` mode only: LocationIQ access token for search failover. Unset: no search backup.                    |
-| `ORS_API_KEY`        | secret  | none                           | `geoapify` mode only: openrouteservice key for routing failover. Unset: no routing backup.                     |
-| `RL`                 | binding | 180 requests / 60 s            | Workers Rate Limiting binding.                                                                                 |
+| Name                 | Kind    | Default                        | Purpose                                                                                                                                  |
+| -------------------- | ------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `PROVIDER`           | var     | `geoapify`                     | `geoapify` (translate to Geoapify) or `valhalla` (pass through to Valhalla/Pelias). Anything else returns 502.                           |
+| `UPSTREAM_BASE`      | var     | `https://api.geoapify.com`     | Base of the API.                                                                                                                         |
+| `ROUTE_URL`          | var     | `{UPSTREAM_BASE}/route/v1`     | `valhalla` only: full Valhalla route URL, for a self-hosted Valhalla, e.g. `https://valhalla.example/route`.                             |
+| `GEOCODING_URL`      | var     | `{UPSTREAM_BASE}/geocoding/v1` | `valhalla` only: Pelias prefix, for a self-hosted Pelias, e.g. `https://pelias.example/v1`.                                              |
+| `UPSTREAM_API_KEY`   | secret  | none                           | Sent as `apiKey` (Geoapify) or `api_key` (Valhalla/Pelias). Leave unset for an upstream that needs no key.                               |
+| `APP_TOKEN`          | secret  | none                           | Value the app sends in `X-Sightroute-Client`. If unset, every request gets 401.                                                          |
+| `LOCATIONIQ_API_KEY` | secret  | none                           | `geoapify` mode only: LocationIQ access token for search failover. Unset: no search backup.                                              |
+| `ORS_API_KEY`        | secret  | none                           | `geoapify` mode only: openrouteservice key for routing failover. Unset: no routing backup.                                               |
+| `RL`                 | binding | 180 requests / 60 s            | Workers Rate Limiting binding.                                                                                                           |
+| `PLACES`             | binding | none                           | R2 bucket with the Overture business index. Unset: `/v1/business` answers 404. Commented out in `wrangler.toml` until the bucket exists. |
+| `PLACES_PREFIX`      | var     | `v1/`                          | Where the index is in the bucket.                                                                                                        |
+| `TOMTOM_API_KEY`     | secret  | none                           | TomTom Search API key for the business-search fallback. Unset: no fallback.                                                              |
 
 Self-hosted Valhalla and Pelias usually run on separate hosts, so with `PROVIDER = "valhalla"` set `ROUTE_URL` and `GEOCODING_URL` rather than only `UPSTREAM_BASE`.
 
@@ -216,6 +233,7 @@ npx wrangler secret put UPSTREAM_API_KEY   # paste the Geoapify API key
 npx wrangler secret put APP_TOKEN          # paste a long random string, e.g. from `openssl rand -hex 32`
 npx wrangler secret put LOCATIONIQ_API_KEY # optional: search backup (LocationIQ access token)
 npx wrangler secret put ORS_API_KEY        # optional: routing backup (openrouteservice key)
+npx wrangler secret put TOMTOM_API_KEY     # optional: business-search fallback (TomTom key)
 ```
 
 Put the same `APP_TOKEN` in the app build as its relay token. Rotating it means shipping an app update, so keep the old value until the old builds age out.

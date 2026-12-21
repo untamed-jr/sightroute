@@ -250,7 +250,7 @@ export function textScore(tokens: readonly string[], norm: string): number {
 }
 
 /** Name match first, then nearness (a 3 km half-life), then Overture's confidence. */
-function rank(text: number, distanceM: number, confidence: number): number {
+export function rank(text: number, distanceM: number, confidence: number): number {
   return 0.55 * text + 0.35 / (1 + distanceM / 3000) + 0.1 * confidence;
 }
 
