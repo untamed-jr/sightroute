@@ -14,6 +14,10 @@
 import {
   geoapifyGeocodeToPelias,
   geoapifyGeocodeUrl,
+  geoapifyMapMatchingRequest,
+  geoapifyMapMatchToSpeedLimit,
+  geoapifyPlaceNameToPelias,
+  geoapifyPlaceNameUrl,
   geoapifyPlacesToPelias,
   geoapifyPlacesUrl,
   geoapifyRouteErrorCode,
@@ -24,10 +28,13 @@ import { checkRateLimit } from './ratelimit';
 import {
   forwardGeocodeParams,
   InputError,
+  placeNameParams,
   placesParams,
   readBodyText,
+  MAX_SPEEDLIMIT_BODY_BYTES,
   reverseGeocodeParams,
   sanitizeRouteBody,
+  sanitizeTrace,
 } from './sanitize';
 import {
   callUpstream,
@@ -62,6 +69,8 @@ const ROUTES: Record<string, Route> = {
   '/v1/search': { method: 'GET', auth: true, handle: geocoder('search') },
   '/v1/reverse': { method: 'GET', auth: true, handle: geocoder('reverse') },
   '/v1/places': { method: 'GET', auth: true, handle: handlePlaces },
+  '/v1/placename': { method: 'GET', auth: true, handle: handlePlaceName },
+  '/v1/speedlimit': { method: 'POST', auth: true, handle: handleSpeedLimit },
 };
 
 /**
@@ -165,6 +174,31 @@ async function handlePlaces(request: Request, env: Env): Promise<Response> {
   const category = params.get('category') ?? '';
   const result = await callUpstream(geoapifyPlacesUrl(env, params));
   return fromUpstream(translated(result, (body) => geoapifyPlacesToPelias(body, category)));
+}
+
+/**
+ * Places whose name matches the text near a point (Geoapify Places `name` filter, 1 credit). The
+ * app asks only when a search found no businesses. Geoapify only, like category search.
+ */
+async function handlePlaceName(request: Request, env: Env): Promise<Response> {
+  const params = placeNameParams(new URL(request.url).searchParams);
+  if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
+  const result = await callUpstream(geoapifyPlaceNameUrl(env, params));
+  return fromUpstream(translated(result, geoapifyPlaceNameToPelias));
+}
+
+/**
+ * The posted limit on the road the driver is on, from a short trace of recent fixes (Geoapify
+ * Map Matching, 1 credit). Geoapify only: `valhalla` mode answers 502 without calling out.
+ */
+async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
+  const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
+  if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
+  const { url, body } = geoapifyMapMatchingRequest(env, trace);
+  const result = await callUpstream(url, body);
+  return fromUpstream(
+    translated(result, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1)),
+  );
 }
 
 async function handleRequest(request: Request, env: Env): Promise<Response> {

@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   smoke:
-    name: Route, search, reverse and places through the relay
+    name: Route, search, reverse, places and speed limits through the relay
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -237,6 +237,82 @@ jobs:
             check_places places 1
             jq -e 'all(.features[]; .properties.category == ["gas"])' "$work/places.json" \
               >/dev/null || fail "places: results are not tagged with the category"
+          fi
+
+          echo "== place name search"
+          # A business by part of its name near San Francisco's Civic Center: Geoapify Places with
+          # the name filter, 1 credit. Geoapify doesn't document how name matches, so print it.
+          if call placename GET '/v1/placename?text=Safeway&lat=37.77&lon=-122.42'; then
+            check_places placename 0
+            jq -r '"  names: " + ([.features[:5][].properties.name] | join(", "))' "$work/placename.json"
+            jq -e '(.features | length) > 0' "$work/placename.json" >/dev/null \
+              || echo "::warning::placename: no Safeway found near San Francisco by name"
+          fi
+          if call placename_partial GET '/v1/placename?text=safew&lat=37.77&lon=-122.42'; then
+            jq -r '"  partial, lowercase name results: \(.features | length)"' "$work/placename_partial.json"
+          fi
+
+          echo "== speed limit from a trace on I-5 (posted 70 mph)"
+          # Four points 150 m apart from the middle of the I-5 route above, oldest first, 5 s apart.
+          if [ -s "$work/limits_miles.json" ]; then
+            trace="$(jq -r '.trip.legs[0].shape' "$work/limits_miles.json" | python3 -I -c '
+          import json, math, sys
+          s = sys.stdin.read().strip()
+          pts, i, lat, lon = [], 0, 0, 0
+          while i < len(s):
+              vals = []
+              for _ in range(2):
+                  shift = result = 0
+                  while True:
+                      b = ord(s[i]) - 63; i += 1
+                      result |= (b & 0x1F) << shift; shift += 5
+                      if b < 0x20: break
+                  vals.append(~(result >> 1) if result & 1 else result >> 1)
+              lat += vals[0]; lon += vals[1]
+              pts.append((lat / 1e6, lon / 1e6))
+          def dist(a, b):
+              k = math.cos(math.radians(a[0]))
+              return math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * 111320 * k)
+          cum = [0.0]
+          for a, b in zip(pts, pts[1:]):
+              cum.append(cum[-1] + dist(a, b))
+          out, target = [], cum[-1] / 2
+          for n in range(4):
+              j = min(range(len(pts)), key=lambda k: abs(cum[k] - (target + 150 * n)))
+              out.append({"lat": round(pts[j][0], 5), "lon": round(pts[j][1], 5), "t": 5 * n})
+          print(json.dumps({"points": out}))
+          ')" || fail "could not build a trace from the I-5 route"
+            if call speedlimit POST /v1/speedlimit "$trace"; then
+              jq -r '"  limit: \(.speed_limit // "none") \(.unit), road class: \(.road_class // "-")"' \
+                "$work/speedlimit.json"
+              last="$(jq -c '.points[-1]' <<<"$trace")"
+              jq -r '.shape // ""' "$work/speedlimit.json" | python3 -I -c '
+          import json, math, sys
+          s = sys.stdin.read().strip()
+          last = json.loads(sys.argv[1])
+          pts, i, lat, lon = [], 0, 0, 0
+          while i < len(s):
+              vals = []
+              for _ in range(2):
+                  shift = result = 0
+                  while True:
+                      b = ord(s[i]) - 63; i += 1
+                      result |= (b & 0x1F) << shift; shift += 5
+                      if b < 0x20: break
+                  vals.append(~(result >> 1) if result & 1 else result >> 1)
+              lat += vals[0]; lon += vals[1]
+              pts.append((lat / 1e6, lon / 1e6))
+          if pts:
+              k = math.cos(math.radians(last["lat"]))
+              end = pts[-1]
+              d = math.hypot((end[0] - last["lat"]) * 111320, (end[1] - last["lon"]) * 111320 * k)
+              print(f"  stretch: {len(pts)} points, its end is {round(d)} m from the last trace point")
+          ' "$last"
+              jq -e '.speed_limit == null or .speed_limit <= 85' "$work/speedlimit.json" >/dev/null \
+                || fail "speedlimit: a limit over 85 mph on I-5 means map matching is not in km/h"
+              jq -e '.speed_limit != null' "$work/speedlimit.json" >/dev/null \
+                || echo "::warning::speedlimit: no limit came back for I-5"
+            fi
           fi
 
           rm -rf "$work"

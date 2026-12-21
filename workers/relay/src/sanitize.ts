@@ -154,6 +154,24 @@ export function placesParams(params: URLSearchParams): URLSearchParams {
 }
 
 /**
+ * Builds the place-name search query (`/v1/placename`): `text` as search takes it, and the point
+ * to search around, required and rounded to {@link BIAS_DECIMALS} like the search bias. Any other
+ * client parameter is dropped.
+ */
+export function placeNameParams(params: URLSearchParams): URLSearchParams {
+  const text = readText(params);
+  const point = readPoint(params);
+  if (!point) throw new InputError('invalid_coordinates');
+  const out = new URLSearchParams();
+  out.set('text', text);
+  out.set('lat', String(roundTo(point.lat, BIAS_DECIMALS)));
+  out.set('lon', String(roundTo(point.lon, BIAS_DECIMALS)));
+  const lang = resultLanguage(params);
+  if (lang) out.set('lang', lang);
+  return out;
+}
+
+/**
  * Reads a request body, stopping as soon as it exceeds `limit` bytes. Checks the bytes actually
  * received, so a missing or false `content-length` cannot get around the cap.
  */
@@ -306,4 +324,118 @@ export function sanitizeRouteBody(text: string): JsonObject {
   // Sightroute's own flag (not Valhalla's): ask for speed limits. Only a literal true passes.
   if (parsed.speed_limits === true) out.speed_limits = true;
   return out;
+}
+
+// --- Speed limit trace (`POST /v1/speedlimit`) ----------------------------------------------------
+
+/** A trace needs at least two fixes to say which way the driver is going. */
+export const MIN_TRACE_POINTS = 2;
+/** The app sends a short trace of recent fixes; Geoapify charges 1 credit per 100 waypoints. */
+export const MAX_TRACE_POINTS = 8;
+/** A trace's points: 5 decimals (about 1 m) is all map matching needs. */
+export const TRACE_DECIMALS = 5;
+/** Neighbouring points of a short trace are never further apart than this. */
+export const MAX_TRACE_GAP_METERS = 1_000;
+/** Times are seconds since the trace's first point, and a short trace spans at most this. */
+export const MAX_TRACE_SECONDS = 300;
+/** Bodies are a few hundred bytes. */
+export const MAX_SPEEDLIMIT_BODY_BYTES = 2048;
+
+/**
+ * Where a trace may be: the contiguous US, Alaska, Hawaii, and Puerto Rico with the US Virgin
+ * Islands, as `[south, west, north, east]` boxes. Coarse on purpose: the boxes take in some of
+ * Canada and Mexico along the borders, but not their big cities away from them.
+ */
+export const US_BOXES: ReadonlyArray<readonly [number, number, number, number]> = [
+  [24.4, -124.9, 49.4, -66.9],
+  [51.2, -179.2, 71.5, -129.9],
+  [18.9, -160.3, 22.3, -154.7],
+  [17.6, -67.3, 18.6, -64.5],
+];
+
+export function inUs(lat: number, lon: number): boolean {
+  return US_BOXES.some(([s, w, n, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
+}
+
+function metersBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLon = (b.lon - a.lon) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export interface TracePoint {
+  lat: number;
+  lon: number;
+  /** Course over ground, whole degrees from north, 0 to 359. */
+  bearing?: number;
+  /** Seconds since the trace's first point. */
+  t?: number;
+}
+
+/**
+ * Validates and minimises a speed-limit trace: `{ points: [{ lat, lon, bearing?, t? }] }`, the
+ * driver's recent fixes, oldest first. Each point must be in the US ({@link US_BOXES}) and within
+ * {@link MAX_TRACE_GAP_METERS} of the one before; points are rounded to {@link TRACE_DECIMALS}
+ * and bearings to whole degrees. `t` (seconds since the first point) is kept only when every
+ * point has one; then the times must start at 0 or more, never go back, and span at most
+ * {@link MAX_TRACE_SECONDS}. Every other key is dropped.
+ */
+export function sanitizeTrace(text: string): TracePoint[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new InputError('invalid_json');
+  }
+  if (!isObject(parsed) || !Array.isArray(parsed.points)) throw new InputError('invalid_request');
+  const raw = parsed.points;
+  if (raw.length < MIN_TRACE_POINTS || raw.length > MAX_TRACE_POINTS) {
+    throw new InputError('invalid_request');
+  }
+
+  const points: TracePoint[] = raw.map((p: unknown) => {
+    if (!isObject(p) || !isLat(p.lat) || !isLon(p.lon) || !inUs(p.lat, p.lon)) {
+      throw new InputError('invalid_coordinates');
+    }
+    const out: TracePoint = {
+      lat: roundTo(p.lat, TRACE_DECIMALS),
+      lon: roundTo(p.lon, TRACE_DECIMALS),
+    };
+    if (p.bearing !== undefined) {
+      const b = p.bearing;
+      if (typeof b !== 'number' || !Number.isFinite(b) || b < 0 || b > 360) {
+        throw new InputError('invalid_request');
+      }
+      out.bearing = Math.round(b) % 360;
+    }
+    return out;
+  });
+  for (let i = 1; i < points.length; i++) {
+    if (metersBetween(points[i - 1]!, points[i]!) > MAX_TRACE_GAP_METERS) {
+      throw new InputError('invalid_coordinates');
+    }
+  }
+
+  const times = raw.map((p) => (isObject(p) ? p.t : undefined));
+  for (const t of times) {
+    if (t !== undefined && (typeof t !== 'number' || !Number.isFinite(t))) {
+      throw new InputError('invalid_request');
+    }
+  }
+  if (times.every((t) => t !== undefined)) {
+    const ts = times as number[];
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i]!;
+      if (t < 0 || t > MAX_TRACE_SECONDS || (i > 0 && t < ts[i - 1]!)) {
+        throw new InputError('invalid_request');
+      }
+    }
+    // Relative to the first point, in whole milliseconds.
+    points.forEach((p, i) => (p.t = Math.round((ts[i]! - ts[0]!) * 1000) / 1000));
+  }
+  return points;
 }

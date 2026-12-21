@@ -13,7 +13,7 @@
  */
 
 import { encodePolyline, type Point } from './polyline';
-import type { PlaceCategory } from './sanitize';
+import type { PlaceCategory, TracePoint } from './sanitize';
 import type { UpstreamConfig, UpstreamResult } from './upstream';
 
 export type GeoapifyGeocodeEndpoint = 'autocomplete' | 'search' | 'reverse';
@@ -718,4 +718,217 @@ export function geoapifyPlacesToPelias(body: string, category: string): Upstream
     .filter((f): f is Json => f !== null)
     .map((f) => ({ ...f, properties: { ...(f.properties as Json), category: [category] } }));
   return { kind: 'ok', body: JSON.stringify({ type: 'FeatureCollection', features }) };
+}
+
+// --- Place name search -------------------------------------------------------------------------
+
+/**
+ * Search radius for a place by name. Wider than category search: someone looking for a friend's
+ * shop by name may be across town. The cost is per 20 results, not per area.
+ */
+export const PLACE_NAME_RADIUS_METERS = 50_000;
+
+/**
+ * The Places API needs `categories` even with `name`, so a name search covers the top-level
+ * categories of places people look up by name (businesses, services, venues), all from the
+ * Places docs' category list (Dec 2026). Roads, land, water and boundaries are left out.
+ */
+export const GEOAPIFY_NAME_CATEGORIES = [
+  'accommodation',
+  'activity',
+  'amenity',
+  'catering',
+  'childcare',
+  'commercial',
+  'education',
+  'entertainment',
+  'healthcare',
+  'leisure',
+  'office',
+  'pet',
+  'production',
+  'religion',
+  'rental',
+  'service',
+  'sport',
+  'tourism',
+].join(',');
+
+/**
+ * The Geoapify Places GET for a name search, from `placeNameParams`: the categories above,
+ * `name` (the search text), a {@link PLACE_NAME_RADIUS_METERS} circle and proximity bias around
+ * the rounded point, {@link PLACES_LIMIT} results (1 credit) and `lang`. US-only filtering is done
+ * on the answer, as for category search.
+ */
+export function geoapifyPlaceNameUrl(cfg: UpstreamConfig, checked: URLSearchParams): URL {
+  const url = new URL(`${trimSlash(cfg.UPSTREAM_BASE)}/v2/places`);
+  const out = url.searchParams;
+  const lat = checked.get('lat') ?? '';
+  const lon = checked.get('lon') ?? '';
+  out.set('categories', GEOAPIFY_NAME_CATEGORIES);
+  out.set('name', checked.get('text') ?? '');
+  out.set('filter', `circle:${lon},${lat},${PLACE_NAME_RADIUS_METERS}`);
+  out.set('bias', `proximity:${lon},${lat}`);
+  out.set('limit', String(PLACES_LIMIT));
+  out.set('lang', checked.get('lang') === 'es' ? 'es' : 'en');
+  return withKey(url, cfg);
+}
+
+function usFeatures(data: Json & { features: unknown[] }): unknown[] {
+  return data.features.filter(
+    (f) =>
+      isObject(f) &&
+      isObject(f.properties) &&
+      typeof f.properties.country_code === 'string' &&
+      f.properties.country_code.toLowerCase() === COUNTRY_CODE,
+  );
+}
+
+/**
+ * A Places name-search answer as Pelias-like features, US only, each with its most specific
+ * Geoapify category (the last of `categories`, e.g. `catering.cafe`), the same kind of value a
+ * geocoded business carries, so the app treats both alike.
+ */
+export function geoapifyPlaceNameToPelias(body: string): UpstreamResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(body) as unknown;
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  if (!isObject(data) || !Array.isArray(data.features)) return { kind: 'unavailable' };
+  const features = usFeatures(data as Json & { features: unknown[] }).flatMap((f) => {
+    const feature = peliasFeature(f);
+    if (!feature) return [];
+    const categories = strings((f as Json & { properties: Json }).properties.categories);
+    const specific = categories.reduce<string | undefined>(
+      (best, c) => (best === undefined || c.length > best.length ? c : best),
+      undefined,
+    );
+    const properties: Json = { ...(feature.properties as Json) };
+    delete properties.layer;
+    if (specific) properties.category = [specific];
+    return [{ ...feature, properties }];
+  });
+  return { kind: 'ok', body: JSON.stringify({ type: 'FeatureCollection', features }) };
+}
+
+// --- Speed limit (map matching) -----------------------------------------------------------------
+
+/**
+ * Trace times go to Geoapify counted from this instant (2000-01-01T00:00:00Z), not from the real
+ * clock: map matching needs the intervals between fixes, not the time of day.
+ */
+export const TRACE_EPOCH = Date.UTC(2000, 0, 1);
+
+/** The last point counts as on a road only when Geoapify moved it at most this far. */
+export const MAX_MATCH_DISTANCE_METERS = 35;
+
+/** Match types that put a waypoint on a road (`unmatched` does not). */
+const ON_ROAD = new Set(['matched', 'interpolated']);
+
+/**
+ * The Geoapify Map Matching POST (`/v1/mapmatching`, docs Dec 2026) for a trace `sanitizeTrace`
+ * already checked: `{ mode: "drive", waypoints: [{ location: [lon, lat], timestamp?, bearing? }] }`.
+ * Times become ISO timestamps from {@link TRACE_EPOCH}. Costs 1 credit (1 per 100 waypoints, and
+ * a trace has at most 8). No `geocode_step_address` (1 credit per step) or OSM tags.
+ */
+export function geoapifyMapMatchingRequest(
+  cfg: UpstreamConfig,
+  trace: readonly TracePoint[],
+): { url: URL; body: string } {
+  const url = withKey(new URL(`${trimSlash(cfg.UPSTREAM_BASE)}/v1/mapmatching`), cfg);
+  const waypoints = trace.map((p) => {
+    const w: Json = { location: [p.lon, p.lat] };
+    if (p.t !== undefined) w.timestamp = new Date(TRACE_EPOCH + p.t * 1000).toISOString();
+    if (p.bearing !== undefined) w.bearing = p.bearing;
+    return w;
+  });
+  return { url, body: JSON.stringify({ mode: 'drive', waypoints }) };
+}
+
+function lonLatPoints(v: unknown): Point[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: Point[] = [];
+  for (const c of v) {
+    if (!Array.isArray(c) || !isFiniteNumber(c[0]) || !isFiniteNumber(c[1])) return null;
+    out.push({ lat: c[1], lon: c[0] });
+  }
+  return out;
+}
+
+/**
+ * The step of the trace's last point, from Map Matching's answer: the matched waypoint with the
+ * highest `original_index` must be that last point (`lastIndex`), on a road (`matched` or
+ * `interpolated`) and within {@link MAX_MATCH_DISTANCE_METERS}; its `leg_index` and `step_index`
+ * pick the step, and the step's `from_index`..`to_index` of that leg's line in the
+ * `MultiLineString` are its road. Null when anything is missing or out of range.
+ */
+function lastStep(data: unknown, lastIndex: number): { step: Json; shape: Point[] } | null {
+  if (!isObject(data) || !Array.isArray(data.features)) return null;
+  const feature: unknown = data.features[0];
+  if (!isObject(feature) || !isObject(feature.properties)) return null;
+  const { waypoints, legs } = feature.properties;
+  if (!Array.isArray(waypoints) || !Array.isArray(legs)) return null;
+  const last = waypoints.find((w) => isObject(w) && w.original_index === lastIndex);
+  if (
+    !isObject(last) ||
+    typeof last.match_type !== 'string' ||
+    !ON_ROAD.has(last.match_type) ||
+    (isFiniteNumber(last.match_distance) && last.match_distance > MAX_MATCH_DISTANCE_METERS) ||
+    !Number.isInteger(last.leg_index) ||
+    !Number.isInteger(last.step_index)
+  ) {
+    return null;
+  }
+  const leg: unknown = legs[last.leg_index as number];
+  if (!isObject(leg) || !Array.isArray(leg.steps)) return null;
+  const step: unknown = leg.steps[last.step_index as number];
+  if (!isObject(step)) return null;
+  const geometry = isObject(feature.geometry) ? feature.geometry : {};
+  const lines = geometry.type === 'MultiLineString' ? geometry.coordinates : undefined;
+  const line = Array.isArray(lines) ? lonLatPoints(lines[last.leg_index as number]) : null;
+  const from = step.from_index;
+  const to = step.to_index;
+  if (
+    !line ||
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    (from as number) < 0 ||
+    (to as number) < (from as number) ||
+    (to as number) >= line.length
+  ) {
+    return null;
+  }
+  return { step, shape: line.slice(from as number, (to as number) + 1) };
+}
+
+/**
+ * Turns a Map Matching answer into what the app reads:
+ * `{ speed_limit, unit: "mph", road_class?, shape? }`, for the step the trace's last point is on.
+ * `speed_limit` is the posted US limit (Geoapify's km/h value through {@link kmhToPostedMph},
+ * like route speed limits), or null when the step has none or an implausible one; `shape` is the
+ * step's matched stretch as a precision-6 polyline, so the app can keep the limit while it stays
+ * on that road. When the last point matched no road, only `{ speed_limit: null, unit: "mph" }`:
+ * no limit, never a guess. Street names, speeds, OSM ids and the matched points are dropped.
+ */
+export function geoapifyMapMatchToSpeedLimit(text: string, lastIndex: number): UpstreamResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text) as unknown;
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  if (!isObject(data) || !Array.isArray(data.features)) return { kind: 'unavailable' };
+  const found = lastStep(data, lastIndex);
+  if (!found) return { kind: 'ok', body: JSON.stringify({ speed_limit: null, unit: 'mph' }) };
+  const { step, shape } = found;
+  const limit = step.speed_limit;
+  const plausible = isFiniteNumber(limit) && limit >= MIN_SPEED_LIMIT && limit <= MAX_SPEED_LIMIT;
+  const out: Json = { speed_limit: plausible ? kmhToPostedMph(limit) : null, unit: 'mph' };
+  if (typeof step.road_class === 'string' && /^[a-z_]{1,32}$/.test(step.road_class)) {
+    out.road_class = step.road_class;
+  }
+  out.shape = encodePolyline(shape, 6);
+  return { kind: 'ok', body: JSON.stringify(out) };
 }
