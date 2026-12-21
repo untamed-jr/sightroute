@@ -128,7 +128,7 @@ more reason "processed ephemerally" stays **No** even if Geoapify's retention ch
 
 The backup providers (2026-12-21) change no answer either. When Geoapify is busy (out of credits,
 an error or a timeout), the relay sends the same route to openrouteservice (HeiGIT gGmbH, Germany)
-and the same search, including business-name search, to LocationIQ (Unwired Labs, US servers),
+and the same search, including business-name search, to LocationIQ (Unwired Labs; its US region, autocomplete from its nearest data centre),
 rebuilt the same way, without the user's IP address or any identifier. They process the data on
 our behalf only to serve that request, like Geoapify, so it stays **not shared**, and since
 [LocationIQ's privacy policy](https://locationiq.com/privacy) states no retention period and

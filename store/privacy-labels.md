@@ -93,7 +93,7 @@ false` and `logpush = false`, the source has no `console.log`, and the relay for
 
 3. **The backup providers (added 2026-12-21).** When Geoapify is busy (out of credits, an error
    or a timeout), the relay sends the same route to openrouteservice (HeiGIT gGmbH, Germany) and
-   the same search to LocationIQ (Unwired Labs, US servers), rebuilt the same way: no IP address,
+   the same search to LocationIQ (Unwired Labs; its US region, autocomplete from its nearest data centre), rebuilt the same way: no IP address,
    device detail or token, only our key. Same data types (Precise Location, Search History), same
    purpose (App Functionality), still not linked and not used for tracking, so **no answer
    changes**. Their retention is not "real time" or not stated: [LocationIQ's privacy
