@@ -24,6 +24,7 @@ import {
   resetFailoverState,
 } from '../src/failover';
 import worker, { type Env } from '../src/index';
+import { upstreamFailure } from '../src/upstream';
 import {
   AVOID_SQUARE_METERS,
   ORS_MAX_AVOID_DISTANCE_METERS,
@@ -31,6 +32,7 @@ import {
   orsManeuverType,
 } from '../src/ors';
 import geoapifyAutocomplete from './fixtures/geoapify-autocomplete.json';
+import mapMatching from './fixtures/geoapify-mapmatching.json';
 import geoapifyRoute from './fixtures/geoapify-route.json';
 import liqAutocomplete from './fixtures/locationiq-autocomplete.json';
 import liqReverse from './fixtures/locationiq-reverse.json';
@@ -261,6 +263,39 @@ describe('when to fail over, and remembering it', () => {
     expect(calls('geoapify')).toHaveLength(2);
   });
 
+  it.each([
+    ['Daily quota exceeded', 'quota'],
+    ['Not enough credits on your plan', 'quota'],
+    ['Quota exceeded', 'quota'],
+    ['Too Many Requests', 'rate'],
+    ['You have exceeded your rate limit of 5 requests per second', 'rate'],
+    ['Per-second quota exceeded', 'rate'],
+    ['Request limit exceeded', 'rate'],
+  ])('reads the message of a 429 "%s" as %s', (message, failure) => {
+    const body = JSON.stringify({ statusCode: 429, error: 'Too Many Requests', message });
+    expect(upstreamFailure(429, body)).toBe(failure);
+  });
+
+  it('reads a 429 with no JSON body by its whole text', () => {
+    expect(upstreamFailure(429, 'Daily limit reached')).toBe('quota');
+    expect(upstreamFailure(429, '<html>Too Many Requests</html>')).toBe('rate');
+    expect(upstreamFailure(429, '')).toBe('rate');
+  });
+
+  it.each([
+    'You have exceeded your rate limit of 5 requests per second',
+    'Too many requests in this second, try again later',
+    'Request limit exceeded',
+  ])('treats a 429 saying "%s" as a burst limit, not a daily quota', async (message) => {
+    upstreams.geoapify = () => json({ statusCode: 429, error: 'Too Many Requests', message }, 429);
+    const env = makeEnv();
+    await worker.fetch(req('/v1/search?text=a'), env);
+    upstreams.geoapify = () => json(geoapifyAutocomplete);
+    await worker.fetch(req('/v1/search?text=b'), env);
+    expect(calls('geoapify')).toHaveLength(2);
+    expect(calls('locationiq')).toHaveLength(1);
+  });
+
   it('fails over a plain 429 (burst limit) for that request only, without resting Geoapify', async () => {
     upstreams.geoapify = () => json({ message: 'Too Many Requests' }, 429);
     const env = makeEnv();
@@ -315,6 +350,69 @@ describe('when to fail over, and remembering it', () => {
     expect(calls('geoapify')).toHaveLength(3);
     expect(calls('ors')).toHaveLength(0);
     expect(calls('locationiq')).toHaveLength(0);
+  });
+
+  it('keeps speed limits and routing on Geoapify after a place-name search times out', async () => {
+    // What the smoke test met: the name search hit the 10 s timeout, LocationIQ answered it, and
+    // the next speed-limit lookup was 502 without asking (Geoapify resting for a minute).
+    const env = makeEnv();
+    upstreams.geoapify = (url, init) => {
+      if (url.pathname === '/v2/places') {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      }
+      if (url.pathname === '/v1/mapmatching') return json(mapMatching);
+      if (url.pathname === '/v1/routing') return json(geoapifyRoute);
+      return init.method === 'POST' ? json({}) : json(geoapifyAutocomplete);
+    };
+    const placeName = '/v1/placename?text=Safeway&lat=37.77&lon=-122.42';
+    expect((await worker.fetch(req(placeName), env)).status).toBe(200);
+    expect(calls('locationiq')).toHaveLength(1);
+    expect((await worker.fetch(speedLimit(), env)).status).toBe(200);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
+    expect((await worker.fetch(req('/v1/search?text=x'), env)).status).toBe(200);
+    expect(calls('geoapify').map(({ url }) => url.pathname)).toEqual([
+      '/v2/places',
+      '/v1/mapmatching',
+      '/v1/routing',
+      '/v1/geocode/search',
+    ]);
+    expect(calls('ors')).toHaveLength(0);
+    expect(calls('locationiq')).toHaveLength(1);
+    // Name search itself goes straight to LocationIQ for a minute instead of timing out again.
+    const target = '/v1/placename?text=Target&lat=37.77&lon=-122.42';
+    expect((await worker.fetch(req(target), env)).status).toBe(200);
+    expect(calls('geoapify')).toHaveLength(4);
+    expect(calls('locationiq')).toHaveLength(2);
+    // After it, a quota answer from the name search still rests everything.
+    vi.setSystemTime(NOON + COOL_OFF_MS);
+    upstreams.geoapify = () => QUOTA();
+    await worker.fetch(req('/v1/placename?text=Costco&lat=37.77&lon=-122.42'), env);
+    expect((await worker.fetch(speedLimit(), env)).status).toBe(502);
+    expect(calls('geoapify')).toHaveLength(5);
+  });
+
+  it('still asks Geoapify for speed limits and category search during an error cool-off', async () => {
+    const env = makeEnv();
+    upstreams.geoapify = () => json({ message: 'Bad Gateway' }, 503);
+    expect((await worker.fetch(req('/v1/search?text=a'), env)).status).toBe(200);
+    upstreams.geoapify = (url) => {
+      if (url.pathname === '/v1/mapmatching') return json(mapMatching);
+      if (url.pathname === '/v2/places') return json({ type: 'FeatureCollection', features: [] });
+      return json(geoapifyAutocomplete);
+    };
+    // Endpoints with a backup go straight to it for the minute...
+    expect((await worker.fetch(req('/v1/search?text=b'), env)).status).toBe(200);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
+    expect(calls('locationiq')).toHaveLength(2);
+    expect(calls('ors')).toHaveLength(1);
+    // ...but those without one still ask Geoapify rather than answer a sure 502.
+    expect((await worker.fetch(speedLimit(), env)).status).toBe(200);
+    expect((await worker.fetch(req(PLACES), env)).status).toBe(200);
+    expect(calls('geoapify').map(({ url }) => url.pathname)).toEqual([
+      '/v1/geocode/search',
+      '/v1/mapmatching',
+      '/v2/places',
+    ]);
   });
 
   it('still skips the speed-limit call while routing has Geoapify resting', async () => {

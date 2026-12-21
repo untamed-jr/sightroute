@@ -32,6 +32,7 @@ import { searchBusinesses, type BusinessConfig } from './business';
 import { CACHE_HEADER, cacheKeyUrl, withCache, type CachedEndpoint } from './cache';
 import {
   NO_BACKUP,
+  SPEEDLIMIT_RETRY_DELAY_MS,
   takeLocationiq,
   takeOrs,
   withFailover,
@@ -224,8 +225,8 @@ function locationiqBackup(env: Env, url: (key: string) => URL): Backup | null {
 
 /**
  * For Geoapify endpoints with no backup (category search, speed limits): while Geoapify rests
- * after a failure, answer "busy" without calling it. Only when a backup key is set, since only
- * then does the relay remember failures at all.
+ * after a quota answer (`skipWhile: 'quota'`), answer "busy" without calling it. Only when a
+ * backup key is set, since only then does the relay remember failures at all.
  */
 function noBackup(env: Env): Backup | null {
   return env.LOCATIONIQ_API_KEY || env.ORS_API_KEY ? NO_BACKUP : null;
@@ -313,7 +314,7 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
             geoapifyPlacesToPelias(body, category),
           ),
         noBackup(env),
-        { remember: 'quota' },
+        { remember: 'quota', skipWhile: 'quota' },
       ),
     ctx,
   );
@@ -322,7 +323,8 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
 /**
  * Places whose name matches the text near a point (Geoapify Places `name` filter, 1 credit). The
  * app asks only when a search found no businesses. Geoapify only, like category search; while
- * Geoapify is out, a LocationIQ search bounded to the same area stands in.
+ * Geoapify is out, a LocationIQ search bounded to the same area stands in. Only a quota answer
+ * rests Geoapify (a slow name search must not take routing and speed limits down with it).
  */
 async function handlePlaceName(
   request: Request,
@@ -344,6 +346,11 @@ async function handlePlaceName(
             geoapifyPlaceNameToPelias,
           ),
         locationiqBackup(env, (key) => locationiqPlaceNameUrl(key, params)),
+        // A name search over Places can be slow (smoke runs saw it hit the 10 s timeout): that
+        // says nothing about routing or map matching, so only a quota answer rests Geoapify for
+        // everyone. An error rests it for name search alone, which then goes straight to
+        // LocationIQ for a minute instead of waiting for the timeout each time.
+        { remember: 'quota', ownCoolOff: 'placename' },
       ),
     ctx,
   );
@@ -375,7 +382,9 @@ async function handleBusiness(request: Request, env: Env): Promise<Response> {
 /**
  * The posted limit on the road the driver is on, from a short trace of recent fixes (Geoapify
  * Map Matching, 1 credit). Geoapify only: `valhalla` mode answers 502 without calling out, and
- * there is no backup, so while Geoapify is out the app gets no limit (502), as before.
+ * there is no backup, so while Geoapify is out of quota the app gets no limit (502), as before.
+ * During a short error cool-off it still asks (there is nothing else to answer with), and a burst
+ * limit (a plain 429) is retried once after {@link SPEEDLIMIT_RETRY_DELAY_MS}.
  */
 async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
@@ -384,11 +393,16 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   // Why a 502 happened, for the smoke test only (`wantsDiagnostics`, `upstreamFailureDetail`):
   // never the key, a URL or a coordinate. Stays as set here when Geoapify was resting and so never
   // asked.
-  let detail = 'geoapify resting after an earlier failure, not asked';
+  let detail = 'geoapify resting after a quota or key refusal, not asked';
   const result = await withFailover(
     async () => {
-      const raw = await requestUpstream(url, body);
-      const r = classifyUpstream(raw);
+      let raw = await requestUpstream(url, body);
+      let r = classifyUpstream(raw);
+      if (r.kind === 'unavailable' && r.failure === 'rate') {
+        await new Promise((resolve) => setTimeout(resolve, SPEEDLIMIT_RETRY_DELAY_MS));
+        raw = await requestUpstream(url, body);
+        r = classifyUpstream(raw);
+      }
       if (r.kind === 'unavailable')
         detail = upstreamFailureDetail('geoapify', raw, env.UPSTREAM_API_KEY);
       if (r.kind !== 'ok') return r;
@@ -397,7 +411,7 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
       return t;
     },
     noBackup(env),
-    { remember: 'none' },
+    { remember: 'none', skipWhile: 'quota' },
   );
   if (result.kind === 'unavailable') {
     // `JSON.stringify` leaves out an undefined `detail`.
