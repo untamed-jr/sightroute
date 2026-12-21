@@ -30,10 +30,10 @@ Spanish Siri phrases.
 ### Promotional text
 
 ```text
-Ve lectores de placas y cámaras de velocidad y de semáforo en tu camino, recibe un aviso tranquilo y planifica Rutas privadas. Sin cuenta, sin anuncios, sin rastreo.
+Avisos de cámaras, Rutas privadas, paradas, límites de velocidad y CarPlay. Sabe qué hay en tu camino, en español o inglés. Sin cuenta, anuncios ni rastreo.
 ```
 
-Count: 165 / 170.
+Count: 156 / 170.
 
 ### Keywords
 
@@ -47,56 +47,67 @@ app or company names, no "policía", "multa" or "radar" (they would misdescribe 
 ### Description
 
 ```text
-Sightroute es un mapa tranquilo y moderno para quienes conducen a diario: muestra dónde hay cámaras, te avisa al acercarte a ellas y puede planificar rutas que cuidan más la privacidad de tus viajes.
+Sightroute es un mapa tranquilo para quienes conducen a diario: muestra dónde hay cámaras, te avisa al acercarte y planifica rutas que cuidan más la privacidad de tus viajes.
 
 SABE QUÉ HAY EN TU RUTA
-• Ve los lectores automáticos de placas (ALPR), las cámaras de velocidad y las cámaras de semáforo en rojo en un mapa claro, en modo claro u oscuro.
-• Toca una cámara para ver su tipo, hacia dónde mira, quién la opera cuando OpenStreetMap lo indica y de dónde viene la información.
-• Una pequeña insignia muestra cuántas cámaras mapeadas hay a menos de una milla.
+• Ve lectores de placas (ALPR), cámaras de velocidad y de semáforo en rojo mapeadas, en un mapa claro u oscuro.
+• Toca una cámara para ver su tipo, hacia dónde mira, quién la opera cuando OpenStreetMap lo indica y su fuente.
+• Activa el mapa de calor para ver dónde se concentran las cámaras mapeadas al alejar el mapa.
+• Busca una dirección, un lugar o un negocio por su nombre.
 
 UN AVISO, NO UNA DISTRACCIÓN
-• Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave cuando te acercas a una cámara.
+• Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave.
 • Los avisos funcionan con o sin ruta. Toca Conducir y listo.
-• Los avisos toman en cuenta hacia dónde mira la cámara, así que las que apuntan a otra vía no te molestan.
-• Elige la distancia del aviso y de qué tipos de cámaras quieres que te avise. Lo que muestra el mapa es un ajuste aparte.
+• Cuando el mapa indica hacia dónde mira la cámara, las que apuntan a otra vía no te molestan.
+• Elige la distancia del aviso y qué tipos de cámaras te avisan.
+• Una señal muestra el límite de velocidad, con ruta o en modo Conducir, donde los datos del mapa lo tienen.
 
 RUTAS PRIVADAS
-• Activa la Ruta privada para planificar una ruta con la menor cantidad posible de cámaras lectoras de placas, con un desvío razonable.
-• Las tarjetas de ruta comparan tus opciones lado a lado, por ejemplo 24 min con 6 cámaras, o 29 min sin ninguna.
-• Si en un viaje no se puede evitar una cámara, Sightroute te lo dice con claridad.
+• Planifica una ruta con la menor cantidad posible de cámaras lectoras de placas, con un desvío razonable.
+• Compara las opciones lado a lado, con tiempo y número de cámaras.
+• Agrega hasta 3 paradas a un viaje.
+• Si no se puede evitar una cámara, Sightroute te lo dice con claridad.
 
 NAVEGACIÓN PASO A PASO
-• Guía por voz en español, un aviso claro del próximo giro, hora de llegada y distancia restante.
-• Recálculo automático si te sales de la ruta, conservando tu elección de Ruta privada.
+• Guía por voz en español, aviso claro del próximo giro, hora de llegada y distancia restante.
+• Recálculo automático que conserva tu elección de Ruta privada.
 • En un viaje que inicias, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
+• Si un servicio de rutas o búsqueda está saturado, se intenta con uno de respaldo.
 
-HECHO PARA PLEGABLES
-• Se adapta al iPhone Duo: el mapa con un panel lateral cuando está abierto, y el mapa sobre la guía cuando está medio plegado, donde el sistema lo permite.
-• Nada que necesites tocar queda sobre el pliegue.
+EN EL AUTO Y DE UN VISTAZO
+• CarPlay: mapa, búsqueda de destino, opciones de ruta y guía paso a paso con avisos de cámaras.
+• Tu viaje en la pantalla bloqueada y la Dynamic Island, con avisos de cámaras opcionales en la pantalla bloqueada y el Apple Watch.
+• Siri y Atajos: inicia un recorrido o una Ruta privada a casa (las frases de Siri están en inglés).
+• Widgets para la pantalla de inicio y la pantalla bloqueada.
+
+FÁCIL DE LEER
+• En español e inglés.
+• Marcadores con formas distintas y texto de guía extragrande, opcionales. El texto sigue el tamaño de letra de tu teléfono.
+• Se adapta al iPhone Duo, con un panel lateral cuando está abierto.
 
 PRIVADO POR DISEÑO
 • Sin cuenta. Sin anuncios. Sin analíticas. No se vende nada.
 • Los avisos de cámaras se calculan en tu iPhone. Tu ubicación no se envía a ningún lado para ellos.
-• Solo salen de tu teléfono los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a unos 1 km para los lugares cercanos y, para la señal de límite de velocidad cuando conduces sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, y de ahí al servicio de rutas. Nunca las vendemos ni usamos para otra cosa, y no guardamos nada que las ligue a ti: una búsqueda idéntica puede responderse desde una caché compartida durante una hora como máximo.
-• Los favoritos, las búsquedas recientes y los ajustes se quedan en tu teléfono, y puedes borrarlos en Ajustes.
-• El acceso a la ubicación es solo "Al usar la app". Sightroute nunca pide "Siempre".
+• Para buscar, trazar rutas y ver límites de velocidad, tu teléfono envía solo los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a 1 km aprox. para resultados cercanos y, para la señal de límite sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, al servicio que responde. No las vendemos ni usamos para otra cosa, ni guardamos nada que las ligue a ti: una búsqueda idéntica puede responderse desde una caché compartida hasta por una hora.
+• Favoritos, búsquedas recientes y ajustes se quedan en tu teléfono; puedes borrarlos en Ajustes.
+• Acceso a la ubicación solo "Al usar la app". Sightroute nunca pide "Siempre".
 
 DATOS ABIERTOS, CÓDIGO ABIERTO
-• Las ubicaciones de las cámaras vienen de OpenStreetMap, el mapa libre que cualquiera puede editar, y se actualizan cada noche. ¿Viste una cámara que falta? Agrégala a OpenStreetMap y todos se benefician.
+• Las cámaras vienen de OpenStreetMap, el mapa libre que cualquiera puede editar, y se actualizan cada noche. ¿Falta una? Agrégala y todos se benefician.
 • Datos del mapa © OpenStreetMap contributors. Mapas de OpenFreeMap.
 • El código de Sightroute es abierto, bajo la licencia Apache 2.0.
 
-Sightroute es gratis, sin compras dentro de la app y sin trucos. Por ahora solo en Estados Unidos.
+Sightroute es gratis, sin compras dentro de la app. Por ahora solo en Estados Unidos.
 
-Los datos de cámaras los mapea la comunidad y pueden estar incompletos o desactualizados. Respeta siempre las leyes de tránsito y mantén la vista en el camino.
+Los datos de cámaras los mapea la comunidad y pueden estar incompletos o desactualizados. Respeta las leyes de tránsito y mantén la vista en el camino.
 ```
 
-Count: 3,335 / 4,000 characters.
+Count: 3,791 / 4,000 characters.
 
 ### What's New (first release in Spanish)
 
 ```text
-Primera versión en español. Ve las cámaras en el mapa, recibe avisos al acercarte y planifica Rutas privadas.
+Primera versión. Ve las cámaras mapeadas, recibe avisos al acercarte, planifica Rutas privadas con paradas y usa Sightroute en CarPlay, en español o inglés.
 ```
 
 ## Google Play (Spanish, es-419)

@@ -1,6 +1,10 @@
 # App Store listing (App Store Connect)
 
-Copy and paste these fields into App Store Connect. Limits come from Apple's
+The **Store metadata** workflow sends the description, promotional text, keywords, name,
+subtitle, URLs, categories, age rating and review details to App Store Connect from
+`apps/mobile/store.config.json` (see [Pushing this listing](#pushing-this-listing)). When you edit
+copy, edit that file and this one together: a test compares the description, promotional text and
+What's New. Limits come from Apple's
 [app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information)
 and [platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information)
 reference pages (checked 2026-12-18). The character counts below were measured with a script;
@@ -61,10 +65,10 @@ a physical location" ([App Store categories](https://developer.apple.com/app-sto
 ### Promotional text (can be changed without a new build)
 
 ```text
-See license plate readers, speed and red-light cameras on your drive, get a calm heads-up before each one, and plan Privacy routes. No account, no ads, no tracking.
+Camera alerts, Privacy routes, trips with stops, speed limits and CarPlay. Know what's on your road, in English or Spanish. No account, no ads, no tracking.
 ```
 
-Count: 164 / 170.
+Count: 156 / 170.
 
 ### Keywords
 
@@ -87,54 +91,76 @@ Count: 100 / 100 bytes. Notes:
 Sightroute is a calm, modern map for everyday drivers that shows where cameras are, gives you a heads-up as you approach them, and can plan routes that keep your trips more private.
 
 KNOW WHAT'S ON YOUR ROUTE
-• See automated license plate readers (ALPRs), speed cameras and red-light cameras on a clean light or dark map.
-• Tap any camera to see its type, which way it faces, who operates it when OpenStreetMap says, and where the information came from.
-• A small badge shows how many mapped cameras are within about a mile.
+• See mapped automated license plate readers (ALPRs), speed cameras and red-light cameras on a light or dark map.
+• Tap a camera to see its type, which way it faces, who operates it when OpenStreetMap says, and its source.
+• Turn on the camera heat map to see where mapped cameras cluster when zoomed out.
+• Search for an address, a place or a business by name.
 
 A HEADS-UP, NOT A DISTRACTION
-• A short chime, a spoken line such as "License plate camera ahead, 500 feet", and a gentle vibration as you approach a camera.
+• A short chime, a spoken line such as "License plate camera ahead, 500 feet", and a gentle vibration.
 • Alerts work with or without a route. Tap Drive and just go.
-• Alerts take the camera's facing direction into account, so cameras pointing across your road stay quiet.
-• Choose the alert distance and which camera types alert you. What the map shows is a separate setting.
+• Where the map records which way a camera faces, cameras pointing across your road stay quiet.
+• Choose the alert distance and which camera types alert you.
+• A speed limit sign shows the posted limit, on a route or in Drive mode, where map data has it.
 
 PRIVACY ROUTES
-• Turn on Privacy route to plan a route with as few plate-reader cameras as possible, within a sensible detour.
-• Route cards compare your options side by side, for example 24 min with 6 cameras, or 29 min with none.
-• If a camera can't be avoided on a trip, Sightroute tells you plainly.
+• Plan a route with as few plate-reader cameras as possible, within a sensible detour.
+• Compare route options side by side, with time and camera counts.
+• Add up to 3 stops to a trip.
+• If a camera can't be avoided, Sightroute tells you plainly.
 
 TURN-BY-TURN NAVIGATION
 • Voice guidance, a clear maneuver banner, arrival time and distance left.
-• Automatic rerouting if you leave the route, keeping your Privacy route choice.
+• Automatic rerouting that keeps your Privacy route choice.
 • On a trip you start, guidance and alerts keep going with the screen off or another app in front.
+• If one routing or search service is busy, a backup is tried.
 
-BUILT FOR FOLDABLES
-• Adapts to iPhone Duo: the map plus a side panel when open, and the map above guidance when half-folded where the system supports it.
-• Nothing you need to tap sits on the fold.
+IN THE CAR AND AT A GLANCE
+• CarPlay: the map, destination search, route choices and turn-by-turn with camera warnings.
+• Your trip on the Lock Screen and Dynamic Island, with optional camera alerts on the Lock Screen and Apple Watch.
+• Siri and Shortcuts: start a drive or a Privacy route home.
+• Home Screen and Lock Screen widgets.
+
+MADE TO BE READABLE
+• English and Spanish.
+• Optional shape-coded camera pins and extra-large guidance text. Text follows your phone's text size.
+• Adapts to iPhone Duo, with a side panel when open.
 
 PRIVATE BY DESIGN
 • No account. No ads. No analytics. Nothing sold.
 • Camera alerts are worked out on your iPhone. Your location is not sent anywhere for them.
-• Only the points of a route you request, the text you search for, your location rounded to about 1 km for nearby places and, for the speed limit sign when you drive without a route, your last few positions leave your phone. They pass through our relay, which keeps no logs, and on to the routing service. We never sell them or use them for anything else, and keep nothing that ties them to you: identical searches may be answered from a shared cache for up to an hour.
+• For search, routing and speed limits, your phone sends only the route points you request, the text you search for, your location rounded to about 1 km for nearby results and, for the speed limit sign without a route, your last few positions. They pass through our relay, which keeps no logs, to the service that answers. We never sell them or use them for anything else, and keep nothing that ties them to you: identical searches may be answered from a shared cache for up to an hour.
 • Favorites, recent searches and settings stay on your phone, and you can clear them in Settings.
 • Location access is "While Using the App" only. Sightroute never asks for "Always".
 
 OPEN DATA, OPEN SOURCE
-• Camera locations come from OpenStreetMap, the free map anyone can edit, and are refreshed nightly. Spot a missing camera? Add it to OpenStreetMap and everyone benefits.
+• Camera locations come from OpenStreetMap, the free map anyone can edit, refreshed nightly. Spot a missing camera? Add it and everyone benefits.
 • Map data © OpenStreetMap contributors. Map tiles by OpenFreeMap.
 • Sightroute's code is open source under the Apache 2.0 license.
 
-Sightroute is free, with no in-app purchases and no catch. US only for now.
+Sightroute is free, with no in-app purchases. US only for now.
 
 Camera data is community-mapped and may be incomplete or out of date. Always follow traffic laws and keep your eyes on the road.
 ```
 
-Count: 2,977 / 4,000 characters.
+Count: 3,469 / 4,000 characters.
 
 ### What's New (first release)
 
 ```text
-First release. See cameras on the map, get alerts as you approach them, and plan Privacy routes.
+First release. See mapped cameras, get alerts as you approach them, plan Privacy routes with stops, and use Sightroute on CarPlay, in English or Spanish.
 ```
+
+## Pushing this listing
+
+Run **Actions → Store metadata → Run workflow** on `main`. Steps, secrets and what stays manual
+are in [docs/release.md](../docs/release.md#app-store-listing-eas-metadata).
+
+Before you submit, test on a device the features that have not run on one: CarPlay, the Live
+Activity, Siri and Shortcuts, the widgets and background alerts (`docs/carplay.md`,
+`docs/live-activity.md`, `docs/shortcuts-and-widgets.md`). The description claims them because the
+TestFlight build of 2026-12-21 had all four build flags on. Remove a bullet if a build leaves one
+out or it doesn't work.
 
 ## Age rating questionnaire
 
