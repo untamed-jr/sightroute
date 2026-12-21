@@ -24,7 +24,7 @@ import {
   resetFailoverState,
 } from '../src/failover';
 import worker, { type Env } from '../src/index';
-import { upstreamFailure } from '../src/upstream';
+import { PLACENAME_TIMEOUT_MS, UPSTREAM_TIMEOUT_MS, upstreamFailure } from '../src/upstream';
 import {
   AVOID_SQUARE_METERS,
   ORS_MAX_AVOID_DISTANCE_METERS,
@@ -389,6 +389,17 @@ describe('when to fail over, and remembering it', () => {
     await worker.fetch(req('/v1/placename?text=Costco&lat=37.77&lon=-122.42'), env);
     expect((await worker.fetch(speedLimit(), env)).status).toBe(502);
     expect(calls('geoapify')).toHaveLength(5);
+  });
+
+  it('waits less for a place-name search when LocationIQ can stand in', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const placeName = '/v1/placename?text=Safeway&lat=37.77&lon=-122.42';
+    await worker.fetch(req(placeName), makeEnv());
+    expect(timeout.mock.calls[0]).toEqual([PLACENAME_TIMEOUT_MS]);
+    timeout.mockClear();
+    await worker.fetch(req(placeName), makeEnv({ LOCATIONIQ_API_KEY: undefined }));
+    expect(timeout.mock.calls[0]).toEqual([UPSTREAM_TIMEOUT_MS]);
+    timeout.mockRestore();
   });
 
   it('still asks Geoapify for speed limits and category search during an error cool-off', async () => {

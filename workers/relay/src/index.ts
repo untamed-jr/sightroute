@@ -58,9 +58,11 @@ import {
   callUpstream,
   classifyUpstream,
   geocodeUrl,
+  PLACENAME_TIMEOUT_MS,
   provider,
   requestUpstream,
   routeUrl,
+  UPSTREAM_TIMEOUT_MS,
   upstreamFailureDetail,
   type GeocodeEndpoint,
   type UpstreamConfig,
@@ -342,11 +344,13 @@ async function handlePlaceName(
       withFailover(
         async () =>
           translated(
-            await callUpstream(geoapifyPlaceNameUrl(env, params)),
+            await callUpstream(geoapifyPlaceNameUrl(env, params), undefined, undefined, {
+              timeoutMs: env.LOCATIONIQ_API_KEY ? PLACENAME_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS,
+            }),
             geoapifyPlaceNameToPelias,
           ),
         locationiqBackup(env, (key) => locationiqPlaceNameUrl(key, params)),
-        // A name search over Places can be slow (smoke runs saw it hit the 10 s timeout): that
+        // A name search over Places can be slow (smoke runs saw it hit a 10 s timeout): that
         // says nothing about routing or map matching, so only a quota answer rests Geoapify for
         // everyone. An error rests it for name search alone, which then goes straight to
         // LocationIQ for a minute instead of waiting for the timeout each time.

@@ -58,6 +58,13 @@ export type UpstreamResult =
 export const UPSTREAM_TIMEOUT_MS = 10_000;
 
 /**
+ * How long a place-name search waits for Geoapify when LocationIQ can stand in. Geoapify often
+ * never answers this one (every smoke run on 2026-12-21 hit the full 10 s), and someone is looking
+ * at the search screen.
+ */
+export const PLACENAME_TIMEOUT_MS = 2_500;
+
+/**
  * Error bodies are read only this far (never passed on). Generous, since a 400 body may echo a
  * long routing URL and still has to parse as JSON for its no-route code.
  */
