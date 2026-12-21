@@ -225,8 +225,8 @@ function locationiqBackup(env: Env, url: (key: string) => URL): Backup | null {
 
 /**
  * For Geoapify endpoints with no backup (category search, speed limits): while Geoapify rests
- * after a failure, answer "busy" without calling it. Only when a backup key is set, since only
- * then does the relay remember failures at all.
+ * after a quota answer (`skipWhile: 'quota'`), answer "busy" without calling it. Only when a
+ * backup key is set, since only then does the relay remember failures at all.
  */
 function noBackup(env: Env): Backup | null {
   return env.LOCATIONIQ_API_KEY || env.ORS_API_KEY ? NO_BACKUP : null;
@@ -347,8 +347,10 @@ async function handlePlaceName(
           ),
         locationiqBackup(env, (key) => locationiqPlaceNameUrl(key, params)),
         // A name search over Places can be slow (smoke runs saw it hit the 10 s timeout): that
-        // says nothing about routing or map matching, so only a quota answer rests Geoapify.
-        { remember: 'quota' },
+        // says nothing about routing or map matching, so only a quota answer rests Geoapify for
+        // everyone. An error rests it for name search alone, which then goes straight to
+        // LocationIQ for a minute instead of waiting for the timeout each time.
+        { remember: 'quota', ownCoolOff: 'placename' },
       ),
     ctx,
   );
@@ -391,7 +393,7 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   // Why a 502 happened, for the smoke test only (`wantsDiagnostics`, `upstreamFailureDetail`):
   // never the key, a URL or a coordinate. Stays as set here when Geoapify was resting and so never
   // asked.
-  let detail = 'geoapify out of quota until midnight UTC, not asked';
+  let detail = 'geoapify resting after a quota or key refusal, not asked';
   const result = await withFailover(
     async () => {
       let raw = await requestUpstream(url, body);

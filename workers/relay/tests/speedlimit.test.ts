@@ -509,7 +509,7 @@ describe('speed limit failure detail', () => {
     noteGeoapifyFailure('quota');
     const { status, body } = await detailOf(env);
     expect(status).toBe(502);
-    expect(body.detail).toBe('geoapify out of quota until midnight UTC, not asked');
+    expect(body.detail).toBe('geoapify resting after a quota or key refusal, not asked');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

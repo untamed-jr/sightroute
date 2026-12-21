@@ -62,6 +62,11 @@ export function nextMidnightUtc(now: number): number {
 let quotaRestUntil = 0;
 /** After an error, endpoints with a backup do not ask Geoapify before this time. */
 let errorRestUntil = 0;
+/**
+ * Error cool-offs of one endpoint only (`withFailover`'s `ownCoolOff`), by its name: the endpoint
+ * itself skips Geoapify, the others keep asking it.
+ */
+const ownErrorRestUntil = new Map<string, number>();
 
 /** Which rests {@link geoapifyResting} counts: any, or only a quota rest. */
 export type RestKind = 'any' | 'quota';
@@ -136,6 +141,7 @@ export function takeOrs(now = Date.now()): boolean {
 export function resetFailoverState(): void {
   quotaRestUntil = 0;
   errorRestUntil = 0;
+  ownErrorRestUntil.clear();
   for (const l of [...locationiqLimits, ...orsLimits]) l.reset();
 }
 
@@ -159,6 +165,10 @@ export const NO_BACKUP: Backup = async () => ({ kind: 'unavailable' });
  * `skipWhile`: which running rest sends this call straight to `backup`. `'any'` (default) for
  * endpoints with a real backup; `'quota'` for those with none ({@link NO_BACKUP}), which still ask
  * Geoapify during an error cool-off rather than answer a sure 502.
+ *
+ * `ownCoolOff`: a name for this endpoint. Its errors (a 5xx, a timeout) then also rest Geoapify
+ * for {@link COOL_OFF_MS} for this endpoint alone, so a slow place-name search does not make every
+ * following name search wait for the timeout again, while routing and speed limits keep asking.
  */
 export async function withFailover(
   primary: () => Promise<UpstreamResult>,
@@ -166,15 +176,21 @@ export async function withFailover(
   {
     remember = 'all',
     skipWhile = 'any',
-  }: { remember?: 'all' | 'quota' | 'none'; skipWhile?: RestKind } = {},
+    ownCoolOff,
+  }: { remember?: 'all' | 'quota' | 'none'; skipWhile?: RestKind; ownCoolOff?: string } = {},
 ): Promise<UpstreamResult> {
   if (!backup) return primary();
-  if (geoapifyResting(Date.now(), skipWhile)) return backup(UPSTREAM_TIMEOUT_MS);
+  const now = Date.now();
+  const ownRest = ownCoolOff === undefined ? 0 : (ownErrorRestUntil.get(ownCoolOff) ?? 0);
+  if (geoapifyResting(now, skipWhile) || now < ownRest) return backup(UPSTREAM_TIMEOUT_MS);
   const started = Date.now();
   const result = await primary();
   if (result.kind !== 'unavailable') return result;
   if (remember === 'all' || (remember === 'quota' && result.failure === 'quota')) {
     noteGeoapifyFailure(result.failure);
+  }
+  if (ownCoolOff !== undefined && result.failure === 'error') {
+    ownErrorRestUntil.set(ownCoolOff, Math.max(ownRest, Date.now() + COOL_OFF_MS));
   }
   const left = REQUEST_BUDGET_MS - (Date.now() - started);
   return backup(Math.min(UPSTREAM_TIMEOUT_MS, Math.max(MIN_BACKUP_TIMEOUT_MS, left)));

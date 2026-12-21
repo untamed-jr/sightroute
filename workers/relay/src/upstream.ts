@@ -192,13 +192,22 @@ const BURST_WORDING = /\bsecond\b|\bminute\b|\bburst\b|\brate\b|\btoo many reque
 const QUOTA_WORDING = /\bquota\b|\bexhausted\b/i;
 
 /**
- * Whether a 429 body clearly says the daily quota or the credits are spent. A 429 that says
+ * Whether a 429 body (its `message`, for a JSON body) clearly says the daily quota or the credits
+ * are spent. A 429 that says
  * nothing, or speaks of a per-second rate, a burst or "too many requests", is a burst limit: it
  * must not rest Geoapify until midnight.
  */
 export function isDailyQuotaMessage(text: string): boolean {
-  if (DAILY_QUOTA_WORDING.test(text)) return true;
-  return QUOTA_WORDING.test(text) && !BURST_WORDING.test(text);
+  // Only the `message` of a JSON body: its `error` is the status phrase ("Too Many Requests"),
+  // which every 429 carries.
+  const json = parseJson(text);
+  let message = text;
+  if (typeof json === 'object' && json !== null) {
+    const m = (json as { message?: unknown }).message;
+    message = typeof m === 'string' ? m : '';
+  }
+  if (DAILY_QUOTA_WORDING.test(message)) return true;
+  return QUOTA_WORDING.test(message) && !BURST_WORDING.test(message);
 }
 
 /** Classifies a failed status (see {@link UpstreamFailure}); `text` is the cut error body. */

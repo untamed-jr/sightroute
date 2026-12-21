@@ -24,6 +24,7 @@ import {
   resetFailoverState,
 } from '../src/failover';
 import worker, { type Env } from '../src/index';
+import { upstreamFailure } from '../src/upstream';
 import {
   AVOID_SQUARE_METERS,
   ORS_MAX_AVOID_DISTANCE_METERS,
@@ -263,6 +264,25 @@ describe('when to fail over, and remembering it', () => {
   });
 
   it.each([
+    ['Daily quota exceeded', 'quota'],
+    ['Not enough credits on your plan', 'quota'],
+    ['Quota exceeded', 'quota'],
+    ['Too Many Requests', 'rate'],
+    ['You have exceeded your rate limit of 5 requests per second', 'rate'],
+    ['Per-second quota exceeded', 'rate'],
+    ['Request limit exceeded', 'rate'],
+  ])('reads the message of a 429 "%s" as %s', (message, failure) => {
+    const body = JSON.stringify({ statusCode: 429, error: 'Too Many Requests', message });
+    expect(upstreamFailure(429, body)).toBe(failure);
+  });
+
+  it('reads a 429 with no JSON body by its whole text', () => {
+    expect(upstreamFailure(429, 'Daily limit reached')).toBe('quota');
+    expect(upstreamFailure(429, '<html>Too Many Requests</html>')).toBe('rate');
+    expect(upstreamFailure(429, '')).toBe('rate');
+  });
+
+  it.each([
     'You have exceeded your rate limit of 5 requests per second',
     'Too many requests in this second, try again later',
     'Request limit exceeded',
@@ -358,9 +378,15 @@ describe('when to fail over, and remembering it', () => {
     ]);
     expect(calls('ors')).toHaveLength(0);
     expect(calls('locationiq')).toHaveLength(1);
-    // A quota answer from the name search still rests everything.
+    // Name search itself goes straight to LocationIQ for a minute instead of timing out again.
+    const target = '/v1/placename?text=Target&lat=37.77&lon=-122.42';
+    expect((await worker.fetch(req(target), env)).status).toBe(200);
+    expect(calls('geoapify')).toHaveLength(4);
+    expect(calls('locationiq')).toHaveLength(2);
+    // After it, a quota answer from the name search still rests everything.
+    vi.setSystemTime(NOON + COOL_OFF_MS);
     upstreams.geoapify = () => QUOTA();
-    await worker.fetch(req('/v1/placename?text=Target&lat=37.77&lon=-122.42'), env);
+    await worker.fetch(req('/v1/placename?text=Costco&lat=37.77&lon=-122.42'), env);
     expect((await worker.fetch(speedLimit(), env)).status).toBe(502);
     expect(calls('geoapify')).toHaveLength(5);
   });
