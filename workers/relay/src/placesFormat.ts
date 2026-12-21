@@ -192,6 +192,25 @@ export function lookupKeys(token: string, keys: ReadonlySet<string>): string[] {
   }
 }
 
+/** A word written together with the next one must leave at least this much for that word. */
+export const MIN_JOINED_REST = 2;
+
+/**
+ * The extra keys to read for a query word that may be two words of a name written as one
+ * ("wholefoods" for "Whole Foods"): the whole-word blocks (`whole_`) of the word's prefixes.
+ * {@link lookupKeys} already reaches the names whose first word sits in a block keyed by a prefix
+ * of the query word; a whole-word block is the one it misses. At most one set lookup per prefix.
+ */
+export function joinedLookupKeys(token: string, keys: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  const longest = Math.min(MAX_KEY_LENGTH, token.length - MIN_JOINED_REST);
+  for (let length = 2; length <= longest; length++) {
+    const key = `${token.slice(0, length)}_`;
+    if (keys.has(key)) out.push(key);
+  }
+  return out;
+}
+
 // --- Ids and links ------------------------------------------------------------------------------
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

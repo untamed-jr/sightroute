@@ -40,11 +40,18 @@ export function place(
   };
 }
 
-/** A cell file the way the builder writes it (two-letter keys, no splits). */
-export async function cellFile(records: PlaceRecord[], pad = 0): Promise<Uint8Array> {
+/**
+ * A cell file the way the builder writes it: two-letter keys, or longer ones under the prefixes
+ * in `split`, as the builder does for a dense cell.
+ */
+export async function cellFile(
+  records: PlaceRecord[],
+  pad = 0,
+  split: ReadonlySet<string> = new Set(),
+): Promise<Uint8Array> {
   const buckets = new Map<string, string[]>();
   for (const r of records) {
-    for (const key of bucketKeysFor(r.norm)) {
+    for (const key of bucketKeysFor(r.norm, split)) {
       const lines = buckets.get(key) ?? [];
       lines.push(encodeRecord(r));
       buckets.set(key, lines);
