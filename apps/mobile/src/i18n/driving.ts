@@ -22,7 +22,8 @@ export const drivingEn = {
       motorbike: 'Motorbike',
     } satisfies Record<PuckStyle, string>,
     speedLimit: 'Speed limit sign',
-    speedLimitHint: 'Shows the posted limit next to your speed, where the limit is known',
+    speedLimitHint:
+      'Shows the posted limit next to your speed, where the limit is known. Without a route, it sends your last few positions to our relay to look up the road you’re on; nothing is kept.',
     warnOver: 'Warn when over the limit by',
     warnOverHint: 'Your speed turns red',
     warnOverOption: (value: number, units: Units) =>

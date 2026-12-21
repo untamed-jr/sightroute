@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native';
 
 import { drivingStrings } from '../src/i18n/driving';
 import { SpeedLimitSign } from '../src/nav/SpeedLimitSign';
-import { NO_SPEED_READOUT, speedReadout } from '../src/nav/speedReadout';
+import { liveSpeedLimitWanted, NO_SPEED_READOUT, speedReadout } from '../src/nav/speedReadout';
 import { useSettings } from '../src/state/settings';
 import { contrast } from './colorHelpers';
 import { eastRoute } from './navFixtures';
@@ -28,9 +28,12 @@ const nav = (speedMph: number, extra: object = {}) => ({
   progress,
   fix: fix(speedMph),
   offRoute: false,
+  rerouting: false,
   weakSignal: false,
+  status: 'active' as const,
   ...extra,
 });
+const LIVE = { value: 45, unit: 'mph' as const };
 const settings = {
   units: 'imperial' as const,
   showSpeedLimit: true,
@@ -74,9 +77,47 @@ describe('speedReadout', () => {
     expect(speedReadout(nav(30, { weakSignal: true }), settings).speed).toBeNull();
   });
 
-  it('shows nothing in Drive mode or with the sign turned off', () => {
-    expect(speedReadout(nav(30, { mode: 'drive' }), settings)).toBe(NO_SPEED_READOUT);
+  it('shows nothing with the sign turned off', () => {
     expect(speedReadout(nav(30), { ...settings, showSpeedLimit: false })).toBe(NO_SPEED_READOUT);
+    expect(
+      speedReadout(nav(30, { mode: 'drive' }), { ...settings, showSpeedLimit: false }, LIVE),
+    ).toBe(NO_SPEED_READOUT);
+  });
+
+  it('in Drive mode shows the live limit for the road, or just the speed without one', () => {
+    expect(speedReadout(nav(30, { mode: 'drive', route: undefined }), settings, LIVE)).toEqual({
+      limit: 45,
+      speed: 30,
+      over: false,
+    });
+    expect(speedReadout(nav(51, { mode: 'drive' }), settings, LIVE).over).toBe(true);
+    expect(speedReadout(nav(30, { mode: 'drive' }), settings, null)).toEqual({
+      limit: null,
+      speed: 30,
+      over: false,
+    });
+  });
+
+  it('off route or rerouting, shows the live limit until the new route is followed', () => {
+    expect(speedReadout(nav(30, { offRoute: true }), settings, LIVE).limit).toBe(45);
+    expect(speedReadout(nav(30, { rerouting: true }), settings, LIVE).limit).toBe(45);
+    // On the route, the route's own limit wins.
+    expect(speedReadout(nav(30), settings, LIVE).limit).toBe(35);
+  });
+
+  it('knows when a live limit is wanted', () => {
+    const on = { ...settings };
+    expect(liveSpeedLimitWanted(nav(30, { mode: 'drive', status: 'active' }), on)).toBe(true);
+    expect(liveSpeedLimitWanted(nav(30, { status: 'active', offRoute: true }), on)).toBe(true);
+    expect(liveSpeedLimitWanted(nav(30, { status: 'active', rerouting: true }), on)).toBe(true);
+    expect(liveSpeedLimitWanted(nav(30, { status: 'active' }), on)).toBe(false);
+    expect(liveSpeedLimitWanted(nav(30, { mode: 'drive', status: 'ended' }), on)).toBe(false);
+    expect(
+      liveSpeedLimitWanted(nav(30, { mode: 'drive', status: 'active' }), {
+        ...on,
+        showSpeedLimit: false,
+      }),
+    ).toBe(false);
   });
 });
 
