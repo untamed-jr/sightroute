@@ -115,6 +115,9 @@ jobs:
     # reportedly has Xcode 27.1 as well; both paths are kept on purpose.)
     runs-on: xcode-27
     timeout-minutes: 120
+    # contents: write only to record each TestFlight build as a GitHub pre-release (last step).
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: apps/mobile
@@ -218,3 +221,39 @@ jobs:
         env:
           IPA: ${{ runner.temp }}/eas-artifacts/sightroute-ios-production.ipa
         run: eas submit --platform ios --profile production --path "$IPA" --non-interactive
+
+      # During TestFlight the app stays at version 1.0.0 and each upload is a new build
+      # (docs/release.md). Record each one as a GitHub pre-release, tagged v1.0.0-build.N, with
+      # the commits since the previous TestFlight build as notes. Also keeps the old 0.x releases
+      # marked as pre-releases, so none of them shows as "Latest".
+      - name: Record the build as a GitHub pre-release
+        if: ${{ inputs.submit && inputs.profile == 'production' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA: ${{ runner.temp }}/eas-artifacts/sightroute-ios-production.ipa
+        working-directory: .
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ipa"
+          rm -rf "$work" && mkdir -p "$work"
+          unzip -q "$IPA" 'Payload/*.app/Info.plist' -d "$work"
+          plist=$(ls "$work"/Payload/*.app/Info.plist)
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")
+          tag="v${version}-build.${build}"
+          echo "TestFlight build: $version ($build) -> $tag"
+          previous=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(test("-build\\."))][0] // ""')
+          args=(--prerelease --latest=false --target "$GITHUB_SHA"
+            --title "$version (build $build) - TestFlight"
+            --generate-notes)
+          if [ -n "$previous" ]; then args+=(--notes-start-tag "$previous"); fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already exists"
+          else
+            gh release create "$tag" "${args[@]}"
+          fi
+          for old in $(gh release list --limit 50 --json tagName,isPrerelease \
+              --jq '.[] | select((.tagName | startswith("v0.")) and (.isPrerelease | not)) | .tagName'); do
+            gh release edit "$old" --prerelease --latest=false
+          done
+          echo "GitHub pre-release: $tag" >> "$GITHUB_STEP_SUMMARY"

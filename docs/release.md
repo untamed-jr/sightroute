@@ -19,7 +19,10 @@ with a higher build number.
 1. Merge the work into `main` (squash merge, so each PR title becomes one Conventional Commit).
 2. Run the **EAS build** workflow with profile `production` and submit (see below). EAS raises the
    build number; the version stays 1.0.0.
-3. In App Store Connect, add the build to the tester groups. The first 1.0.0 build needs Beta App
+3. The workflow records the upload as a GitHub **pre-release** tagged `v1.0.0-build.N`, with the
+   commits since the previous TestFlight build as notes, and keeps the old 0.x releases marked as
+   pre-releases.
+4. In App Store Connect, add the build to the tester groups. The first 1.0.0 build needs Beta App
    Review for external testers; later 1.0.0 builds usually go straight through.
 
 The **Release Please** workflow (`.github/workflows/release-please.yml`) is paused (manual run
