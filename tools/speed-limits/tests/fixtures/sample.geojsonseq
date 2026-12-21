@@ -1,0 +1,8 @@
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.6,39.7],[-75.6,39.71],[-75.60001,39.72]]},"properties":{"@id":100,"highway":"motorway","maxspeed":"65 mph","oneway":"yes"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.6,39.7],[-75.59,39.7],[-75.58,39.7]]},"properties":{"@id":101,"highway":"residential"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.55,39.73],[-75.549,39.73],[-75.549,39.731],[-75.55,39.731],[-75.55,39.73]]},"properties":{"@id":102,"highway":"primary","junction":"roundabout","maxspeed":"25 mph"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.56,39.74],[-75.555,39.74]]},"properties":{"@id":103,"highway":"service"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.56,39.75],[-75.555,39.75]]},"properties":{"@id":104,"highway":"service","maxspeed":"15 mph"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.56,39.76],[-75.555,39.76]]},"properties":{"@id":105,"highway":"secondary","maxspeed:forward":"45 mph","maxspeed:backward":"35 mph"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.555,39.74],[-75.555,39.75]]},"properties":{"@id":107,"highway":"tertiary","maxspeed":"30"}}
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-75.555,39.75],[-75.555,39.76]]},"properties":{"@id":108,"highway":"residential","area":"yes","maxspeed":"US:urban"}}

@@ -1,0 +1,97 @@
+# Speed-limit packs
+
+Turns OpenStreetMap road data into small per-state packs of posted speed limits that the app
+can download and query on the phone, with no network lookup while driving.
+
+Status: measurement. The `Speed-limit packs` workflow builds packs for Delaware, New York, Texas
+and California and reports their sizes, coverage and a whole-US estimate. The app doesn't use
+them yet.
+
+## Run it locally
+
+Needs [osmium-tool](https://osmcode.org/osmium-tool/) (`apt install osmium-tool`,
+`brew install osmium-tool`).
+
+```sh
+curl -LO https://download.geofabrik.de/north-america/us/delaware-latest.osm.pbf
+npm run build -w tools/speed-limits -- build --pbf delaware-latest.osm.pbf --state delaware --out packs
+npm run build -w tools/speed-limits -- summary --dir packs
+npm test -w tools/speed-limits
+```
+
+`build` writes `packs/delaware.srsl` (raw), `packs/delaware.srsl.gz` (what the phone would
+download) and `packs/delaware.stats.json`. It runs:
+
+```sh
+osmium tags-filter in.osm.pbf w/highway=motorway,motorway_link,…,service -o roads.osm.pbf
+osmium export roads.osm.pbf -f geojsonseq --geometry-types=linestring -x print_record_separator=false -a id -o -
+```
+
+and streams the export into the packer. `--input file.geojsonseq` (or `-` for stdin) skips
+osmium. `summary --us-pbf-bytes <n>` adds the whole-US estimate.
+
+## What goes in
+
+Roads tagged `highway=` motorway, trunk, primary, secondary, tertiary (and their `_link`s),
+unclassified, residential, living_street or service, that have a usable `maxspeed`,
+`maxspeed:forward` or `maxspeed:backward`. `area=yes` ways are skipped. Every road of these
+classes counts toward coverage, tagged or not.
+
+`maxspeed` is turned into mph (`src/maxspeed.ts`):
+
+| Value                           | Result                                                       |
+| ------------------------------- | ------------------------------------------------------------ |
+| `35 mph`                        | 35                                                           |
+| `35` (bare, ≤ 85)               | 35 mph, flagged "unit assumed"                               |
+| `100` (bare, > 85)              | km/h → 62 mph, flagged "unit assumed"                        |
+| `50 km/h`, `10 knots`           | converted, rounded                                           |
+| `none`                          | "no limit" (255)                                             |
+| `signals`, `variable`           | "variable" (254)                                             |
+| `US:urban`, `US:CA:rural`, walk | no number; left for legal defaults later                     |
+| `35;45`, `25-35 mph`            | the lowest                                                   |
+| `:forward` / `:backward`        | stored per direction (one extra byte, only when they differ) |
+| `oneway=-1`                     | the way is reversed so "forward" is the direction of travel  |
+
+The OSM wiki says a bare number is km/h and US values should say `mph`. Every US sign is in mph,
+so a bare US number is far more likely a missing unit than km/h (a bare `35` read as km/h would
+show 22 mph). No posted US limit is above 85 mph, so bigger bare numbers are taken as km/h. The
+summary counts each form per state, so the rule can be revisited with data.
+
+## Format, version 1
+
+Little-endian. Coordinates are integers in 1e-5 degrees (about 1.1 m). Full spec in
+`src/format.ts`.
+
+- **Header** (32 bytes): magic `SRSL`, version `1`, header size, tile size (5000 = 0.05°,
+  about 5.5 km), grid origin and size, tile count, road-piece count.
+- **Tile directory**: 12 bytes per non-empty tile (`key = row × cols + col`, offset, length),
+  sorted by key, so the phone binary-searches it and decodes only the tiles near it.
+- **Tile body**: varint road count, then per road: limit byte (mph; 0 unknown, 254 variable,
+  255 none), flags byte (4-bit road class, oneway, has-backward-limit, unit-assumed), optional
+  backward limit byte, varint point count, and zigzag-varint deltas of the points (the first
+  from the tile's south-west corner).
+- Geometry is simplified with Douglas–Peucker at 5 m (in local metres) before quantizing.
+- A road is stored in every tile one of its segments passes through, so a long straight
+  segment is found even in a tile that holds none of its points.
+
+**Compression: gzip.** The workflow reports gzip -9 and Brotli 11 sizes. gzip is the shipped
+choice because the phone can decode it cheaply: a small pure-JS inflater (such as fflate) or
+the platform's zlib, and iOS/Android HTTP stacks decode it transparently. Brotli is usually
+smaller, but needs a much larger JS decoder in a React Native app. Revisit if the measured
+difference is large.
+
+`src/decode.ts` (with `format.ts`, `varint.ts` and `geometry.ts`) has no dependencies and no
+Node imports, so the app can copy it: `openPack(bytes)` reads the header,
+`nearestLimit(pack, lat, lon, heading?)` returns the limit of the nearest road within 30 m.
+With a heading it prefers roads lined up with the direction of travel, skips the opposite
+carriageway of a divided road, and picks the direction-specific limit.
+
+## Privacy and licence
+
+- The packs are built only from public OpenStreetMap data. Nothing about users goes in.
+- The app downloads a whole state at a time, so the server only learns which state a pack was
+  requested for, not where the phone is or where it goes. Lookups happen on the phone.
+- OpenStreetMap data is © OpenStreetMap contributors, under the
+  [Open Database License](https://www.openstreetmap.org/copyright). A pack is a derived
+  database, so wherever it is distributed or shown, credit "© OpenStreetMap contributors" and
+  keep it under the ODbL.

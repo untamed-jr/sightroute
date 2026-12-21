@@ -1,0 +1,18 @@
+{
+  "name": "@sightroute/speed-limits",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds compact per-state speed-limit packs from OpenStreetMap (ODbL).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

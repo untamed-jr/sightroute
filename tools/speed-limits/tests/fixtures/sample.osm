@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="hand-written fixture">
+  <node id="1" version="1" lat="39.7000000" lon="-75.6000000"/>
+  <node id="2" version="1" lat="39.7100000" lon="-75.6000000"/>
+  <node id="3" version="1" lat="39.7200000" lon="-75.6000100"/>
+  <node id="4" version="1" lat="39.7000000" lon="-75.5900000"/>
+  <node id="5" version="1" lat="39.7000000" lon="-75.5800000"/>
+  <node id="6" version="1" lat="39.7300000" lon="-75.5500000"/>
+  <node id="7" version="1" lat="39.7300000" lon="-75.5490000"/>
+  <node id="8" version="1" lat="39.7310000" lon="-75.5490000"/>
+  <node id="9" version="1" lat="39.7310000" lon="-75.5500000"/>
+  <node id="10" version="1" lat="39.7400000" lon="-75.5600000"/>
+  <node id="11" version="1" lat="39.7400000" lon="-75.5550000"/>
+  <node id="12" version="1" lat="39.7500000" lon="-75.5600000"/>
+  <node id="13" version="1" lat="39.7500000" lon="-75.5550000"/>
+  <node id="14" version="1" lat="39.7600000" lon="-75.5600000"/>
+  <node id="15" version="1" lat="39.7600000" lon="-75.5550000"/>
+  <way id="100" version="1">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="motorway"/><tag k="maxspeed" v="65 mph"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="101" version="1">
+    <nd ref="1"/><nd ref="4"/><nd ref="5"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="102" version="1">
+    <nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="9"/><nd ref="6"/>
+    <tag k="highway" v="primary"/><tag k="junction" v="roundabout"/><tag k="maxspeed" v="25 mph"/>
+  </way>
+  <way id="103" version="1">
+    <nd ref="10"/><nd ref="11"/>
+    <tag k="highway" v="service"/>
+  </way>
+  <way id="104" version="1">
+    <nd ref="12"/><nd ref="13"/>
+    <tag k="highway" v="service"/><tag k="maxspeed" v="15 mph"/>
+  </way>
+  <way id="105" version="1">
+    <nd ref="14"/><nd ref="15"/>
+    <tag k="highway" v="secondary"/><tag k="maxspeed:forward" v="45 mph"/><tag k="maxspeed:backward" v="35 mph"/>
+  </way>
+  <way id="106" version="1">
+    <nd ref="10"/><nd ref="12"/>
+    <tag k="highway" v="footway"/><tag k="maxspeed" v="5 mph"/>
+  </way>
+  <way id="107" version="1">
+    <nd ref="11"/><nd ref="13"/>
+    <tag k="highway" v="tertiary"/><tag k="maxspeed" v="30"/>
+  </way>
+  <way id="108" version="1">
+    <nd ref="13"/><nd ref="15"/>
+    <tag k="highway" v="residential"/><tag k="area" v="yes"/><tag k="maxspeed" v="US:urban"/>
+  </way>
+</osm>
