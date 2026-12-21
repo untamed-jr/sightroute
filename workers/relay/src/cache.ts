@@ -14,9 +14,10 @@
  * app token or anything about the caller (IP, headers), and the stored entry is the translated
  * body with a `max-age`, nothing else.
  *
- * The Cache API is per Cloudflare data centre and only works on a custom domain or route: on
- * `*.workers.dev` Cloudflare documents its operations as having no effect, so every lookup misses
- * there. It fails open: any cache error means asking Geoapify as before.
+ * The Cache API is per Cloudflare data centre. Cloudflare's docs disagree on whether it works on
+ * `*.workers.dev` (one page says its operations have no effect there, the Cache API page implies
+ * they work), so the smoke test's `X-Sightroute-Cache` header is what settles it for a deploy. It
+ * fails open: any cache error means asking Geoapify as before.
  */
 
 import type { UpstreamResult } from './upstream';
@@ -43,7 +44,7 @@ const SECRET_PARAMS = /^api_?key$/i;
 /**
  * The cache key for a sanitized request: `{origin}/__cache/v1/{provider}/{endpoint}?{params}`,
  * parameters sorted by name, `text` trimmed and lower-cased (geocoding ignores case). Nothing else
- * is normalized, so requests that could get different answers never share a key.
+ * is normalized, so only requests that differ in letter case or surrounding spaces share a key.
  */
 export function cacheKeyUrl(
   origin: string,

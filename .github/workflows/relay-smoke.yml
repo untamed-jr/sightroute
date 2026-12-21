@@ -236,8 +236,8 @@ jobs:
           echo "== shared search cache"
           # The same autocomplete again, in other case and spacing: the relay should answer it from
           # its edge cache (X-Sightroute-Cache: hit) without spending a Geoapify credit. A miss is
-          # only a warning: the Cache API does nothing on *.workers.dev, and the repeat may land on
-          # another Cloudflare data centre.
+          # only a warning: the Cache API may have no effect on *.workers.dev, and the repeat may
+          # land on another Cloudflare data centre.
           sleep 2
           if call autocomplete_repeat GET '/v1/autocomplete?text=%20Coffee%20&lat=37.77&lon=-122.42'; then
             first="$(cache_header autocomplete)"
@@ -246,7 +246,7 @@ jobs:
             if [ -z "$repeat" ]; then
               echo "::warning::cache: no X-Sightroute-Cache header; the deployed relay predates the shared search cache."
             elif [ "$repeat" != hit ]; then
-              echo "::warning::cache: the repeated search was a miss. On *.workers.dev the Cache API has no effect; it needs a custom domain or route (workers/relay/README.md, Shared search cache)."
+              echo "::warning::cache: the repeated search was a miss. The Cache API may have no effect on *.workers.dev (it then needs a custom domain or route), or the repeat reached another Cloudflare data centre; run again to tell (workers/relay/README.md, Shared search cache)."
             elif ! cmp -s "$work/autocomplete.json" "$work/autocomplete_repeat.json"; then
               fail "cache: a hit returned a different answer from the first search"
             fi

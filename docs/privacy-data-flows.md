@@ -51,6 +51,7 @@ Two driving features add no flow, and one adds flow 7:
 - Rate-limits with the Workers Rate Limiting binding (180 requests per minute per client). The key is a SHA-256 hash of the IP address, held in memory at the Cloudflare location for the 60-second window and never written anywhere. A hash is pseudonymous, not anonymous.
 - Has Workers logs, observability and Logpush turned off, and contains no logging statements.
 - Responds with `cache-control: no-store`.
+- Keeps the shared search cache described under flow 2 ("Shared search cache"): sanitized search requests and their answers, up to an hour, at the Cloudflare data centre that served them, with nothing identifying the searcher.
 - Cloudflare operates the network the relay runs on and processes connection data (such as IP addresses) to deliver and protect traffic, under its own privacy policy. We do not enable any Cloudflare feature that records request contents for us.
 
 ### Processors and third parties

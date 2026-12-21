@@ -12,7 +12,7 @@ doc should be fixed.
    on the device, so the user's live location never has to leave it.
 2. **Send as little as possible.** Only route endpoints (with any Route options), search text, and
    a search bias or category-search point rounded to 0.01° go out, through a relay that keeps
-   nothing.
+   nothing about who asked (identical searches may be answered from its one-hour shared cache).
 3. **Keep working when the network doesn't.** The map's camera layer and alerts run from a
    bundled or cached dataset; only routing and search need the relay.
 4. **Don't lock in a provider.** The app speaks only the Valhalla and Pelias API shapes. The relay

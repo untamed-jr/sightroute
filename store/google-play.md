@@ -76,7 +76,7 @@ MADE FOR FOLDABLES
 PRIVATE BY DESIGN
 • No account. No ads. No analytics. Nothing sold.
 • Camera alerts are worked out on your phone. Your location is not sent anywhere for them.
-• Only the points of a route you request, the text you search for, your location rounded to about 1 km for nearby places and, for the speed limit sign when you drive without a route, your last few positions leave your phone. They pass through our relay, which keeps no logs, and on to the routing service. We never store, sell or use them for anything else.
+• Only the points of a route you request, the text you search for, your location rounded to about 1 km for nearby places and, for the speed limit sign when you drive without a route, your last few positions leave your phone. They pass through our relay, which keeps no logs, and on to the routing service. We never sell them or use them for anything else, and keep nothing that ties them to you: identical searches may be answered from a shared cache for up to an hour.
 • Favorites, recent searches and settings stay on your phone, and you can clear them in Settings.
 • Location access is "While using the app" only. Sightroute never asks for "All the time".
 
