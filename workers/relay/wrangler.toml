@@ -34,7 +34,8 @@ persist = false
 head_sampling_rate = 0
 
 # --- Upstream -----------------------------------------------------------------------------------
-# Secrets (never in this file): UPSTREAM_API_KEY, APP_TOKEN. Set with `wrangler secret put`.
+# Secrets (never in this file): UPSTREAM_API_KEY, APP_TOKEN, and optionally LOCATIONIQ_API_KEY and
+# ORS_API_KEY (the busy-time backups, see README.md). Set with `wrangler secret put`.
 [vars]
 # "geoapify": translate to and from Geoapify's Routing and Geocoding APIs (the key goes in as
 # `apiKey`). "valhalla": pass requests through to a Valhalla/Pelias server, e.g. self-hosted.
