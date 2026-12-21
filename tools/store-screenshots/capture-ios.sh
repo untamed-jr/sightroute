@@ -4,8 +4,8 @@
 #   capture-ios.sh <set: 6.9|6.3> <path to Sightroute.app> <out dir>
 #
 # The app must be a screenshot-mode build (EXPO_PUBLIC_SCREENSHOT_MODE=1, see
-# store/screenshots.md). Each shot opens `sightroute://screenshot/<scene>` on a fresh launch of the
-# app and waits for the real screen to load. Options come from the environment:
+# store/screenshots.md). Each shot launches the app afresh with the scene's
+# `sightroute://screenshot/<scene>` link as a launch argument and waits for the real screen to load. Options come from the environment:
 #
 #   SHOT_LANG         en (default) or es
 #   HOME_POINT        lat,lon where the phone is (default: Civic Center, San Francisco)
@@ -70,7 +70,10 @@ open_scene() {
   local scene=$1 extra=${2:-}
   xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
   sleep 2
-  xcrun simctl openurl "$udid" "sightroute://screenshot/$scene?lang=$SHOT_LANG$extra"
+  # A launch argument, not `simctl openurl`: that makes iOS ask "Open in Sightroute?" first
+  # (apps/mobile/src/screenshot/launchLink.ts reads it).
+  xcrun simctl launch "$udid" "$bundle_id" \
+    -screenshotLink "sightroute://screenshot/$scene?lang=$SHOT_LANG$extra"
 }
 
 # capture <file name>
@@ -119,4 +122,11 @@ shot 07-heatmap.png heatmap "" $((SETTLE + 10))
 shot 08-privacy.png privacy "" 8
 
 xcrun simctl status_bar "$udid" clear
+
+# Identical shots mean the app never opened its scenes (a system prompt or a crash, say).
+same=$(cd "$out/$set_name" && shasum -a 256 0*.png | sort | awk '{print $1}' | uniq -d | wc -l | tr -d ' ')
+if [ "$same" -gt 0 ]; then
+  echo "::error::[$set_name] Some shots are identical: the app did not open its scenes. Look at the raw screenshots."
+  exit 1
+fi
 log "Done: $(find "$out/$set_name" -name '*.png' | wc -l | tr -d ' ') files in $out/$set_name"

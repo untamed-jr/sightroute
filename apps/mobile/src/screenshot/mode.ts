@@ -8,7 +8,7 @@ export function isScreenshotFlag(value: string | undefined): boolean {
 /**
  * Screenshot mode: the App Store screenshot pipeline (`.github/workflows/store-screenshots.yml`)
  * builds the app with `EXPO_PUBLIC_SCREENSHOT_MODE=1`, which lets `sightroute://screenshot/<scene>`
- * links set up a known screen (`src/screenshot/scenes.ts`). Off in every other build: store
+ * links (and the launch argument in `launchLink.ts`) set up a known screen (`src/screenshot/scenes.ts`). Off in every other build: store
  * builds (`eas-build.yml`, `eas.json`) never set the flag, and a test checks that.
  *
  * Read with dot access on `process.env` so Expo inlines the value when it bundles the app.

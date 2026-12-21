@@ -84,7 +84,7 @@ What it does:
 2. Creates an **iPhone 18 Pro Max** (6.9") and an **iPhone 18 Pro** (6.3") simulator (the newest
    Pro Max / Pro the runner has, if not those), sets the status bar to 9:41 with full battery and
    signal, grants location ("Always") and puts the phone at the `home_point` input.
-3. For each scene, launches the app fresh with `sightroute://screenshot/<scene>` and takes the
+3. For each scene, launches the app fresh with `sightroute://screenshot/<scene>` as a launch argument and takes the
    screenshot with `xcrun simctl io <device> screenshot`. The Drive shot starts a simulated drive
    along `drive_path` (default: southwest on Market Street toward a plate reader at Van Ness) and
    keeps three frames: `06-drive.png` and the spares `drive-a.png` and `drive-c.png`.

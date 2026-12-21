@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { CameraIndex, type Camera } from '@sightroute/core';
 import { render } from '@testing-library/react-native';
+import { Settings } from 'react-native';
 import { router } from 'expo-router';
 
 import { redirectSystemPath } from '../src/app/+native-intent';
 import { screenshotCamera } from '../src/screenshot/camera';
+import { LAUNCH_LINK_KEY, screenshotLaunchPath } from '../src/screenshot/launchLink';
 import { isScreenshotFlag, SCREENSHOT_MODE } from '../src/screenshot/mode';
 import { useScreenshotRequests } from '../src/screenshot/requests';
 import {
@@ -25,6 +27,11 @@ import { useTrip } from '../src/state/trip';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+// The native defaults behind `Settings` don't exist in Jest.
+jest.mock('react-native/Libraries/Settings/Settings', () => ({
+  __esModule: true,
+  default: { get: jest.fn() },
+}));
 jest.mock('expo-router', () => {
   const router = { replace: jest.fn() };
   return {
@@ -59,6 +66,35 @@ function setMode(on: boolean) {
 }
 
 const REPO = join(__dirname, '..', '..', '..');
+
+describe('the scene named at launch', () => {
+  const link = 'sightroute://screenshot/route?lang=es&name=Palace%20of%20Fine%20Arts';
+  const get = jest.mocked(Settings.get);
+  beforeEach(() => {
+    get.mockReset();
+    get.mockImplementation((key) => (key === LAUNCH_LINK_KEY ? link : undefined));
+  });
+  afterEach(() => setMode(false));
+
+  it('opens in screenshot mode', () => {
+    setMode(true);
+    expect(screenshotLaunchPath()).toBe('/screenshot/route?lang=es&name=Palace%20of%20Fine%20Arts');
+  });
+
+  it('is ignored in every other build', () => {
+    setMode(false);
+    expect(screenshotLaunchPath()).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('is ignored when missing or not a scene', () => {
+    setMode(true);
+    get.mockImplementation(() => undefined);
+    expect(screenshotLaunchPath()).toBeNull();
+    get.mockImplementation(() => 'sightroute://settings');
+    expect(screenshotLaunchPath()).toBeNull();
+  });
+});
 
 describe('screenshot mode is off by default', () => {
   it('is off when the build sets no flag', () => {

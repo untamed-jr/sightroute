@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
 import { refreshLanguage } from '../i18n/language';
+import { useScreenshotLaunch } from '../screenshot/launchLink';
 import { SCREENSHOT_MODE } from '../screenshot/mode';
 import { useShortcutLinks } from '../shortcuts/useShortcutLinks';
 import { useSettings, useSettingsHydrated } from '../state/settings';
@@ -64,6 +65,8 @@ export default function RootLayout() {
 
   // Siri and Shortcuts hand their link over here once the screens exist.
   useShortcutLinks(ready);
+  // App Store screenshots: the scene named at launch. Does nothing in any other build.
+  useScreenshotLaunch(ready);
 
   if (!ready) return null;
 
