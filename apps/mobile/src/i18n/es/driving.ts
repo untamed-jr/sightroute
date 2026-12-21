@@ -18,7 +18,7 @@ export const drivingEs: Shape<typeof drivingEn> = {
     },
     speedLimit: 'Señal de límite de velocidad',
     speedLimitHint:
-      'Muestra el límite publicado junto a tu velocidad, donde se conoce el límite. Sin ruta, envía tus últimas posiciones al relé de Sightroute para saber en qué calle estás; no se guarda nada.',
+      'Muestra el límite publicado junto a tu velocidad, donde se conoce el límite. Sin ruta, envía tus últimas posiciones a Geoapify, a través del relé de Sightroute, para saber en qué calle estás. No guardamos nada.',
     warnOver: 'Avisar al superar el límite por',
     warnOverHint: 'Tu velocidad se pone en rojo',
     warnOverOption: (value: number, units: Units) =>

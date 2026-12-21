@@ -77,7 +77,7 @@ HECHO PARA PLEGABLES
 PRIVADO POR DISEÑO
 • Sin cuenta. Sin anuncios. Sin analíticas. No se vende nada.
 • Los avisos de cámaras se calculan en tu iPhone. Tu ubicación no se envía a ningún lado para ellos.
-• Solo salen de tu teléfono los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a unos 1 km para los lugares cercanos y, para la señal de límite de velocidad cuando conduces sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, y de ahí al servicio de rutas. Nunca se guardan, se venden ni se usan para otra cosa.
+• Solo salen de tu teléfono los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a unos 1 km para los lugares cercanos y, para la señal de límite de velocidad cuando conduces sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, y de ahí al servicio de rutas. Nosotros nunca las guardamos, vendemos ni usamos para otra cosa.
 • Los favoritos, las búsquedas recientes y los ajustes se quedan en tu teléfono, y puedes borrarlos en Ajustes.
 • El acceso a la ubicación es solo "Al usar la app". Sightroute nunca pide "Siempre".
 
@@ -91,7 +91,7 @@ Sightroute es gratis, sin compras dentro de la app y sin trucos. Por ahora solo 
 Los datos de cámaras los mapea la comunidad y pueden estar incompletos o desactualizados. Respeta siempre las leyes de tránsito y mantén la vista en el camino.
 ```
 
-Count: 3,325 / 4,000 characters.
+Count: 3,335 / 4,000 characters.
 
 ### What's New (first release in Spanish)
 
@@ -146,7 +146,7 @@ HECHO PARA PLEGABLES
 PRIVADO POR DISEÑO
 • Sin cuenta. Sin anuncios. Sin analíticas. No se vende nada.
 • Los avisos de cámaras se calculan en tu teléfono. Tu ubicación no se envía a ningún lado para ellos.
-• Solo salen de tu teléfono los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a unos 1 km para los lugares cercanos y, para la señal de límite de velocidad cuando conduces sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, y de ahí al servicio de rutas. Nunca se guardan, se venden ni se usan para otra cosa.
+• Solo salen de tu teléfono los puntos de la ruta que pides, el texto que buscas, tu ubicación redondeada a unos 1 km para los lugares cercanos y, para la señal de límite de velocidad cuando conduces sin ruta, tus últimas posiciones. Pasan por nuestro relé, que no guarda registros, y de ahí al servicio de rutas. Nosotros nunca las guardamos, vendemos ni usamos para otra cosa.
 • Los favoritos, las búsquedas recientes y los ajustes se quedan en tu teléfono, y puedes borrarlos en Ajustes.
 • El acceso a la ubicación es solo "Mientras la app está en uso". Sightroute nunca pide "Todo el tiempo".
 
@@ -160,7 +160,7 @@ Sightroute es gratis, sin compras dentro de la app y sin trucos. Por ahora solo 
 Los datos de cámaras los mapea la comunidad y pueden estar incompletos o desactualizados. Respeta siempre las leyes de tránsito y mantén la vista en el camino.
 ```
 
-Count: 3,301 / 4,000.
+Count: 3,311 / 4,000.
 
 ## Screenshots
 

@@ -20,8 +20,9 @@ import { isUsableFix } from './fix';
  * The matched stretch may end at the driver's last fix rather than run on ahead (map matching
  * matches the trace, not the road beyond it), so an answer is held:
  * - while the driver is within {@link ON_STRETCH_METERS} of the stretch; and past it,
- * - until they turn (the path bends by more than {@link TURN_DEGREES} over the last few trace
- *   points), or
+ * - until they turn: their heading is more than {@link TURN_DEGREES} off the stretch where it is
+ *   nearest (its end, when it ends behind them), or the path bends that much over the last few
+ *   trace points. A long bend past the end counts too, which costs a request, never accuracy; or
  * - until they have gone {@link holdMeters} past it: 3 km on a freeway, 1 km on a main road,
  *   500 m on a street. Limits change mostly at junctions, and a turn is caught on its own.
  *
@@ -112,6 +113,26 @@ function distanceToShape(p: LatLng, shape: readonly LatLng[]): number {
   return best;
 }
 
+/** Segments shorter than this give no reliable direction. */
+const MIN_BEARING_SEGMENT_METERS = 5;
+
+/** The direction of the stretch's segment nearest to `p` (of those long enough to have one). */
+function roadBearingNear(shape: readonly LatLng[], p: LatLng): number | undefined {
+  let best: number | undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < shape.length; i++) {
+    const a = shape[i - 1]!;
+    const b = shape[i]!;
+    if (haversineMeters(a, b) < MIN_BEARING_SEGMENT_METERS) continue;
+    const d = projectToSegment(p, a, b).distanceMeters;
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = bearingDegrees(a, b);
+    }
+  }
+  return best;
+}
+
 export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
   let ring: Fix[] = [];
   let held: Held | null = null;
@@ -158,11 +179,15 @@ export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
     return false;
   }
 
-  /** Whether the driver's latest heading is off the way the stretch's end runs. */
-  function leftBearing(shape: readonly LatLng[]): boolean {
+  /**
+   * Whether the driver's latest heading is off the way the stretch runs where it is nearest to
+   * them (its end, when it ends behind them): a turn off it, however soon after the answer.
+   */
+  function leftBearing(shape: readonly LatLng[], at: LatLng): boolean {
     const n = ring.length;
-    if (shape.length < 2 || n < 2) return false;
-    const road = bearingDegrees(shape[shape.length - 2]!, shape[shape.length - 1]!);
+    if (n < 2) return false;
+    const road = roadBearingNear(shape, at);
+    if (road === undefined) return false;
     return angleDiffDegrees(road, bearingDegrees(ring[n - 2]!, ring[n - 1]!)) > TURN_DEGREES;
   }
 
@@ -172,7 +197,9 @@ export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
     const onStretch = distanceToShape(fix, held.shape) <= ON_STRETCH_METERS;
     if (onStretch) return;
     if (lastFix) held.beyond += haversineMeters(lastFix, fix);
-    if (held.beyond > held.hold || turned(held.since)) held = null;
+    if (held.beyond > held.hold || turned(held.since) || leftBearing(held.shape, fix)) {
+      held = null;
+    }
   }
 
   function maybeAsk(fix: Fix): void {
@@ -206,7 +233,11 @@ export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
         const elapsed = Math.max(0, deps.now() - now) / 1000;
         const slack = ON_STRETCH_METERS + (at?.speed ?? 0) * elapsed;
         const off = at ? distanceToShape(at, answer.shape) : Number.POSITIVE_INFINITY;
-        if (off > ON_STRETCH_METERS && (off > slack || leftBearing(answer.shape))) return;
+        if (
+          off > ON_STRETCH_METERS &&
+          (off > slack || (at !== null && leftBearing(answer.shape, at)))
+        )
+          return;
         held = {
           limit: answer.limit,
           shape: answer.shape,

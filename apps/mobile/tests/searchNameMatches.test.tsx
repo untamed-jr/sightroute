@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { LatLng, Place } from '@sightroute/core';
 import { act, renderHook } from '@testing-library/react-native';
+import * as relay from '../src/api/relay';
 import { RelayUnavailableError } from '../src/api/relay';
 import {
   clearNameMatchCache,
@@ -54,6 +55,11 @@ describe('hasBusiness', () => {
       'country',
       'building',
       'building.residential',
+      'highway.residential',
+      'populated_place',
+      'administrative',
+      'postal_code',
+      'parking.cars',
     ]) {
       expect(hasBusiness([place('x', layer)])).toBe(false);
     }
@@ -171,6 +177,19 @@ describe('usePlaceSearch name matches while typing', () => {
     expect(result.current.results).toEqual([TACOS, STREET]);
     await advance(NAME_SEARCH_PAUSE_MS * 3);
     expect(placesByName).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the app’s relay client when none is given, as the search screen does', async () => {
+    const { client, placesByName } = fakeClient([STREET]);
+    const spy = jest.spyOn(relay, 'getRelayClient').mockReturnValue(client as never);
+    try {
+      const { result } = await renderHook(() => usePlaceSearch('rosas', { near: NEAR }));
+      await advance(SEARCH_DEBOUNCE_MS + NAME_SEARCH_PAUSE_MS);
+      expect(placesByName).toHaveBeenCalledTimes(1);
+      expect(result.current.results).toEqual([TACOS, STREET]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('asks nothing when the suggestions already hold a business', async () => {

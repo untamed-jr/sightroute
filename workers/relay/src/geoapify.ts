@@ -824,8 +824,11 @@ export const TRACE_EPOCH = Date.UTC(2000, 0, 1);
 /** The last point counts as on a road only when Geoapify moved it at most this far. */
 export const MAX_MATCH_DISTANCE_METERS = 35;
 
-/** Match types that put a waypoint on a road (`unmatched` does not). */
-const ON_ROAD = new Set(['matched', 'interpolated']);
+/**
+ * Match types that put a waypoint on a road. `merged` (folded into a neighbouring point, as close
+ * fixes can be) still carries its own leg and step; only `unmatched` is off every road.
+ */
+const ON_ROAD = new Set(['matched', 'interpolated', 'merged']);
 
 /**
  * The Geoapify Map Matching POST (`/v1/mapmatching`, docs Dec 2026) for a trace `sanitizeTrace`
@@ -859,8 +862,8 @@ function lonLatPoints(v: unknown): Point[] | null {
 
 /**
  * The step of the trace's last point, from Map Matching's answer: the matched waypoint with the
- * highest `original_index` must be that last point (`lastIndex`), on a road (`matched` or
- * `interpolated`) and within {@link MAX_MATCH_DISTANCE_METERS}; its `leg_index` and `step_index`
+ * highest `original_index` must be that last point (`lastIndex`), on a road (`matched`,
+ * `interpolated` or `merged`) and within {@link MAX_MATCH_DISTANCE_METERS}; its `leg_index` and `step_index`
  * pick the step, and the step's `from_index`..`to_index` of that leg's line in the
  * `MultiLineString` are its road. Null when anything is missing or out of range.
  */

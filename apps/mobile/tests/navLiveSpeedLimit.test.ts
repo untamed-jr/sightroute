@@ -188,6 +188,25 @@ describe('live speed limit', () => {
     expect(s.live.limit()).toEqual({ value: 65, unit: 'mph' });
   });
 
+  it('drops the limit on a turn right after the answer, not 3 km later', async () => {
+    const s = setup();
+    await s.drive(3);
+    await s.answerAll(behind(65));
+    expect(s.live.limit()).toEqual({ value: 65, unit: 'mph' });
+    s.d.turn(90);
+    await s.drive(2);
+    expect(s.live.limit()).toBeNull();
+  });
+
+  it('keeps the limit through a gentle bend past the stretch', async () => {
+    const s = setup({ answer: behind(65) });
+    await s.drive(3);
+    s.d.turn(20);
+    await s.drive(10);
+    expect(s.live.limit()).toEqual({ value: 65, unit: 'mph' });
+    expect(s.request).toHaveBeenCalledTimes(1);
+  });
+
   it('shows no limit for a road with none known, and does not keep asking about it', async () => {
     const s = setup({ answer: behind(null, 'primary') });
     await s.drive(3);

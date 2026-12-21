@@ -137,7 +137,7 @@ searches in a national network for immigration-related reasons in 2025.
   there is no route to read the limit from (Drive mode, or off route): it sends your last few
   positions through the relay to look up the road's limit, at most every 20 seconds while
   moving. Turn the sign off in Settings to stop it. Location leaves the phone only for a feature
-  that needs it, and is never stored, sold or used for anything else.
+  that needs it, and we never store it, sell it or use it for anything else.
 - **What leaves the phone:** only the points of a route you request (start, destination and any
   stops; a Privacy route also sends the positions of cameras to steer around), the text you
   search for (with a location hint rounded to about 1 km), and, when you tap a nearby-places

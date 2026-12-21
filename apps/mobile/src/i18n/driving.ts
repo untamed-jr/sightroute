@@ -23,7 +23,7 @@ export const drivingEn = {
     } satisfies Record<PuckStyle, string>,
     speedLimit: 'Speed limit sign',
     speedLimitHint:
-      'Shows the posted limit next to your speed, where the limit is known. Without a route, it sends your last few positions to our relay to look up the road you’re on; nothing is kept.',
+      'Shows the posted limit next to your speed, where the limit is known. Without a route, it sends your last few positions through our relay to Geoapify to look up the road you’re on. We store nothing.',
     warnOver: 'Warn when over the limit by',
     warnOverHint: 'Your speed turns red',
     warnOverOption: (value: number, units: Units) =>

@@ -1,6 +1,7 @@
 import type { LatLng, Place } from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getRelayClient } from '../api/relay';
 import { NAME_SEARCH_PAUSE_MS, hasBusiness, withNameMatches } from './nameMatches';
 import { MIN_QUERY_LENGTH, searchPlaces, type SearchClient } from './searchPlaces';
 
@@ -70,9 +71,16 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
           if (signal.aborted) return;
           setResults(places);
           setStatus('ready');
-          if (full || hasBusiness(places) || !client?.placesByName) return;
+          if (full || hasBusiness(places)) return;
           nameTimer = setTimeout(() => {
-            withNameMatches(query, places, { near: opts.current.near, client, signal }).then(
+            let lookup: SearchClient;
+            try {
+              lookup = client ?? getRelayClient();
+            } catch {
+              return;
+            }
+            const near = opts.current.near;
+            withNameMatches(query, places, { near, client: lookup, signal }).then(
               (merged) => {
                 if (!signal.aborted && merged !== places) setResults(merged);
               },

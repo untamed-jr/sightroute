@@ -13,26 +13,37 @@ export const NAME_SEARCH_PAUSE_MS = 1000;
 const SAME_PLACE_METERS = 150;
 
 /**
- * Categories (or Pelias layers) that are addresses, roads or areas rather than businesses or
- * other places people look up by name.
+ * Top-level Geoapify categories of businesses and other places people look up by name: the same
+ * list the relay's name search asks Places for (`GEOAPIFY_NAME_CATEGORIES`). Anything else
+ * (addresses, streets, towns, `highway.*`, `populated_place`, `administrative`, `postal_code`,
+ * `building.*`) is not a business, so it never stops the name lookup.
  */
-const NOT_A_BUSINESS = new Set([
-  'address',
-  'street',
-  'postalcode',
-  'neighbourhood',
-  'borough',
-  'locality',
-  'county',
-  'region',
-  'country',
-  'building',
+const BUSINESS_TOP_LEVELS = new Set([
+  'accommodation',
+  'activity',
+  'amenity',
+  'catering',
+  'childcare',
+  'commercial',
+  'education',
+  'entertainment',
+  'healthcare',
+  'leisure',
+  'office',
+  'pet',
+  'production',
+  'religion',
+  'rental',
+  'service',
+  'sport',
+  'tourism',
 ]);
 
 function isBusiness(place: Place): boolean {
   const category = place.category;
   if (!category) return false;
-  return !NOT_A_BUSINESS.has(category.split('.')[0]!);
+  // Pelias' venue layer (Geoapify's `amenity` results without a category) is a business too.
+  return category === 'venue' || BUSINESS_TOP_LEVELS.has(category.split('.')[0]!);
 }
 
 /** Whether a search found any business, venue or other named place (not only addresses). */

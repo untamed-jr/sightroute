@@ -76,7 +76,7 @@ MADE FOR FOLDABLES
 PRIVATE BY DESIGN
 • No account. No ads. No analytics. Nothing sold.
 • Camera alerts are worked out on your phone. Your location is not sent anywhere for them.
-• Only the points of a route you request, the text you search for, your location rounded to about 1 km for nearby places and, for the speed limit sign when you drive without a route, your last few positions leave your phone. They pass through our relay, which keeps no logs, and on to the routing service. Never stored, sold or used for anything else.
+• Only the points of a route you request, the text you search for, your location rounded to about 1 km for nearby places and, for the speed limit sign when you drive without a route, your last few positions leave your phone. They pass through our relay, which keeps no logs, and on to the routing service. We never store, sell or use them for anything else.
 • Favorites, recent searches and settings stay on your phone, and you can clear them in Settings.
 • Location access is "While using the app" only. Sightroute never asks for "All the time".
 
@@ -90,7 +90,7 @@ Sightroute is free, with no in-app purchases and no catch. US only for now.
 Camera data is community-mapped and may be incomplete or out of date. Always follow traffic laws and keep your eyes on the road.
 ```
 
-Count: 2,951 / 4,000.
+Count: 2,957 / 4,000.
 
 ## Store settings and contact details
 

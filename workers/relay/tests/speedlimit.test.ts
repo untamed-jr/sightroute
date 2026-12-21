@@ -330,6 +330,15 @@ describe('speed limit response', () => {
     expect(json).toMatchObject({ speed_limit: 55, road_class: 'trunk' });
   });
 
+  it('reads a last point merged into its neighbour like a matched one', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(withLastWaypoint({ match_type: 'merged' })));
+    const json = (await (await worker.fetch(speedLimit(TRACE), makeEnv())).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(json).toMatchObject({ speed_limit: 70, road_class: 'motorway' });
+  });
+
   it('returns a null limit with the road when the step has no plausible limit', async () => {
     for (const limit of [undefined, 0, 3, 500, 'fast']) {
       const copy = structuredClone(fixture) as typeof fixture;

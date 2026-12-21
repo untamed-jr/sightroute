@@ -226,6 +226,14 @@ jobs:
             check_places autocomplete 1
           fi
 
+          echo "== categories of street and town results"
+          # The app looks a search up by business name when no result has a business category
+          # (apps/mobile/src/routing/nameMatches.ts). Print what streets and towns come back as.
+          if call search_street GET '/v1/search?text=Market%20Street%20Oakland&lat=37.77&lon=-122.42'; then
+            jq -r '"  categories: " + ([.features[:5][] | (.properties.category[0]? // .properties.layer // "-")] | join(", "))' \
+              "$work/search_street.json"
+          fi
+
           echo "== reverse"
           if call reverse GET '/v1/reverse?lat=37.7955&lon=-122.3937'; then
             check_places reverse 1
