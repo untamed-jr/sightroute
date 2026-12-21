@@ -78,7 +78,9 @@ searches in a national network for immigration-related reasons in 2025.
   OpenStreetMap has one) and source. Map → Layers chooses what the map shows.
 - **Alerts, computed on the phone.** A chime, a spoken line ("License plate camera ahead, 500
   feet") and a vibration as you approach. Works with or without a route, and keeps going with the
-  screen off or another app in front during a trip you start. Respects the camera's facing
+  screen off or another app in front during a trip. Drive mode (alerts and the speed limit sign
+  with no route) starts on its own when you drive off with the map open, and ends once you park;
+  Settings → Alerts → "Automatic driving alerts" turns that off. Respects the camera's facing
   direction, so cameras pointing across your road stay quiet. On a route, only cameras within 40 m
   of it alert; off the route, and in Drive mode, every camera ahead can. Alert distance and which
   camera types alert are set in Settings → "Alert me about", separately from what the map shows.
@@ -154,9 +156,10 @@ searches in a national network for immigration-related reasons in 2025.
   the app starts, so downloading it reveals nothing about where you are.
 - **Everything you save** (settings, favorites, recent searches) stays on the phone. Settings can
   clear it.
-- **Location permission is "While Using" only.** Never "Always". During a trip you start, the app
-  keeps location running in the background (iOS shows its location indicator, Android shows a
-  notification) and stops when you end it. There is no microphone permission. On Android 13 and later it asks
+- **Location permission is "While Using" only.** Never "Always". During a trip (one you start, or
+  Drive mode starting on its own while you drive with the app open), the app keeps location
+  running in the background (iOS shows its location indicator, Android shows a notification) and
+  stops when you end it or, for an automatic Drive, once you park. There is no microphone permission. On Android 13 and later it asks
   once to show that notification.
 
 The full list of data flows is in [docs/privacy-data-flows.md](docs/privacy-data-flows.md), and

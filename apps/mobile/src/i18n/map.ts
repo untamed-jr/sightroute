@@ -16,8 +16,6 @@ export const mapEn = {
   layers: 'Map layers',
   layersHint: 'Choose which cameras show, the density map and the map theme',
   settings: 'Settings',
-  drive: 'Drive',
-  driveHint: 'Starts camera alerts without a route',
 
   nearby: (count: number, units: Units) =>
     `${count.toLocaleString('en-US')} ${count === 1 ? 'camera' : 'cameras'} within ${

@@ -55,7 +55,7 @@ KNOW WHAT'S ON YOUR ROUTE
 
 A HEADS-UP, NOT A DISTRACTION
 • A short chime, a spoken line such as "License plate camera ahead, 500 feet", and a gentle vibration as you approach a camera.
-• Alerts work with or without a route. Tap Drive and just go.
+• Alerts work with or without a route. Just drive: with the map open, alerts start on their own and stop when you park.
 • Alerts take the camera's facing direction into account, so cameras pointing across your road stay quiet.
 • Choose the alert distance and which camera types alert you. What the map shows is a separate setting.
 
@@ -67,7 +67,7 @@ PRIVACY ROUTES
 TURN-BY-TURN NAVIGATION
 • Voice guidance, a clear maneuver banner, arrival time and distance left.
 • Automatic rerouting if you leave the route, keeping your Privacy route choice.
-• On a trip you start, guidance and alerts keep going with the screen off or another app in front.
+• During a trip, guidance and alerts keep going with the screen off or another app in front.
 
 MADE FOR FOLDABLES
 • Adapts to foldables: the map plus a side panel when unfolded, and the map above guidance in tabletop posture.
@@ -135,11 +135,14 @@ For the location type, pick the **Navigation** use case. Google's instruction fo
 "Show the user initiating active navigation or ride tracking."
 
 - Submit this declaration only if the build you upload really ships the foreground service.
-- **Description:** "During turn-by-turn navigation or Drive mode (camera alerts without a route)
-  that the user starts, a location foreground service keeps camera alerts and voice guidance
-  running when the screen is off or another app is open. A persistent notification is shown
-  ("Sightroute is guiding your trip" or "Camera alerts are on"), and the service stops when the
-  user ends the trip. The app uses foreground location permission only."
+- **Description:** "During turn-by-turn navigation that the user starts, or Drive mode (camera
+  alerts without a route), which the user starts or which starts while the app is open and the
+  phone is moving at driving speed (a setting the user can turn off), a location foreground
+  service keeps camera alerts and voice guidance running when the screen is off or another app is
+  open. A persistent notification is shown ("Sightroute is guiding your trip" or "Camera alerts
+  are on"), and the service stops when the user ends the trip or, for a Drive that started on its
+  own, once the phone has been stopped for a few minutes. The app uses foreground location
+  permission only."
 - **Impact if deferred or interrupted:** "Guidance and camera alerts stop mid-drive. The driver
   would miss turn instructions and alerts while driving."
 - **Video:** an unlisted YouTube video (30–60 s) recorded on the emulator: open the app, search a

@@ -57,10 +57,10 @@ SABE QUÉ HAY EN TU RUTA
 
 UN AVISO, NO UNA DISTRACCIÓN
 • Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave.
-• Los avisos funcionan con o sin ruta. Toca Conducir y listo.
+• Los avisos funcionan con o sin ruta. Solo conduce: con el mapa abierto, los avisos empiezan solos y se detienen al estacionar.
 • Cuando el mapa indica hacia dónde mira la cámara, las que apuntan a otra vía no te molestan.
 • Elige la distancia del aviso y qué tipos de cámaras te avisan.
-• Una señal muestra el límite de velocidad, con ruta o en modo Conducir, donde los datos del mapa lo tienen.
+• Una señal muestra el límite de velocidad, con ruta o sin ella, donde los datos del mapa lo tienen.
 
 RUTAS PRIVADAS
 • Planifica una ruta con la menor cantidad posible de cámaras lectoras de placas, con un desvío razonable.
@@ -71,7 +71,7 @@ RUTAS PRIVADAS
 NAVEGACIÓN PASO A PASO
 • Guía por voz en español, aviso claro del próximo giro, hora de llegada y distancia restante.
 • Recálculo automático que conserva tu elección de Ruta privada.
-• En un viaje que inicias, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
+• Durante un viaje, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
 • Si un servicio de rutas o búsqueda está saturado, se intenta con uno de respaldo.
 
 EN EL AUTO Y DE UN VISTAZO
@@ -130,7 +130,7 @@ SABE QUÉ HAY EN TU RUTA
 
 UN AVISO, NO UNA DISTRACCIÓN
 • Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave cuando te acercas a una cámara.
-• Los avisos funcionan con o sin ruta. Toca Conducir y listo.
+• Los avisos funcionan con o sin ruta. Solo conduce: con el mapa abierto, los avisos empiezan solos y se detienen al estacionar.
 • Los avisos toman en cuenta hacia dónde mira la cámara, así que las que apuntan a otra vía no te molestan.
 • Elige la distancia del aviso y de qué tipos de cámaras quieres que te avise. Lo que muestra el mapa es un ajuste aparte.
 
@@ -142,7 +142,7 @@ RUTAS PRIVADAS
 NAVEGACIÓN PASO A PASO
 • Guía por voz en español, un aviso claro del próximo giro, hora de llegada y distancia restante.
 • Recálculo automático si te sales de la ruta, conservando tu elección de Ruta privada.
-• En un viaje que inicias, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
+• Durante un viaje, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
 
 HECHO PARA PLEGABLES
 • Se adapta a los plegables: el mapa con un panel lateral cuando está desplegado, y el mapa sobre la guía en postura de mesa.

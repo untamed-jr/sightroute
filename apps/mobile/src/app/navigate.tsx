@@ -38,6 +38,7 @@ import { useTripHub } from '../nav/tripHub';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
 import type { Navigation } from '../nav/useNavigation';
 import { useTripSession } from '../nav/useTripSession';
+import { useAutoDriveStopper } from '../nav/useAutoDrive';
 import { bannerManeuver } from '../nav/guidance';
 import { ParkingOffer } from '../nav/ParkingOffer';
 import { useSettings } from '../state/settings';
@@ -65,28 +66,34 @@ function formatSpeed(speedMps: number | undefined, units: 'imperial' | 'metric')
 }
 
 /**
- * Turn-by-turn navigation (`/navigate`), Drive mode (`/navigate?mode=drive`), and the phone's
- * view of a trip started in the car (`/navigate?mode=carplay`).
+ * Turn-by-turn navigation (`/navigate`), Drive mode (`/navigate?mode=drive`; `&auto=1` when it
+ * started on its own because the phone is moving at driving speed), and the phone's view of a
+ * trip started in the car (`/navigate?mode=carplay`).
  */
 export default function NavigateScreen() {
   // Re-renders on a new language: the navigator memoizes screens (see _layout.tsx).
   useLanguage();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; auto?: string }>();
   if (params.mode === 'carplay') return <CarTripScreen />;
   const mode = params.mode === 'drive' ? 'drive' : 'route';
+  const auto = mode === 'drive' && params.auto === '1';
   // A different mode is a different trip: start from scratch.
-  return <TripScreen key={mode} mode={mode} />;
+  return <TripScreen key={mode} mode={mode} auto={auto} />;
 }
 
 /** A trip started on the phone: this screen runs it. */
-function TripScreen({ mode }: { mode: 'route' | 'drive' }) {
+function TripScreen({ mode, auto = false }: { mode: 'route' | 'drive'; auto?: boolean }) {
   // The phone is taking over: a trip the car was running ends here. Its location stream is
   // replaced by this trip's, never left running beside it.
   useEffect(() => useTripHub.getState().endCarTrip(), []);
   const trip = useTripSession(mode, 'phone');
+  // A Drive that started on its own ends on its own once parked: straight back to the map,
+  // quietly, with no summary to dismiss. Ended by hand, it goes as any other trip.
+  useAutoDriveStopper(trip.nav.fix, leave);
   return (
     <TripView
       mode={mode}
+      auto={auto}
       nav={trip.nav}
       alert={trip.alerts.alert}
       onDismissAlert={trip.alerts.dismiss}
@@ -122,6 +129,8 @@ function CarTripScreen() {
 
 interface TripViewProps {
   mode: 'route' | 'drive';
+  /** Drive mode started on its own: the header says why. */
+  auto?: boolean;
   nav: Navigation;
   alert: ActiveAlert | null;
   onDismissAlert: () => void;
@@ -135,6 +144,7 @@ interface TripViewProps {
 
 function TripView({
   mode,
+  auto = false,
   nav,
   alert,
   onDismissAlert,
@@ -387,8 +397,11 @@ function TripView({
               <Text style={[typography.heading, { color: colors.text }]}>
                 {navStrings.drive.title}
               </Text>
-              <Text style={[typography.body, { color: colors.textSecondary }]}>
-                {navStrings.drive.subtitle}
+              <Text
+                style={[typography.body, { color: colors.textSecondary }]}
+                testID={auto ? 'drive-auto-note' : undefined}
+              >
+                {auto ? navStrings.drive.autoSubtitle : navStrings.drive.subtitle}
               </Text>
             </View>
           )}

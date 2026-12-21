@@ -31,6 +31,7 @@ describe('settings store', () => {
       theme: 'system',
       language: 'system',
       alertTypes: ['alpr', 'speed', 'red_light'],
+      autoDriveAlerts: true,
       mapCameraTypes: ['alpr', 'speed', 'red_light'],
       alertSound: true,
       alertVoice: true,
@@ -79,6 +80,25 @@ describe('settings store', () => {
     await useSettings.persist.rehydrate();
     expect(useSettings.getState()).toMatchObject({ mapHeatmap: true, alertNotifications: true });
     expect(sanitizeSettings({ mapHeatmap: 'on', alertNotifications: 1 })).toEqual({});
+  });
+
+  it('gives settings stored before automatic driving alerts the default (on), and keeps it off once set', async () => {
+    const { autoDriveAlerts: _a, ...build7 } = { ...DEFAULT_SETTINGS };
+    await AsyncStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ state: { ...build7, onboarded: true }, version: 1 }),
+    );
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().autoDriveAlerts).toBe(true);
+
+    useSettings.getState().set({ autoDriveAlerts: false });
+    const state = await storedState();
+    expect(state.autoDriveAlerts).toBe(false);
+    useSettings.getState().resetAll();
+    await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ state, version: 1 }));
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().autoDriveAlerts).toBe(false);
+    expect(sanitizeSettings({ autoDriveAlerts: 'no' })).toEqual({});
   });
 
   it('gives settings stored by 0.3.0 the accessibility defaults', async () => {

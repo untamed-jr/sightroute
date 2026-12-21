@@ -12,6 +12,7 @@ import { MAP_STYLES } from '../src/map/styles';
 import { useParking } from '../src/state/parking';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
+import { resetAutoDrive } from '../src/nav/useAutoDrive';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -24,9 +25,13 @@ jest.mock('@gorhom/bottom-sheet', () => ({
   __esModule: true,
   ...jest.requireActual<object>('@gorhom/bottom-sheet/mock'),
 }));
-jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-}));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
 
 const mockEaseTo = jest.fn();
 
@@ -81,7 +86,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
 });
 
 jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3 },
+  Accuracy: { Balanced: 3, High: 4 },
   getForegroundPermissionsAsync: jest.fn(),
   requestForegroundPermissionsAsync: jest.fn(),
   getLastKnownPositionAsync: jest.fn(),
@@ -159,7 +164,8 @@ describe('map home', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     useSettings.getState().resetAll();
-    useTrip.setState({ driving: false });
+    useTrip.setState({ driving: false, navigating: false });
+    resetAutoDrive();
     jest.clearAllMocks();
     mocked.getForegroundPermissionsAsync.mockResolvedValue(permission(true));
     mocked.requestForegroundPermissionsAsync.mockResolvedValue(permission(true));
@@ -174,14 +180,11 @@ describe('map home', () => {
     expect(screen.getByTestId('map-view')).toBeOnTheScreen();
     expect(screen.getByRole('search', { name: mapStrings.searchLabel })).toBeOnTheScreen();
     expect(screen.getByText(mapStrings.searchPlaceholder)).toBeOnTheScreen();
-    for (const name of [
-      mapStrings.recenter,
-      mapStrings.layers,
-      mapStrings.drive,
-      mapStrings.settings,
-    ]) {
+    for (const name of [mapStrings.recenter, mapStrings.layers, mapStrings.settings]) {
       expect(screen.getByRole('button', { name })).toBeOnTheScreen();
     }
+    // No Drive button: driving off starts the alerts on their own.
+    expect(screen.queryByTestId('map-drive')).toBeNull();
     expect(screen.getByRole('link', { name: mapStrings.attribution })).toBeOnTheScreen();
     expect(screen.getByText(/© OpenStreetMap contributors/)).toBeOnTheScreen();
   });
@@ -239,12 +242,8 @@ describe('map home', () => {
     await waitFor(() => expect(screen.queryByTestId('location-banner')).toBeNull());
   });
 
-  it('starts Drive mode and opens search and settings', async () => {
+  it('opens search and settings', async () => {
     await render(<Home />);
-
-    await fireEvent.press(screen.getByRole('button', { name: mapStrings.drive }));
-    // The Drive screen sets `driving` while it runs (see tripFlow.test), not the button.
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/navigate', params: { mode: 'drive' } });
 
     await fireEvent.press(screen.getByRole('search', { name: mapStrings.searchLabel }));
     expect(router.push).toHaveBeenCalledWith('/search');
@@ -442,9 +441,69 @@ describe('map home', () => {
         name: 'License plate reader, 0.1 mi away, facing north',
       }),
     ).toBeOnTheScreen();
-    // Search and Drive move into the panel, so each appears once.
+    // Search moves into the panel, so it appears once. There is no Drive button there either.
     expect(screen.getAllByRole('search', { name: mapStrings.searchLabel })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: mapStrings.drive })).toHaveLength(1);
+    expect(screen.queryByText('Drive')).toBeNull();
     expect(screen.getByRole('link', { name: mapStrings.attribution })).toBeOnTheScreen();
+  });
+
+  describe('automatic driving alerts', () => {
+    /** Renders the map and hands back what sends it positions, with a speed in m/s. */
+    async function renderWithMotion() {
+      let send: ((loc: Location.LocationObject) => void) | undefined;
+      mocked.watchPositionAsync.mockImplementation(async (_options, callback) => {
+        send = callback;
+        return { remove: jest.fn() };
+      });
+      await render(<Home />);
+      await waitFor(() => expect(send).toBeDefined());
+      let t = 1_000_000;
+      return async (speed: number, count = 1) => {
+        for (let i = 0; i < count; i++) {
+          t += 2_000;
+          await act(async () =>
+            send!({
+              coords: { ...HOME, latitude: HOME.latitude + t / 1e9, accuracy: 5, speed },
+              timestamp: t,
+            } as unknown as Location.LocationObject),
+          );
+        }
+      };
+    }
+
+    const autoDrive = { pathname: '/navigate', params: { mode: 'drive', auto: '1' } };
+
+    it('opens Drive on its own after a few seconds at driving speed', async () => {
+      const move = await renderWithMotion();
+      // GPS accuracy, so the phone reports its speed.
+      expect(mocked.watchPositionAsync.mock.calls[0]![0].accuracy).toBe(Location.Accuracy.High);
+      await move(13, 3);
+      expect(router.push).not.toHaveBeenCalledWith(autoDrive);
+      await move(13);
+      expect(router.push).toHaveBeenCalledWith(autoDrive);
+      expect(router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('needs the speed held: a slow fix in between starts the count again', async () => {
+      const move = await renderWithMotion();
+      await move(13, 3);
+      await move(3);
+      await move(13, 3);
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it('stays off with the setting off', async () => {
+      useSettings.getState().set({ autoDriveAlerts: false });
+      const move = await renderWithMotion();
+      await move(13, 6);
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it('never opens Drive over navigation', async () => {
+      const move = await renderWithMotion();
+      await act(async () => useTrip.setState({ navigating: true }));
+      await move(13, 6);
+      expect(router.push).not.toHaveBeenCalled();
+    });
   });
 });

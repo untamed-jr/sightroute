@@ -61,8 +61,9 @@ background modes exactly `location` and `audio`; no microphone, motion or "Alway
 notifications only, asked for when the user turns on "Alert on Apple Watch and Lock Screen" (no
 push entitlement). Android:
 fine and coarse location, a location foreground service, and notifications (so the trip
-notification shows). Background location happens only during a trip the user starts and never
-leaves the phone, so it does not change any answer on this page. See
+notification shows). Background location happens only during a trip, one the user starts or Drive
+mode starting on its own while the app is open and the phone moves at driving speed (Settings →
+Automatic driving alerts), and never leaves the phone, so it does not change any answer on this page. See
 `docs/privacy-data-flows.md` and `docs/background-location.md`.
 
 ## What to declare

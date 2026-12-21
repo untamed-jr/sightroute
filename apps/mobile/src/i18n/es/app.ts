@@ -67,6 +67,9 @@ export const appEs: Shape<typeof en> = {
       yourData: 'Tus datos',
       about: 'Acerca de',
     },
+    autoDriveAlerts: 'Avisos automáticos al conducir',
+    autoDriveAlertsHint:
+      'Con el mapa abierto, los avisos de cámaras y el límite de velocidad empiezan al conducir y se detienen al estacionar',
     alertSound: 'Sonido',
     alertSoundHint: 'Un tono suave al acercarte a una cámara',
     alertVoice: 'Voz',

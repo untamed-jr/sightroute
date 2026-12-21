@@ -108,7 +108,6 @@ describe('shapes wherever a camera type is shown', () => {
         units="imperial"
         onSelect={() => undefined}
         onSearch={() => undefined}
-        onDrive={() => undefined}
         onLayers={() => undefined}
       />,
     );

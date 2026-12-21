@@ -13,8 +13,6 @@ export const mapEs: Shape<typeof mapEn> = {
   layers: 'Capas del mapa',
   layersHint: 'Elige qué cámaras se ven, el mapa de densidad y el tema del mapa',
   settings: 'Ajustes',
-  drive: 'Conducir',
-  driveHint: 'Activa los avisos de cámaras sin una ruta',
 
   nearby: (count: number, units: Units) =>
     `${count.toLocaleString('es-US')} ${count === 1 ? 'cámara' : 'cámaras'} a menos de ${

@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { CameraTypeBadge } from '../components/CameraTypeBadge';
-import { IconButton } from '../components/IconButton';
 import { Sheet } from '../components/Sheet';
+import { SheetHeader } from '../components/SheetHeader';
 import { mapStrings } from '../i18n/map';
 import { reportStrings } from '../i18n/report';
 import { useTheme } from '../theme/useTheme';
@@ -39,16 +39,13 @@ export function CameraDetail({ camera, onClose, onReportGone }: CameraDetailProp
 
   return (
     <View style={{ gap: spacing.sm }} testID="camera-detail">
-      <View style={[styles.header, { gap: spacing.sm }]}>
-        <CameraTypeBadge type={camera.type} size={44} iconSize={24} />
-        <Text
-          style={[typography.heading, styles.flex, { color: colors.text }]}
-          accessibilityRole="header"
-        >
-          {typeName}
-        </Text>
-        <IconButton icon="close" accessibilityLabel={d.close} onPress={onClose} />
-      </View>
+      <SheetHeader
+        title={typeName}
+        onClose={onClose}
+        closeLabel={d.close}
+        leading={<CameraTypeBadge type={camera.type} size={44} iconSize={24} />}
+        testID="camera-detail-header"
+      />
       <View style={{ gap: spacing.xs }}>
         {rows.map((row) => (
           <View
@@ -106,8 +103,6 @@ export function CameraDetailSheet({ camera, onClose, onReportGone }: CameraDetai
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
   value: { flexShrink: 1, textAlign: 'right' },
 });

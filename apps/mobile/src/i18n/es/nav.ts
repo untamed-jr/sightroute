@@ -69,6 +69,7 @@ export const navEs: Shape<typeof navEn> = {
   drive: {
     title: 'Modo Conducir',
     subtitle: 'Los avisos de cámaras están activados',
+    autoSubtitle: 'Activado porque estás conduciendo. Se apaga solo al estacionar.',
     speedUnit: { imperial: 'mph', metric: 'km/h' },
     speedLabel: (speed: string, unit: string) => `Velocidad ${speed} ${unit}`,
     nextCamera: 'Próxima cámara',
