@@ -263,3 +263,9 @@ describe('app.config in Spanish', () => {
     expect(localization?.[1].supportedLocales).toEqual(['en', 'es']);
   });
 });
+
+describe('store version', () => {
+  it('stays 1.0.0 for every TestFlight build, whatever the repo version is', () => {
+    expect(loadConfig().version).toBe('1.0.0');
+  });
+});

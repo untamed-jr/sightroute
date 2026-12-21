@@ -1,6 +1,8 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import { withInfoPlist, type ConfigPlugin } from 'expo/config-plugins';
-import rootPackage from '../../package.json';
+
+/** The version TestFlight and the App Store show. Fixed at 1.0.0 until launch. */
+export const APP_STORE_VERSION = '1.0.0';
 
 // No default: the relay's hostname depends on the Cloudflare account it is deployed to, and a
 // guessed one would send searches and route endpoints to whoever owns that name. Without a URL
@@ -81,8 +83,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     // The Expo organization that owns the project on expo.dev.
     owner: 'sightroute',
     scheme: 'sightroute',
-    // Store version strings must be plain numbers: 1.0.0-rc.2 ships as 1.0.0 (build number differs).
-    version: rootPackage.version.split('-')[0],
+    // The store version stays 1.0.0 for the whole TestFlight phase: each update is a new build
+    // of 1.0.0 (EAS raises the build number). Semantic versioning starts after the App Store launch.
+    version: APP_STORE_VERSION,
     orientation: 'default',
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',

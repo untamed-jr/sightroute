@@ -3,9 +3,9 @@
 # Versioning rules live in release-please-config.json and docs/release.md.
 name: Release Please
 
+# Paused during TestFlight: the app stays at version 1.0.0 and each update is a new build.
+# Semantic versioning (and this workflow on push) starts again after the App Store launch.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
