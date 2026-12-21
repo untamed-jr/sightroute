@@ -1,8 +1,8 @@
 import type { LatLng, Place } from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { RelayClient } from '../api/relay';
-import { MIN_QUERY_LENGTH, searchPlaces } from './searchPlaces';
+import { NAME_SEARCH_PAUSE_MS, hasBusiness, withNameMatches } from './nameMatches';
+import { MIN_QUERY_LENGTH, searchPlaces, type SearchClient } from './searchPlaces';
 
 export { MIN_QUERY_LENGTH } from './searchPlaces';
 
@@ -23,7 +23,7 @@ export interface PlaceSearchState {
 
 export interface PlaceSearchOptions {
   /** Defaults to the app's relay client. */
-  client?: Pick<RelayClient, 'autocomplete' | 'search'>;
+  client?: SearchClient;
   /** Bias toward this point (rounded to 0.01° by the client before it is sent). */
   near?: LatLng;
 }
@@ -32,6 +32,10 @@ export interface PlaceSearchOptions {
  * Debounced place search for the search screen. Each keystroke cancels the pending timer and
  * aborts the request in flight, so only the latest text is ever answered. Text shorter than
  * 3 characters (after trimming) sends nothing.
+ *
+ * When the suggestions hold no business and typing stays paused for `NAME_SEARCH_PAUSE_MS` more,
+ * the text is also looked up as a place name near the user, and those matches are shown first.
+ * The search key does the same straight away (in `searchPlaces`).
  */
 export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): PlaceSearchState {
   const query = text.trim();
@@ -57,16 +61,27 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
     const full = submitted.current === query;
     const delay = full ? 0 : SEARCH_DEBOUNCE_MS;
 
+    let nameTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       const { client, near } = opts.current;
-      searchPlaces(query, { full, near, client, signal: controller.signal }).then(
+      const signal = controller.signal;
+      searchPlaces(query, { full, near, client, signal }).then(
         (places) => {
-          if (controller.signal.aborted) return;
+          if (signal.aborted) return;
           setResults(places);
           setStatus('ready');
+          if (full || hasBusiness(places) || !client?.placesByName) return;
+          nameTimer = setTimeout(() => {
+            withNameMatches(query, places, { near: opts.current.near, client, signal }).then(
+              (merged) => {
+                if (!signal.aborted && merged !== places) setResults(merged);
+              },
+              () => undefined,
+            );
+          }, NAME_SEARCH_PAUSE_MS);
         },
         () => {
-          if (controller.signal.aborted) return;
+          if (signal.aborted) return;
           setStatus('error');
         },
       );
@@ -74,6 +89,7 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
 
     return () => {
       clearTimeout(timer);
+      if (nameTimer !== undefined) clearTimeout(nameTimer);
       controller.abort();
     };
   }, [query, attempt]);

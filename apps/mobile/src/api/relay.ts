@@ -1,5 +1,6 @@
 import {
   buildValhallaRequest,
+  decodePolyline,
   isValhallaNoRouteCode,
   NoRouteError,
   parsePeliasFeatures,
@@ -12,6 +13,7 @@ import {
   type Route,
   type RouteProvider,
   type RouteRequest,
+  type SpeedUnit,
 } from '@sightroute/core';
 import Constants from 'expo-constants';
 
@@ -31,6 +33,37 @@ export interface RelayClient extends RouteProvider {
    * (about 1 km) before it is sent, like the search bias. Up to 20, in the relay's order.
    */
   places(category: PlaceCategory, near: LatLng, signal?: AbortSignal): Promise<Place[]>;
+  /**
+   * Businesses and other named places whose name matches `text` around `near` (rounded to 0.01°
+   * like the search bias). Asked only when a search found no business. Nothing (not an error)
+   * when the relay rejects it or is too old to know it (404).
+   */
+  placesByName(text: string, near: LatLng, signal?: AbortSignal): Promise<Place[]>;
+  /**
+   * The posted limit on the road at the end of a short trace of recent fixes (oldest first), with
+   * the stretch of road it holds for. Points go out rounded to 5 decimals, bearings to whole
+   * degrees and times to 0.1 s since the first point.
+   */
+  speedLimit(trace: readonly TracePoint[], signal?: AbortSignal): Promise<SpeedLimitAnswer>;
+}
+
+/** One fix of a speed-limit trace. */
+export interface TracePoint {
+  lat: number;
+  lon: number;
+  /** Course over ground, degrees from north. */
+  bearing?: number;
+  /** Seconds since the trace's first point. */
+  t?: number;
+}
+
+/** The relay's answer for the road at the end of a trace. */
+export interface SpeedLimitAnswer {
+  /** The posted limit, or null when the road has none known. */
+  limit: { value: number; unit: SpeedUnit } | null;
+  /** The matched stretch of that road, or null when the trace matched no road. */
+  shape: LatLng[] | null;
+  roadClass?: string;
 }
 
 /** Network failure, timeout, 5xx/502/503, 401 or 429 from the relay. */
@@ -53,7 +86,11 @@ const MAX_TEXT = 200;
 /** The relay caps reverse points at 4 decimals (about 11 m); match it. */
 const REVERSE_DECIMALS = 4;
 
-type Endpoint = 'route' | 'autocomplete' | 'search' | 'reverse' | 'places';
+type Endpoint =
+  'route' | 'autocomplete' | 'search' | 'reverse' | 'places' | 'placename' | 'speedlimit';
+
+/** Trace points: 5 decimals (about 1 m), what the relay sends on. */
+const TRACE_DECIMALS = 5;
 
 /** What came back from the relay, after transport errors were mapped. */
 type RelayResult =
@@ -274,7 +311,63 @@ export function createRelayClient(
       if (result.kind === 'ok') return parse(result.body, parsePeliasFeatures);
       throw unavailable(result.kind === 'unavailable' ? result.status : 400);
     },
+
+    async placesByName(text: string, near: LatLng, signal?: AbortSignal): Promise<Place[]> {
+      const clean = cleanText(text);
+      if (!clean || !validPoint(near)) {
+        if (signal?.aborted) throw abortError();
+        return [];
+      }
+      const p = roundForPrivacy(near, 2);
+      const result = await call(
+        'placename',
+        { method: 'GET', query: query(withLanguage({ text: clean, lat: p.lat, lon: p.lon })) },
+        signal,
+      );
+      if (result.kind === 'ok') return parse(result.body, parsePeliasFeatures);
+      // A relay deployed before this endpoint answers 404: no extra results, not a failure.
+      if (result.kind === 'rejected' || result.status === 404) return [];
+      throw unavailable(result.status);
+    },
+
+    async speedLimit(
+      trace: readonly TracePoint[],
+      signal?: AbortSignal,
+    ): Promise<SpeedLimitAnswer> {
+      const points = trace.map((fix) => {
+        const r = roundForPrivacy(fix, TRACE_DECIMALS);
+        const point: TracePoint = { lat: r.lat, lon: r.lon };
+        if (fix.bearing !== undefined && Number.isFinite(fix.bearing) && fix.bearing >= 0) {
+          point.bearing = Math.round(fix.bearing) % 360;
+        }
+        if (fix.t !== undefined && Number.isFinite(fix.t)) point.t = Math.round(fix.t * 10) / 10;
+        return point;
+      });
+      const result = await call(
+        'speedlimit',
+        { method: 'POST', body: JSON.stringify({ points }) },
+        signal,
+      );
+      if (result.kind === 'rejected') return { limit: null, shape: null };
+      if (result.kind === 'unavailable') throw unavailable(result.status);
+      return parse(result.body, parseSpeedLimit);
+    },
   };
+}
+
+function parseSpeedLimit(body: unknown): SpeedLimitAnswer {
+  if (!isRecord(body)) throw new TypeError('Invalid speed limit');
+  const { speed_limit: value, unit, shape, road_class: roadClass } = body;
+  if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) {
+    throw new TypeError('Invalid speed limit');
+  }
+  if (unit !== 'mph' && unit !== 'km/h') throw new TypeError('Invalid speed limit');
+  const answer: SpeedLimitAnswer = {
+    limit: value === null ? null : { value, unit: unit === 'mph' ? 'mph' : 'kmh' },
+    shape: typeof shape === 'string' && shape !== '' ? decodePolyline(shape, 6) : null,
+  };
+  if (answer.shape !== null && typeof roadClass === 'string') answer.roadClass = roadClass;
+  return answer;
 }
 
 let shared: RelayClient | undefined;
