@@ -241,7 +241,6 @@ describe('when to fail over, and remembering it', () => {
 
   it.each([
     ['a 5xx', () => json({ message: 'Internal Server Error' }, 503)],
-    ['a plain 429 (burst limit)', () => json({ message: 'Too Many Requests' }, 429)],
     [
       'a timeout',
       () => {
@@ -259,6 +258,44 @@ describe('when to fail over, and remembering it', () => {
     vi.setSystemTime(NOON + COOL_OFF_MS);
     await worker.fetch(req('/v1/search?text=c'), env);
     expect(calls('geoapify')).toHaveLength(2);
+  });
+
+  it('fails over a plain 429 (burst limit) for that request only, without resting Geoapify', async () => {
+    upstreams.geoapify = () => json({ message: 'Too Many Requests' }, 429);
+    const env = makeEnv();
+    expect((await worker.fetch(req('/v1/search?text=a'), env)).status).toBe(200);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
+    expect(calls('geoapify')).toHaveLength(2);
+    expect(calls('locationiq')).toHaveLength(1);
+    expect(calls('ors')).toHaveLength(1);
+  });
+
+  it('lets only a quota answer from category search or speed limits rest Geoapify', async () => {
+    const env = makeEnv();
+    const trace = JSON.stringify({
+      points: [
+        { lat: 37.7749, lon: -122.4194 },
+        { lat: 37.775, lon: -122.4193 },
+      ],
+    });
+    // A 5xx on an endpoint with no backup: 502 as before, and routing keeps using Geoapify.
+    upstreams.geoapify = (url) =>
+      url.pathname === '/v1/routing' ? json(geoapifyRoute) : json({ message: 'Bad Gateway' }, 503);
+    expect(
+      (await worker.fetch(req('/v1/speedlimit', { method: 'POST', body: trace }), env)).status,
+    ).toBe(502);
+    expect(
+      (await worker.fetch(req('/v1/places?category=gas&lat=40.75&lon=-73.99'), env)).status,
+    ).toBe(502);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
+    expect(calls('geoapify')).toHaveLength(3);
+    expect(calls('ors')).toHaveLength(0);
+    // A quota answer there does rest it.
+    upstreams.geoapify = () => QUOTA();
+    await worker.fetch(req('/v1/speedlimit', { method: 'POST', body: trace }), env);
+    await worker.fetch(route(), env);
+    expect(calls('geoapify')).toHaveLength(4);
+    expect(calls('ors')).toHaveLength(1);
   });
 
   it('fails over, without resting Geoapify, when its 200 cannot be translated', async () => {
@@ -710,6 +747,14 @@ describe('Privacy routes on openrouteservice', () => {
 
   it('routes a Privacy trip under the limit with every avoid', async () => {
     await worker.fetch(route(trip(140)), makeEnv());
+    expect(calls('ors')).toHaveLength(1);
+  });
+
+  it('does not spend a rate-limit slot on a refused Privacy route', async () => {
+    const env = makeEnv();
+    for (let i = 0; i < ORS_PER_MINUTE; i++) await worker.fetch(route(trip(151)), env);
+    expect(calls('ors')).toHaveLength(0);
+    expect((await worker.fetch(route(), env)).status).toBe(200);
     expect(calls('ors')).toHaveLength(1);
   });
 

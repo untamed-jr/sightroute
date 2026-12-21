@@ -48,7 +48,10 @@ const WAYPOINT_DECIMALS = 6;
 const EARTH_RADIUS_METERS = 6_371_000;
 const METERS_PER_DEGREE = 111_320;
 
-/** Languages openrouteservice instructions come in (`APIEnums.Languages`, primary subtags). */
+/**
+ * Languages openrouteservice instructions come in (`APIEnums.Languages`, primary subtags, as far as
+ * they were read). The app only ever sends English or Spanish.
+ */
 const ORS_LANGS = new Set([
   'cs',
   'da',
@@ -70,14 +73,6 @@ const ORS_LANGS = new Set([
   'nb',
   'ne',
   'nl',
-  'pl',
-  'pt',
-  'ro',
-  'ru',
-  'tr',
-  'ua',
-  'vi',
-  'zh',
 ]);
 
 type Json = Record<string, unknown>;
@@ -409,7 +404,7 @@ function errorCode(text: string): number | undefined {
 }
 
 /**
- * Asks openrouteservice for the route and classifies the answer: 2xx is translated; 400 or 404
+ * Asks openrouteservice for the route, if `take` allows it, and classifies the answer: 2xx is translated; 400 or 404
  * with "route could not be found" (2009) or "point not found" (2010) is Valhalla's no-route;
  * anything else (limits exceeded, 413, 429, 5xx, a timeout, a refusal here) is `unavailable`, the
  * app's "busy", never no-route. The error body never leaves this function.
@@ -419,9 +414,11 @@ export async function callOrs(
   body: Json,
   id: string | undefined,
   timeoutMs: number,
+  take: () => boolean = () => true,
 ): Promise<UpstreamResult> {
   const request = orsRouteRequest(body);
-  if (request.kind === 'refused') return { kind: 'unavailable' };
+  // Refused requests cost nothing; `take` (the rate limit) counts only what is sent.
+  if (request.kind === 'refused' || !take()) return { kind: 'unavailable' };
   const raw = await requestUpstream(new URL(ORS_ROUTE_URL), request.body, {
     headers: { accept: 'application/geo+json, application/json', authorization: key },
     timeoutMs,

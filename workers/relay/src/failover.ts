@@ -6,8 +6,8 @@
  * behaves exactly as before.
  *
  * After a failure the relay stops asking Geoapify for a while, so a spent quota is not hammered:
- * until the next midnight UTC after a quota answer, and for {@link COOL_OFF_MS} after any other
- * failure. The memory is a module variable, so it lives per Worker isolate (each Cloudflare
+ * until the next midnight UTC after a quota answer, and for {@link COOL_OFF_MS} after an error (a
+ * 5xx, a timeout). A plain 429 (a burst over Geoapify's 5 a second) fails over that request only. The memory is a module variable, so it lives per Worker isolate (each Cloudflare
  * location runs its own, and a new isolate asks Geoapify again). No binding, nothing stored, and
  * nothing about any user: only a time.
  *
@@ -25,7 +25,7 @@ export interface BackupConfig {
   ORS_API_KEY?: string;
 }
 
-/** How long Geoapify is left alone after a failure that is not a spent quota. */
+/** How long Geoapify is left alone after an error (a 5xx, a timeout, a network failure). */
 export const COOL_OFF_MS = 60_000;
 
 /** LocationIQ free plan: 2 requests a second and 60 a minute (pricing page, Dec 2026). */
@@ -57,12 +57,12 @@ export function geoapifyResting(now = Date.now()): boolean {
 }
 
 /**
- * Remembers a Geoapify failure: a quota answer rests it until midnight UTC, anything else for
- * {@link COOL_OFF_MS}. A translation failure (no `failure`) is not remembered. Never shortens a
- * rest already running.
+ * Remembers a Geoapify failure: a quota answer rests it until midnight UTC, an error for
+ * {@link COOL_OFF_MS}. A burst limit (`rate`) or a translation failure (no `failure`) is not
+ * remembered. Never shortens a rest already running.
  */
 export function noteGeoapifyFailure(failure: UpstreamFailure | undefined, now = Date.now()): void {
-  if (failure === undefined) return;
+  if (failure === undefined || failure === 'rate') return;
   const until = failure === 'quota' ? nextMidnightUtc(now) : now + COOL_OFF_MS;
   geoapifyRestUntil = Math.max(geoapifyRestUntil, until);
 }
@@ -131,17 +131,22 @@ export const NO_BACKUP: Backup = async () => ({ kind: 'unavailable' });
  * straight to the backup. `backup` null (its key is not set) means exactly the old behaviour:
  * Geoapify every time, its failure passed on, nothing remembered. A rejection (bad input or no
  * route) is an answer, never a reason to fail over.
+ *
+ * `quotaOnly`: remember only a quota answer. For the endpoints with no backup (category search,
+ * speed limits), so that one of their 5xx or timeouts does not push routing and search onto the
+ * backups for a minute.
  */
 export async function withFailover(
   primary: () => Promise<UpstreamResult>,
   backup: Backup | null,
+  { quotaOnly = false }: { quotaOnly?: boolean } = {},
 ): Promise<UpstreamResult> {
   if (!backup) return primary();
   if (geoapifyResting()) return backup(UPSTREAM_TIMEOUT_MS);
   const started = Date.now();
   const result = await primary();
   if (result.kind !== 'unavailable') return result;
-  noteGeoapifyFailure(result.failure);
+  if (!quotaOnly || result.failure === 'quota') noteGeoapifyFailure(result.failure);
   const left = REQUEST_BUDGET_MS - (Date.now() - started);
   return backup(Math.min(UPSTREAM_TIMEOUT_MS, Math.max(MIN_BACKUP_TIMEOUT_MS, left)));
 }

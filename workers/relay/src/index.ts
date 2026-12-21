@@ -183,8 +183,7 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       const id = typeof body.id === 'string' ? body.id : undefined;
       const key = env.ORS_API_KEY;
       const backup: Backup | null = key
-        ? async (timeoutMs) =>
-            takeOrs() ? callOrs(key, body, id, timeoutMs) : { kind: 'unavailable' }
+        ? (timeoutMs) => callOrs(key, body, id, timeoutMs, takeOrs)
         : null;
       const result = await withFailover(async () => {
         const r = await callUpstream(url, undefined, geoapifyRouteErrorCode);
@@ -250,6 +249,7 @@ async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext):
             geoapifyPlacesToPelias(body, category),
           ),
         noBackup(env),
+        { quotaOnly: true },
       ),
     ctx,
   );
@@ -293,10 +293,14 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   const { url, body } = geoapifyMapMatchingRequest(env, trace);
-  const result = await withFailover(async () => {
-    const r = await callUpstream(url, body);
-    return translated(r, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1));
-  }, noBackup(env));
+  const result = await withFailover(
+    async () => {
+      const r = await callUpstream(url, body);
+      return translated(r, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1));
+    },
+    noBackup(env),
+    { quotaOnly: true },
+  );
   return fromUpstream(result);
 }
 
