@@ -1,0 +1,89 @@
+# Builds speed-limit packs for a few sample states from OpenStreetMap and measures them.
+#
+# Downloads each state's Geofabrik extract, runs tools/speed-limits on it (osmium filters and
+# exports the roads, the tool packs the ones with a maxspeed), and writes a job summary: input
+# and pack sizes, coverage by road class, how maxspeed is written, and a whole-US size estimate
+# scaled by the size of us-latest.osm.pbf. The packs and stats are kept as an artifact.
+# Public OpenStreetMap data only (ODbL); nothing is published.
+name: Speed-limit packs
+
+on:
+  push:
+    branches: [claude/inspiring-carson-eaup49]
+    paths:
+      - 'tools/speed-limits/**'
+      - '.github/workflows/speed-limit-packs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed-limit-packs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and measure packs
+    runs-on: ubuntu-latest
+    # Downloads about 3 GB and processes it; a few minutes per large state.
+    timeout-minutes: 30
+    env:
+      # Geofabrik names under north-america/us/. Small, dense, large-rural and large-dense.
+      STATES: delaware new-york texas california
+      GEOFABRIK: https://download.geofabrik.de/north-america
+      USER_AGENT: Sightroute-speed-limit-packs (github.com/untamed-jr/sightroute)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install osmium-tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends osmium-tool
+          osmium --version | head -n 1
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -w tools/speed-limits
+      - name: Build packs
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/osm"
+          out="$RUNNER_TEMP/packs"
+          mkdir -p "$work" "$out"
+          df -h "$RUNNER_TEMP" | tail -n 1
+          for state in $STATES; do
+            pbf="$work/$state-latest.osm.pbf"
+            echo "::group::$state"
+            curl -fsSL --retry 3 --retry-delay 15 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"
+            ls -l "$pbf"
+            npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"
+            rm -f "$pbf"
+            echo "::endgroup::"
+          done
+      - name: Size of us-latest.osm.pbf
+        id: us
+        if: ${{ !cancelled() }}
+        # A HEAD request's Content-Length. Not fatal: the summary says "unavailable" without it.
+        run: |
+          bytes=$(curl -fsSIL --retry 3 -A "$USER_AGENT" "$GEOFABRIK/us-latest.osm.pbf" \
+            | tr -d '\r' | awk 'tolower($1) == "content-length:" { v = $2 } END { print v }') || bytes=''
+          echo "us-latest.osm.pbf: ${bytes:-unavailable} bytes"
+          echo "bytes=${bytes}" >> "$GITHUB_OUTPUT"
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        env:
+          US_PBF_BYTES: ${{ steps.us.outputs.bytes }}
+        run: |
+          out="$RUNNER_TEMP/packs"
+          npm run -s build -w tools/speed-limits -- summary --dir "$out" --us-pbf-bytes "${US_PBF_BYTES:-0}" > "$out/summary.md"
+          cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$out/summary.md"
+          ls -l "$out"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: speed-limit-packs
+          path: ${{ runner.temp }}/packs
+          retention-days: 14
