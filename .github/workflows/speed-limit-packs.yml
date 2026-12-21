@@ -1,6 +1,6 @@
 # Builds speed-limit packs for a few sample states from OpenStreetMap and measures them.
 #
-# Downloads each state's Geofabrik extract, runs tools/speed-limits on it (osmium filters and
+# Downloads each state's Geofabrik extract (or the openstreetmap.fr fallback), runs tools/speed-limits on it (osmium filters and
 # exports the roads, the tool packs the ones with a maxspeed), and writes a job summary: input
 # and pack sizes, coverage by road class, how maxspeed is written, and a whole-US size estimate
 # scaled by the size of us-latest.osm.pbf. The packs and stats are kept as an artifact.
@@ -26,8 +26,9 @@ jobs:
   build:
     name: Build and measure packs
     runs-on: ubuntu-latest
-    # Expected well under 30 minutes; the extra is slack so a slow download still gets a summary.
-    timeout-minutes: 45
+    # Expected well under 30 minutes, or about 40 when Geofabrik is down (Delaware is then cut from
+    # openstreetmap.fr's 4.6 GB us-south region); the rest is slack so a slow run still gets a summary.
+    timeout-minutes: 60
     env:
       # Geofabrik names under north-america/us/. Small, dense, large-rural and large-dense.
       STATES: delaware new-york texas california
@@ -54,14 +55,10 @@ jobs:
           mkdir -p "$work" "$out"
           df -h "$RUNNER_TEMP" | tail -n 1
           for state in $STATES; do
-            pbf="$work/$state-latest.osm.pbf"
+            pbf="$work/$state.osm.pbf"
             echo "::group::$state"
-            if ! curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"; then
-              # Geofabrik has refused GitHub runners at times; openstreetmap.fr mirrors the same extracts.
-              echo "::warning::Geofabrik unreachable for $state, using the openstreetmap.fr mirror"
-              curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$pbf" \
-                "https://download.openstreetmap.fr/extracts/north-america/us/$state-latest.osm.pbf"
-            fi
+            # Geofabrik, then openstreetmap.fr (tools/speed-limits/src/sources.ts).
+            npm run -s build -w tools/speed-limits -- fetch --state "$state" --out "$pbf" --cache "$RUNNER_TEMP/osm-cache"
             ls -l "$pbf"
             npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"
             rm -f "$pbf"
@@ -72,7 +69,7 @@ jobs:
         if: ${{ !cancelled() }}
         # A HEAD request's Content-Length. Not fatal: the summary says "unavailable" without it.
         run: |
-          bytes=$(curl -fsSIL --retry 3 --retry-connrefused -A "$USER_AGENT" "$GEOFABRIK/us-latest.osm.pbf" \
+          bytes=$(curl -fsSIL --connect-timeout 30 --retry 3 --retry-all-errors -A "$USER_AGENT" "$GEOFABRIK/us-latest.osm.pbf" \
             | tr -d '\r' | awk 'tolower($1) == "content-length:" { v = $2 } END { print v }') || bytes=''
           echo "us-latest.osm.pbf: ${bytes:-unavailable} bytes"
           echo "bytes=${bytes}" >> "$GITHUB_OUTPUT"

@@ -133,12 +133,48 @@ packs", and the app uses the live lookup as before.
 ## Refresh
 
 `.github/workflows/speed-limit-packs-publish.yml`: monthly (05:17 UTC on the 3rd) and by hand.
-It checks the 51 Geofabrik extract names against Geofabrik's index, then downloads each state one
-at a time with the project's User-Agent (about 11 GB in all, once a month), builds its pack,
-deletes the extract, writes the manifest (failing unless all 50 states and DC built), keeps
-everything as a 30-day artifact, and, when uploading is on, uploads the packs and then the
-manifest. Expect 1 to 2 hours. Packs are replaced in place: a phone that fetched the old manifest
-and gets a new pack fails the SHA-256 check and tries again on its next check.
+It checks the 51 Geofabrik extract names against Geofabrik's index (skipped if the index is
+unreachable), then gets each state one at a time with the project's User-Agent, builds its pack
+and deletes the extract, writes the manifest, keeps everything as a 30-day artifact, and, when
+uploading is on, uploads the packs that built and then the manifest. Expect 1 to 2 hours. Packs
+are replaced in place: a phone that fetched the old manifest and gets a new pack fails the
+SHA-256 check and tries again on its next check.
+
+**Where the OSM data comes from** (`tools/speed-limits/src/sources.ts`, `fetch.ts`), per state,
+first that works:
+
+1. Geofabrik's state extract (about 11 GB for all states). After 3 Geofabrik failures in a row
+   the rest of the run skips Geofabrik, so a Geofabrik that refuses GitHub's runners (as on
+   2026-12-21: refused and reset connections all day) costs a few minutes, not hours.
+2. openstreetmap.fr's state extract, for the ten states it publishes (California, Colorado,
+   Florida, Georgia, Illinois, Michigan, New York, North Carolina, Texas, Virginia).
+3. A cut from openstreetmap.fr's region extract. Its regions are the Census regions (checked
+   against its region polygons): `us-northeast` 2.0 GB, `us-midwest` 2.8 GB, `us-south` 4.6 GB,
+   `us-west` 3.8 GB (lower 48 only), sizes of December 2026. Each region is downloaded at most
+   once per run, checked against its `.md5`, filtered to the road classes we read (about a
+   quarter of its size: us-northeast 2.0 GB to 0.53 GB, in about 2 minutes) and the raw file
+   deleted at once, so at most one raw region is on disk next to the filtered ones (GitHub's
+   runners have about 14 GB free). The state is cut out with `osmium extract` by its bbox (from
+   the Census Bureau's cartographic state boundaries, via `us-atlas`) padded by 0.1° on every
+   side, keeping whole ways.
+
+**A pack cut by bbox also holds roads of neighbouring states** that fall in the box (from the
+same region only). Those roads and limits are real, so lookups stay right, but the pack is
+bigger and its manifest bbox wider, so automatic downloads fetch it for more phones near the
+border. New York cut from us-northeast: 3.4 MB instead of 1.7 MB (220,195 roads kept instead
+of 118,944: much of New Jersey, Connecticut and northern Pennsylvania). The next month's run
+from Geofabrik puts it back. Roads of a neighbour in another region stop at the region's edge.
+
+**Alaska and Hawaii come from Geofabrik only**: openstreetmap.fr has no region for them (only
+`north-america`, 21 GB, more than a runner's disk).
+
+**Partial runs.** A state that fails (no source answered, or its build failed) is skipped and
+listed in the job summary, which also lists each state's source. The packs that built are
+published; before writing the manifest the workflow reads the one in the bucket, and every
+state not built in this run keeps its previous entry unchanged (its pack is still in the bucket,
+so phones keep using it). If that manifest can't be read for any reason other than "not found"
+(the first publish), the job stops before uploading anything. The job fails, after uploading,
+when more than 5 states failed.
 
 `.github/workflows/speed-limit-packs.yml` stays as the four-state measurement run.
 

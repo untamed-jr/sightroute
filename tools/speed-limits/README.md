@@ -20,8 +20,16 @@ npm run build -w tools/speed-limits -- summary --dir packs
 npm test -w tools/speed-limits
 ```
 
-`manifest --dir packs --version YYYY-MM-DD [--require-all]` writes `packs/manifest.json`: per
-state its raw and gzip sizes, the raw SHA-256, the bbox of its tiles and the format version.
+`manifest --dir packs --version YYYY-MM-DD [--require-all] [--previous old.json]` writes
+`packs/manifest.json`: per state its raw and gzip sizes, the raw SHA-256, the bbox of its tiles
+and the format version. With `--previous`, states not in `packs` keep their entry from
+`old.json` (the publish workflow passes the manifest in the bucket).
+
+`fetch --state delaware --out delaware.osm.pbf --cache osm-cache` downloads a state's extract
+the way the publish workflow does: Geofabrik, then openstreetmap.fr's state extract, then a
+padded-bbox cut of openstreetmap.fr's Census region (`src/sources.ts`; see
+[docs/speed-limit-packs.md](../../docs/speed-limit-packs.md#refresh)). Keep `--cache` for a
+whole run: it holds the filtered regions and the Geofabrik failure count.
 
 `build` writes `packs/delaware.srsl` (raw), `packs/delaware.srsl.gz` (what the phone would
 download) and `packs/delaware.stats.json`. It runs:
