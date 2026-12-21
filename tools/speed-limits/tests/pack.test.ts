@@ -273,6 +273,22 @@ describe('nearestLimit', () => {
     expect(nearestLimit(pack, 39.71001, -75.61496, 0)?.mph).toBe(25);
   });
 
+  it('gives each decoded road its bounding box in e5 units', () => {
+    const { pack } = build([
+      road([
+        [-75.62, 39.71],
+        [-75.61, 39.712],
+        [-75.615, 39.705],
+      ]),
+    ]);
+    expect(decodeAll(pack)[0]).toMatchObject({
+      minX: -7562000,
+      maxX: -7561000,
+      minY: 3970500,
+      maxY: 3971200,
+    });
+  });
+
   it('with maxHeadingOffDeg, ignores roads crossing the direction of travel', () => {
     // Only the north-south street is in the pack (the east-west one the driver is on is untagged).
     const { pack } = build([

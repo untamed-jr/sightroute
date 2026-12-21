@@ -41,6 +41,11 @@ export interface DecodedRoad {
   backward: number;
   /** Interleaved lon, lat in e5 units. */
   coords: Int32Array;
+  /** Bounding box of coords in e5 units, so a lookup can skip roads that are out of reach. */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 export interface Pack {
@@ -84,11 +89,19 @@ function decodeTile(bytes: Uint8Array, offset: number, length: number, ox: numbe
     const coords = new Int32Array(n * 2);
     let x = ox;
     let y = oy;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
     for (let j = 0; j < n; j++) {
       x += r.svarint();
       y += r.svarint();
       coords[2 * j] = x;
       coords[2 * j + 1] = y;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
     }
     roads.push({
       roadClass: ROAD_CLASSES[flags & FLAG_CLASS_MASK] ?? 'unclassified',
@@ -97,6 +110,10 @@ function decodeTile(bytes: Uint8Array, offset: number, length: number, ox: numbe
       forward,
       backward,
       coords,
+      minX,
+      minY,
+      maxX,
+      maxY,
     });
   }
   return roads;
@@ -234,6 +251,14 @@ export function nearestLimit(
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
       for (const road of pack.tile(col, row)) {
+        // Out of reach of the query box: skip without looking at its segments.
+        if (
+          road.maxX < px - rx ||
+          road.minX > px + rx ||
+          road.maxY < py - ry ||
+          road.minY > py + ry
+        )
+          continue;
         const c = road.coords;
         for (let i = 0; i + 3 < c.length; i += 2) {
           const ax = ((c[i] as number) - px) * kx;
