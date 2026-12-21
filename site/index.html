@@ -369,7 +369,9 @@
                   go through our no-log relay to Geoapify, which plans routes and finds places.
                   Nearby-places buttons send your location rounded to about 1&nbsp;km. Geoapify sees
                   those points and words, but not your IP address, and says it generally keeps data
-                  for successful requests for no longer than 24 hours.
+                  for successful requests for no longer than 24 hours. When Geoapify is busy, the
+                  same route or search goes instead to openrouteservice (HeiGIT, Germany) or
+                  LocationIQ (USA).
                 </li>
                 <li>
                   <strong>Your last few positions</strong>, only when the speed limit sign is on and
@@ -484,8 +486,10 @@
             Our camera dataset is published under the ODbL too.
           </p>
           <p>
-            Routing and search: Powered by <a href="https://www.geoapify.com/">Geoapify</a>. Map
-            tiles by <a href="https://openfreemap.org">OpenFreeMap</a>.
+            Routing and search: Powered by <a href="https://www.geoapify.com/">Geoapify</a>. When
+            Geoapify is busy: <a href="https://locationiq.com">Search by LocationIQ.com</a>, and
+            routes by <a href="https://openrouteservice.org/">openrouteservice.org</a> by HeiGIT.
+            Map tiles by <a href="https://openfreemap.org">OpenFreeMap</a>.
           </p>
           <p>
             Sightroute is open source under the

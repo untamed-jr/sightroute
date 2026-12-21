@@ -16,6 +16,9 @@ const ABOUT_LINKS = {
   website: 'https://untamed-jr.github.io/sightroute/',
   osmCopyright: 'https://www.openstreetmap.org/copyright',
   geoapify: 'https://www.geoapify.com/',
+  // The link-back LocationIQ's free plan asks for: "Search by LocationIQ.com", to this address.
+  locationiq: 'https://locationiq.com',
+  openrouteservice: 'https://openrouteservice.org/',
 } as const;
 
 function open(url: string) {
@@ -58,6 +61,7 @@ export default function AboutScreen() {
           <Text style={[typography.body, { color: colors.textSecondary }]}>{a.osmBody}</Text>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.tiles}</Text>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.routing}</Text>
+          <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.backups}</Text>
         </View>
       </Card>
 
@@ -91,6 +95,20 @@ export default function AboutScreen() {
           kind="link"
           accessibilityHint={strings.common.opensInBrowser}
           onPress={() => open(ABOUT_LINKS.geoapify)}
+          divider
+        />
+        <ListRow
+          title={a.locationiq}
+          kind="link"
+          accessibilityHint={strings.common.opensInBrowser}
+          onPress={() => open(ABOUT_LINKS.locationiq)}
+          divider
+        />
+        <ListRow
+          title={a.openrouteservice}
+          kind="link"
+          accessibilityHint={strings.common.opensInBrowser}
+          onPress={() => open(ABOUT_LINKS.openrouteservice)}
           divider
         />
         <ListRow

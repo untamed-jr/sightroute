@@ -45,4 +45,16 @@ describe('about screen', () => {
     await fireEvent.press(screen.getByRole('link', { name: a.geoapify }));
     expect(openURL).toHaveBeenLastCalledWith('https://www.geoapify.com/');
   });
+
+  it('credits the backups used when Geoapify is busy, with the link-back LocationIQ asks for', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<AboutScreen />);
+    expect(screen.getByText(a.backups)).toBeTruthy();
+    // LocationIQ's free plan asks for this exact wording, linked to its site.
+    expect(a.locationiq).toBe('Search by LocationIQ.com');
+    await fireEvent.press(screen.getByRole('link', { name: a.locationiq }));
+    expect(openURL).toHaveBeenLastCalledWith('https://locationiq.com');
+    await fireEvent.press(screen.getByRole('link', { name: a.openrouteservice }));
+    expect(openURL).toHaveBeenLastCalledWith('https://openrouteservice.org/');
+  });
 });

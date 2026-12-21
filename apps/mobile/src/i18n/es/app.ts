@@ -157,6 +157,11 @@ export const appEs: Shape<typeof en> = {
     routing: 'Rutas y búsqueda: con tecnología de Geoapify, usando datos de OpenStreetMap',
     // Geoapify's free plan asks for this wording: kept in English.
     geoapify: 'Powered by Geoapify',
+    backups:
+      'Cuando Geoapify está ocupado: búsqueda de LocationIQ y rutas de openrouteservice (HeiGIT), usando datos de OpenStreetMap',
+    // LocationIQ's free plan asks for this link-back, as written: kept in English.
+    locationiq: 'Search by LocationIQ.com',
+    openrouteservice: 'openrouteservice de HeiGIT',
     privacyPolicy: 'Política de privacidad',
     website: 'Sitio web',
     websiteHint: 'El sitio web de Sightroute, con soporte y formas de ayudar',
