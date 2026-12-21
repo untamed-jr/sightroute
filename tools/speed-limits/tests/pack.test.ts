@@ -273,6 +273,26 @@ describe('nearestLimit', () => {
     expect(nearestLimit(pack, 39.71001, -75.61496, 0)?.mph).toBe(25);
   });
 
+  it('with maxHeadingOffDeg, ignores roads crossing the direction of travel', () => {
+    // Only the north-south street is in the pack (the east-west one the driver is on is untagged).
+    const { pack } = build([
+      road(
+        [
+          [-75.615, 39.705],
+          [-75.615, 39.715],
+        ],
+        { forward: 25, backward: 25 },
+      ),
+    ]);
+    // 5 m east of it, heading east along the untagged street.
+    expect(nearestLimit(pack, 39.71, -75.61494, 90)?.mph).toBe(25);
+    expect(nearestLimit(pack, 39.71, -75.61494, 90, { maxHeadingOffDeg: 30 })).toBeNull();
+    // Heading north, lined up with it: found.
+    expect(nearestLimit(pack, 39.71, -75.61494, 5, { maxHeadingOffDeg: 30 })?.mph).toBe(25);
+    // Without a heading the option does nothing.
+    expect(nearestLimit(pack, 39.71, -75.61494, undefined, { maxHeadingOffDeg: 30 })?.mph).toBe(25);
+  });
+
   it('reports an unknown direction limit as null', () => {
     const { pack } = build([
       road(

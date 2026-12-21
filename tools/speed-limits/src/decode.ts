@@ -173,6 +173,12 @@ export interface NearestLimitOptions {
    * cross street from winning at an intersection. Default 0.2 (45 degrees off = 9 m).
    */
   headingPenaltyMPerDeg?: number;
+  /**
+   * With a heading: skip road segments whose axis is more than this many degrees off it (either
+   * way along the road), so a cross street is never taken for the road being driven. Default:
+   * no limit.
+   */
+  maxHeadingOffDeg?: number;
 }
 
 export interface NearestLimitResult {
@@ -210,6 +216,7 @@ export function nearestLimit(
 ): NearestLimitResult | null {
   const maxD = options.maxDistanceM ?? 30;
   const penalty = options.headingPenaltyMPerDeg ?? 0.2;
+  const maxOff = options.maxHeadingOffDeg ?? 180;
   const { header } = pack;
   const kx = Math.cos((lat * Math.PI) / 180) * M_PER_DEG * 1e-5; // metres per e5 of longitude
   const ky = M_PER_DEG * 1e-5;
@@ -242,7 +249,9 @@ export function nearestLimit(
             const diff = angleDiff(heading, bearing);
             direction = diff <= 90 ? 'forward' : 'backward';
             if (road.oneway && diff > 120) continue;
-            score += Math.min(diff, 180 - diff) * penalty;
+            const off = Math.min(diff, 180 - diff);
+            if (off > maxOff) continue;
+            score += off * penalty;
           }
           if (score >= bestScore) continue;
           bestScore = score;
