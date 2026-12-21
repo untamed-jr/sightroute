@@ -371,7 +371,8 @@
                   those points and words, but not your IP address, and says it generally keeps data
                   for successful requests for no longer than 24 hours. When Geoapify is busy, the
                   same route or search goes instead to openrouteservice (HeiGIT, Germany) or
-                  LocationIQ (USA).
+                  LocationIQ (USA). Business names are looked up in our own copy of Overture Maps;
+                  only when that finds too little does TomTom see the words and the rounded area.
                 </li>
                 <li>
                   <strong>Your last few positions</strong>, only when the speed limit sign is on and
@@ -490,6 +491,15 @@
             Geoapify is busy: <a href="https://locationiq.com">Search by LocationIQ.com</a>, and
             routes by <a href="https://openrouteservice.org/">openrouteservice.org</a> by HeiGIT.
             Map tiles by <a href="https://openfreemap.org">OpenFreeMap</a>.
+          </p>
+          <p>
+            Business search: places from
+            <a href="https://overturemaps.org/">Overture Maps Foundation</a> open data (<a
+              href="https://cdla.dev/permissive-2-0/"
+              >CDLA-Permissive-2.0</a
+            >; includes data from Meta, Microsoft, Foursquare (Apache 2.0), AllThePlaces (CC0) and
+            others, as Overture lists them). When it finds too little:
+            <a href="https://www.tomtom.com/">Search by TomTom</a>.
           </p>
           <p>
             Sightroute is open source under the

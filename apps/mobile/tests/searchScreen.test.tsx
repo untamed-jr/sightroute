@@ -49,6 +49,13 @@ type PlacesFn = (category: PlaceCategory, near: LatLng, signal?: AbortSignal) =>
 const mockAutocomplete = jest.fn<SearchFn>();
 const mockSearch = jest.fn<SearchFn>();
 const mockPlaces = jest.fn<PlacesFn>();
+type BusinessesFn = (
+  text: string,
+  near: LatLng,
+  options?: { fallback?: boolean },
+  signal?: AbortSignal,
+) => Promise<Place[] | null>;
+const mockBusinesses = jest.fn<BusinessesFn>();
 jest.mock('../src/api/relay', () => {
   const actual = jest.requireActual<typeof import('../src/api/relay')>('../src/api/relay');
   return {
@@ -57,6 +64,7 @@ jest.mock('../src/api/relay', () => {
       autocomplete: mockAutocomplete,
       search: mockSearch,
       places: mockPlaces,
+      businesses: mockBusinesses,
     }),
   };
 });
@@ -82,6 +90,9 @@ describe('search screen', () => {
     mockAutocomplete.mockReset();
     mockSearch.mockReset();
     mockPlaces.mockReset();
+    mockBusinesses.mockReset();
+    // A relay without business search, unless a test says otherwise.
+    mockBusinesses.mockImplementation(async () => null);
     usePlaces.getState().clearAll();
     useTrip.getState().clear();
     delete mockSearchParams.stop;
@@ -99,6 +110,45 @@ describe('search screen', () => {
     await fireEvent.press(screen.getByText(CAFE.name));
     expect(useTrip.getState().stops).toEqual([CAFE]);
     expect(usePlaces.getState().recents).toEqual([]);
+  });
+
+  it('shows business results with kind, distance and address, and credits their sources', async () => {
+    const taqueria: Place = {
+      id: 'overture:1',
+      name: 'Rosa Taqueria',
+      label: 'Rosa Taqueria, 5 Mission St, San Francisco, CA 94105',
+      address: '5 Mission St, San Francisco, CA 94105',
+      category: 'mexican_restaurant',
+      source: 'overture',
+      lat: 37.7749,
+      lon: -122.4194,
+    };
+    const tomtom: Place = {
+      ...taqueria,
+      id: 'tomtom:2',
+      name: 'Rosa Tacos',
+      category: 'restaurant',
+      source: 'tomtom',
+      lat: 37.79,
+    };
+    mockAutocomplete.mockImplementation(async () => [CAFE]);
+    mockBusinesses.mockImplementation(async (_t, _n, options) =>
+      options?.fallback ? [taqueria, tomtom] : [taqueria],
+    );
+    await render(<SearchScreen />);
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'rosa');
+    await waitFor(() => expect(screen.getByText('Rosa Taqueria')).toBeOnTheScreen());
+    expect(
+      screen.getByText(/^Mexican restaurant · .+ · 5 Mission St, San Francisco, CA 94105$/),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('overture-attribution')).toBeOnTheScreen();
+    expect(screen.queryByTestId('tomtom-attribution')).toBeNull();
+    // Once typing pauses, a thin answer may bring TomTom results, and its credit with them.
+    await waitFor(() => expect(screen.getByText('Rosa Tacos')).toBeOnTheScreen(), {
+      timeout: 3000,
+    });
+    expect(screen.getByTestId('tomtom-attribution')).toBeOnTheScreen();
+    expect(screen.getByText(mapStrings.searchByTomtom)).toBeOnTheScreen();
   });
 
   it('shows Home, Work and recent searches before typing', async () => {

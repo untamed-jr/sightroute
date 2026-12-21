@@ -172,6 +172,18 @@ export function placeNameParams(params: URLSearchParams): URLSearchParams {
 }
 
 /**
+ * Builds the business search query (`/v1/business`): `text` as search takes it, the point to search
+ * around, required and rounded to {@link BIAS_DECIMALS} like the search bias, `lang=es` when asked,
+ * and `fallback=1` when the app allows the fallback provider (TomTom) for this query. Any other
+ * client parameter is dropped.
+ */
+export function businessParams(params: URLSearchParams): URLSearchParams {
+  const out = placeNameParams(params);
+  if (params.get('fallback') === '1') out.set('fallback', '1');
+  return out;
+}
+
+/**
  * Reads a request body, stopping as soon as it exceeds `limit` bytes. Checks the bytes actually
  * received, so a missing or false `content-length` cannot get around the cap.
  */

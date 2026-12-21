@@ -46,6 +46,20 @@ UPSTREAM_BASE = "https://api.geoapify.com"
 # ROUTE_URL = "https://valhalla.example.org/route"
 # GEOCODING_URL = "https://pelias.example.org/v1"
 
+# --- Business search ---------------------------------------------------------------------------
+# The Overture Maps Places index for /v1/business, one object per 0.5 degree cell, built and
+# uploaded by .github/workflows/places-index.yml (docs/business-search.md). Left commented out
+# until the bucket exists and holds the index: a binding to a missing bucket fails the deploy.
+# Without it, /v1/business answers 404 and the app searches exactly as before.
+# [[r2_buckets]]
+# binding = "PLACES"
+# bucket_name = "sightroute-places"
+#
+# Optional: where in the bucket the index is (default "v1/").
+# PLACES_PREFIX goes under [vars] above.
+#
+# The TomTom fallback key is a secret: `wrangler secret put TOMTOM_API_KEY`. No fallback without it.
+
 # --- Rate limiting ------------------------------------------------------------------------------
 # Workers Rate Limiting binding (GA syntax, Wrangler >= 4.36). Counters are in memory per
 # Cloudflare location; period must be 10 or 60 seconds. namespace_id is any positive integer,

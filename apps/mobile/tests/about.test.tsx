@@ -57,4 +57,14 @@ describe('about screen', () => {
     await fireEvent.press(screen.getByRole('link', { name: a.openrouteservice }));
     expect(openURL).toHaveBeenLastCalledWith('https://openrouteservice.org/');
   });
+
+  it('credits Overture Maps for business search and TomTom for its fallback', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<AboutScreen />);
+    expect(screen.getByText(a.businesses)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: a.overture }));
+    expect(openURL).toHaveBeenLastCalledWith('https://overturemaps.org/');
+    await fireEvent.press(screen.getByRole('link', { name: a.tomtom }));
+    expect(openURL).toHaveBeenLastCalledWith('https://www.tomtom.com/');
+  });
 });

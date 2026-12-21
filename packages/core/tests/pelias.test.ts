@@ -22,6 +22,37 @@ describe('parsePeliasFeatures', () => {
     });
   });
 
+  it('keeps the source and address of business search results, and only known sources', () => {
+    const feature = (source: unknown) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [-75.55, 39.74] },
+      properties: {
+        gid: 'overture:abc',
+        name: 'Wawa',
+        label: 'Wawa, 5 Market St, Wilmington, DE 19801',
+        address: '5 Market St, Wilmington, DE 19801',
+        category: ['convenience_store'],
+        source,
+      },
+    });
+    const [overture, tomtom, other] = parsePeliasFeatures({
+      type: 'FeatureCollection',
+      features: [feature('overture'), feature('tomtom'), feature('elsewhere')],
+    });
+    expect(overture).toEqual({
+      id: 'overture:abc',
+      name: 'Wawa',
+      label: 'Wawa, 5 Market St, Wilmington, DE 19801',
+      lat: 39.74,
+      lon: -75.55,
+      category: 'convenience_store',
+      source: 'overture',
+      address: '5 Market St, Wilmington, DE 19801',
+    });
+    expect(tomtom?.source).toBe('tomtom');
+    expect(other?.source).toBeUndefined();
+  });
+
   it('accepts a JSON string', () => {
     expect(parsePeliasFeatures(JSON.stringify(fixture))).toHaveLength(4);
   });

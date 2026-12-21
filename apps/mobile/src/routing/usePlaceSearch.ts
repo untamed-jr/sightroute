@@ -2,7 +2,8 @@ import type { LatLng, Place } from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getRelayClient } from '../api/relay';
-import { NAME_SEARCH_PAUSE_MS, hasBusiness, withNameMatches } from './nameMatches';
+import { withBusinessFallback } from './businessSearch';
+import { NAME_SEARCH_PAUSE_MS } from './nameMatches';
 import { MIN_QUERY_LENGTH, searchPlaces, type SearchClient } from './searchPlaces';
 
 export { MIN_QUERY_LENGTH } from './searchPlaces';
@@ -34,9 +35,11 @@ export interface PlaceSearchOptions {
  * aborts the request in flight, so only the latest text is ever answered. Text shorter than
  * 3 characters (after trimming) sends nothing.
  *
- * When the suggestions hold no business and typing stays paused for `NAME_SEARCH_PAUSE_MS` more,
- * the text is also looked up as a place name near the user, and those matches are shown first.
- * The search key does the same straight away (in `searchPlaces`).
+ * When typing stays paused for `NAME_SEARCH_PAUSE_MS` after the suggestions came back and they
+ * hold few businesses, the relay is asked again allowing its business-search fallback (or, with a
+ * relay without business search, the text is looked up as a place name when there is no business
+ * at all), and those matches are mixed in (`withBusinessFallback`). The search key does the same
+ * straight away (in `searchPlaces`).
  */
 export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): PlaceSearchState {
   const query = text.trim();
@@ -71,7 +74,7 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
           if (signal.aborted) return;
           setResults(places);
           setStatus('ready');
-          if (full || hasBusiness(places)) return;
+          if (full) return;
           nameTimer = setTimeout(() => {
             let lookup: SearchClient;
             try {
@@ -80,7 +83,7 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
               return;
             }
             const near = opts.current.near;
-            withNameMatches(query, places, { near, client: lookup, signal }).then(
+            withBusinessFallback(query, places, { near, client: lookup, signal }).then(
               (merged) => {
                 if (!signal.aborted && merged !== places) setResults(merged);
               },

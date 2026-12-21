@@ -38,6 +38,12 @@ export const mapEs: Shape<typeof mapEn> = {
   // Geoapify's free plan asks for this wording: kept in English.
   poweredBy: 'Powered by Geoapify',
   poweredByHint: 'Abre el sitio web de Geoapify. Geoapify planifica las rutas y encuentra lugares.',
+  placesOverture: 'Lugares: Overture Maps',
+  placesOvertureHint:
+    'Abre el sitio web de Overture Maps Foundation. Los negocios vienen de sus datos abiertos.',
+  // The credit TomTom's terms are expected to ask for (not verified): kept in English.
+  searchByTomtom: 'Search by TomTom',
+  searchByTomtomHint: 'Abre el sitio web de TomTom. TomTom encontró algunos de estos negocios.',
 
   layersSheet: {
     title: 'Capas del mapa',
