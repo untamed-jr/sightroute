@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$RELEASE" ]; then
-            RELEASE=$(curl -fsSL --retry 3 -A "$USER_AGENT" \
+            RELEASE=$(curl -fsSL --retry 3 --retry-connrefused -A "$USER_AGENT" \
               'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/' \
               | grep -o '<Prefix>release/[^<]*/</Prefix>' | sed 's#<Prefix>release/##; s#/</Prefix>##' \
               | sort -V | tail -n 1)
@@ -119,7 +119,7 @@ jobs:
         # Kept with the artifact so the credits in the app and on the site can be checked against it.
         # Not fatal.
         run: |
-          curl -fsSL --retry 3 -A "$USER_AGENT" -o "$RUNNER_TEMP/places/overture-attribution.html" \
+          curl -fsSL --retry 3 --retry-connrefused -A "$USER_AGENT" -o "$RUNNER_TEMP/places/overture-attribution.html" \
             https://docs.overturemaps.org/attribution/ || echo "Attribution page unavailable"
       - name: Job summary
         if: ${{ !cancelled() }}

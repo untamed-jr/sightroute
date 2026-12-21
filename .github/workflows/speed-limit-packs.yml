@@ -56,7 +56,7 @@ jobs:
           for state in $STATES; do
             pbf="$work/$state-latest.osm.pbf"
             echo "::group::$state"
-            curl -fsSL --retry 3 --retry-delay 15 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"
+            curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"
             ls -l "$pbf"
             npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"
             rm -f "$pbf"
@@ -67,7 +67,7 @@ jobs:
         if: ${{ !cancelled() }}
         # A HEAD request's Content-Length. Not fatal: the summary says "unavailable" without it.
         run: |
-          bytes=$(curl -fsSIL --retry 3 -A "$USER_AGENT" "$GEOFABRIK/us-latest.osm.pbf" \
+          bytes=$(curl -fsSIL --retry 3 --retry-connrefused -A "$USER_AGENT" "$GEOFABRIK/us-latest.osm.pbf" \
             | tr -d '\r' | awk 'tolower($1) == "content-length:" { v = $2 } END { print v }') || bytes=''
           echo "us-latest.osm.pbf: ${bytes:-unavailable} bytes"
           echo "bytes=${bytes}" >> "$GITHUB_OUTPUT"
