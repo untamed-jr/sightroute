@@ -37,32 +37,105 @@ it.
 ## Shot list (8 screens)
 
 Use the same order on both stores. Captions are short and readable at thumbnail size. They name
-no prices, no other brands, nothing about tickets or police. Shoot in dark mode where noted,
-because the app is dark-first while driving.
+no prices, no other brands, nothing about tickets or police. The captions and their Spanish live
+in `tools/store-screenshots/src/shots.ts`; each scene is set up by the app's screenshot mode
+(below).
 
-| #   | Screen                                                       | Caption                                                     | Setup                                                                                    |
-| --- | ------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 1   | Home map with the camera layer, nearby-count badge           | **Know where the cameras are**                              | Downtown of a large US city with many mapped cameras, light mode.                        |
-| 2   | Camera detail sheet (type, direction, source: OpenStreetMap) | **Every camera, from open map data**                        | Tap an ALPR marker that has a direction.                                                 |
-| 3   | Route preview with Privacy route on, two route cards         | **Privacy routes skip plate readers**                       | A trip where the privacy route avoids most ALPRs, e.g. "Avoids 7 of 9 cameras · +5 min". |
-| 4   | Navigation with the "Camera approaching" card                | **A calm heads-up before each camera**                      | Simulated drive toward a camera, dark mode.                                              |
-| 5   | Turn-by-turn: maneuver banner and trip bar                   | **Clear turn-by-turn guidance**                             | Dark mode.                                                                               |
-| 6   | Drive mode (no route) with an alert                          | **Alerts even without a route**                             | Tap Drive, simulate a drive.                                                             |
-| 7   | iPhone Duo unfolded (map + side panel); Pixel Fold on Play   | **Made for foldables**                                      | Inner display. On the Duo set this is shot 1.                                            |
-| 8   | Settings or About: privacy summary                           | **No account. No tracking. Your trips stay on your phone.** | Settings scrolled to the privacy section.                                                |
+| #   | Scene      | Screen                                                                  | Caption                                                     | Look     |
+| --- | ---------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | -------- |
+| 1   | `map`      | Home map of a downtown with the camera layer and the nearby-count badge | **Know where the cameras are**                              | Daylight |
+| 2   | `camera`   | Camera detail sheet: type, direction, source OpenStreetMap              | **Every camera, from open map data**                        | Daylight |
+| 3   | `search`   | Place and business search with results near you                         | **Find any place or business**                              | Daylight |
+| 4   | `route`    | Route preview, Privacy route on, route comparison and route cards       | **Privacy routes skip plate readers**                       | Daylight |
+| 5   | `navigate` | Turn-by-turn: maneuver banner and trip bar                              | **Clear turn-by-turn guidance**                             | Night    |
+| 6   | `drive`    | Drive mode on a simulated drive: camera alert and the speed-limit sign  | **Alerts and speed limits, even without a route**           | Night    |
+| 7   | `heatmap`  | The camera heat map over a whole city                                   | **See where cameras cluster**                               | Night    |
+| 8   | `privacy`  | Settings, "Your data": everything is saved only on this phone           | **No account. No tracking. Your trips stay on your phone.** | Daylight |
+
+Not in the automated set: **multi-stop trips** (add a stop on the route preview by hand if you
+want a shot of it), **CarPlay** and the **widgets** (the Simulator's CarPlay window and the Home
+Screen can't be driven from a link; take them by hand from the CarPlay simulator window and the
+widget gallery if wanted), and the **iPhone Duo** sets (below).
+
+Rules for every shot:
+
+- **Never show a real home or workplace.** Use public places (a downtown, a park, a library)
+  for destinations and searches. The defaults are Civic Center and the Palace of Fine Arts in
+  San Francisco, and a search for "library".
+- **No operator names.** The camera shot opens a camera that names no operator or brand (many
+  San Francisco cameras name the police department as operator, which the store shots must not
+  show).
+- Show the OpenStreetMap attribution as the app shows it. Don't crop it out.
+- Status bar: 9:41, full battery, full signal.
+- No device frames: the framing script puts each screenshot on the app's Night drive background
+  with rounded corners and no device artwork, at the exact store size, with no alpha channel.
+
+## Automated: the Store screenshots workflow
+
+`.github/workflows/store-screenshots.yml` makes both iPhone sets on GitHub's Xcode 27 runner. Run
+it from **Actions → Store screenshots → Run workflow**. It needs the same repository variable
+`EXPO_PUBLIC_RELAY_URL` and secret `EXPO_PUBLIC_RELAY_TOKEN` as the EAS build, since search and
+routes are live. It takes about an hour, most of it the build.
+
+What it does:
+
+1. Builds the app for the Simulator in **Release** (no developer menu, no LogBox) with
+   `EXPO_PUBLIC_SCREENSHOT_MODE=1`.
+2. Creates an **iPhone 18 Pro Max** (6.9") and an **iPhone 18 Pro** (6.3") simulator (the newest
+   Pro Max / Pro the runner has, if not those), sets the status bar to 9:41 with full battery and
+   signal, grants location ("Always") and puts the phone at the `home_point` input.
+3. For each scene, launches the app fresh with `sightroute://screenshot/<scene>` and takes the
+   screenshot with `xcrun simctl io <device> screenshot`. The Drive shot starts a simulated drive
+   along `drive_path` (default: southwest on Market Street toward a plate reader at Van Ness) and
+   keeps three frames: `06-drive.png` and the spares `drive-a.png` and `drive-c.png`.
+4. Frames each shot with `tools/store-screenshots` at **1320 × 2868** (6.9") and **1206 × 2622**
+   (6.3"): caption at the top in Inter ExtraBold and the app's Night drive colors, the screenshot
+   scaled below with rounded corners. PNG, RGB, no alpha.
+
+Where the files land (the run's artifacts, kept 30 days):
+
+- `store-screenshots-raw-<lang>-<run>`: `6.9/01-map.png` … `6.9/08-privacy.png`, the same under
+  `6.3/`, plus the Drive spares.
+- `store-screenshots-framed-<lang>-<run>`: `6.9/<lang>/01-map.png` … and `6.3/<lang>/…`. Upload
+  these to App Store Connect in this order.
+
+Inputs: `language` (`en`, or `es` for the Spanish app and captions), `home_point`, `destination`
+and `destination_name` (a public place), `search_query` and `drive_path`. Look at every shot
+before uploading: if the Privacy route doesn't avoid much, pick another destination; if the
+Drive frames miss the alert, pick a spare or change `drive_path`.
+
+### Screenshot mode
+
+A build made with `EXPO_PUBLIC_SCREENSHOT_MODE=1` accepts
+`sightroute://screenshot/<scene>[?lang=es&to=<lat>,<lon>&name=<name>&q=<query>]`, which does
+what a driver would do with a few taps and then shows the real screen with real data: it
+finishes onboarding, sets the look and language, and opens the scene's screen (the map with the
+nearest plate reader selected, search with the query typed, the route preview to the
+destination with Privacy route on, navigation started on the recommended route, Drive, the heat
+map zoomed out, or Settings scrolled to "Your data"). The code is in `apps/mobile/src/screenshot/`.
+
+Every other build has it off: store builds never set the flag (a test checks `eas.json`,
+`app.config.ts` and `eas-build.yml`), the links then open the map, and the screen is not
+reachable.
+
+### Frame screenshots yourself
+
+With raw screenshots in `<raw>/6.9/` and `<raw>/6.3/` named as above (for example from the Mac
+steps below):
+
+```bash
+npm ci
+npm run frame -w tools/store-screenshots -- --in <raw> --out <framed> --lang en
+```
+
+The framed files are written to `<framed>/<size>/<lang>/`.
 
 The app changed to the Daylight and Night drive looks on 2026-12-20, so screenshots taken before
 then show the old look. Retake them all.
 
-Rules for every shot:
+## Capture by hand on the Mac (iOS Simulator)
 
-- **Never show a real home or workplace.** Use public places (a downtown, a stadium, a library)
-  for Home/Work shortcuts and recent searches.
-- Show the OpenStreetMap attribution as the app shows it. Don't crop it out.
-- Status bar: 9:41, full battery, full signal (commands below).
-- No device frames are required. If you add them, keep the screenshot at the exact pixel size.
-
-## Capture on the Mac (iOS Simulator)
+The workflow above does this for you. To do it by hand (or for the iPhone Duo sets):
 
 You need Xcode 27.1 or later (it includes the iPhone Duo simulator and the iOS 27.1 runtime).
 Run these in Terminal from the repo folder.
