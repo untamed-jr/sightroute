@@ -41,16 +41,16 @@ no prices, no other brands, nothing about tickets or police. The captions and th
 in `tools/store-screenshots/src/shots.ts`; each scene is set up by the app's screenshot mode
 (below).
 
-| #   | Scene      | Screen                                                                  | Caption                                                     | Look     |
-| --- | ---------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | -------- |
-| 1   | `map`      | Home map of a downtown with the camera layer and the nearby-count badge | **Know where the cameras are**                              | Daylight |
-| 2   | `camera`   | Camera detail sheet: type, direction, source OpenStreetMap              | **Every camera, from open map data**                        | Daylight |
-| 3   | `search`   | Place and business search with results near you                         | **Find any place or business**                              | Daylight |
-| 4   | `route`    | Route preview, Privacy route on, route comparison and route cards       | **Privacy routes skip plate readers**                       | Daylight |
-| 5   | `navigate` | Turn-by-turn: maneuver banner and trip bar                              | **Clear turn-by-turn guidance**                             | Night    |
-| 6   | `drive`    | Drive mode on a simulated drive: camera alert and the speed-limit sign  | **Alerts and speed limits, even without a route**           | Night    |
-| 7   | `heatmap`  | The camera heat map over a whole city                                   | **See where cameras cluster**                               | Night    |
-| 8   | `privacy`  | Settings, "Your data": everything is saved only on this phone           | **No account. No tracking. Your trips stay on your phone.** | Daylight |
+| #   | Scene      | Screen                                                                  | Caption                                           | Look     |
+| --- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------- | -------- |
+| 1   | `map`      | Home map of a downtown with the camera layer and the nearby-count badge | **Know where mapped cameras are**                 | Daylight |
+| 2   | `camera`   | Camera detail sheet: type, direction, source OpenStreetMap              | **Every camera, from open map data**              | Daylight |
+| 3   | `search`   | Place and business search with results near you                         | **Find any place or business**                    | Daylight |
+| 4   | `route`    | Route preview, Privacy route on, route comparison and route cards       | **Privacy routes with fewer plate readers**       | Daylight |
+| 5   | `navigate` | Turn-by-turn: maneuver banner and trip bar                              | **Clear turn-by-turn guidance**                   | Night    |
+| 6   | `drive`    | Drive mode on a simulated drive: camera alert and the speed-limit sign  | **Alerts and speed limits, even without a route** | Night    |
+| 7   | `heatmap`  | The camera heat map over a whole city                                   | **See where cameras cluster**                     | Night    |
+| 8   | `privacy`  | Settings, "Your data": everything is saved only on this phone           | **No account. No ads. No tracking.**              | Daylight |
 
 Not in the automated set: **multi-stop trips** (add a stop on the route preview by hand if you
 want a shot of it), **CarPlay** and the **widgets** (the Simulator's CarPlay window and the Home

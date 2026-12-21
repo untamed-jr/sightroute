@@ -41,7 +41,7 @@ describe('onboarding', () => {
     expect(o.cards.map((c) => c.title)).toEqual([
       'See the cameras on your drive.',
       'Route around them, or just get warned.',
-      'Free forever. No account. Your trips stay on your phone.',
+      'Free. No account. Your saved places stay on your phone.',
     ]);
   });
 

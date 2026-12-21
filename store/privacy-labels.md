@@ -113,4 +113,14 @@ false` and `logpush = false`, the source has no `console.log`, and the relay for
    Functionality), not linked and not used for tracking, so **no answer changes**. TomTom's
    retention could not be read (`TODO(owner)`), which fits the conservative reading above.
 
+5. **Third-party protection (guideline 5.1.1(i)).** The privacy policy must confirm that any
+   third party we share user data with gives the same or equal protection. That is **not yet
+   published**, because it has not been verified: HeiGIT's and TomTom's retention is unconfirmed
+   and LocationIQ states none. After reading each provider's terms and policy, add this to "How we
+   share information" in `site/privacy.html` and `site/es/privacidad.html` (`TODO(owner)`):
+
+   > We share request data with these providers only to run the feature you asked for. We require,
+   > through their terms, or have confirmed that each protects it at least as well as this policy
+   > and Apple's App Store rules require.
+
 Update `site/privacy.html` if the answer changes.

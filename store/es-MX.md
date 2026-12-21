@@ -104,12 +104,6 @@ Los datos de cámaras los mapea la comunidad y pueden estar incompletos o desact
 
 Count: 3,791 / 4,000 characters.
 
-### What's New (first release in Spanish)
-
-```text
-Primera versión. Ve las cámaras mapeadas, recibe avisos al acercarte, planifica Rutas privadas con paradas y usa Sightroute en CarPlay, en español o inglés.
-```
-
 ## Google Play (Spanish, es-419)
 
 | Field    | Value                            | Count   |

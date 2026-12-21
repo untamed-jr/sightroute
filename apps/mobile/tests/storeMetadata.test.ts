@@ -36,7 +36,8 @@ describe('store.config.json', () => {
     expect(Buffer.byteLength(info.keywords.join(','), 'utf8')).toBeLessThanOrEqual(100);
     expect(info.promoText.length).toBeLessThanOrEqual(170);
     expect(info.description.length).toBeLessThanOrEqual(4000);
-    expect(info.releaseNotes.length).toBeLessThanOrEqual(4000);
+    // Apple has no What's New on an app's first version.
+    expect(info).not.toHaveProperty('releaseNotes');
     for (const url of [info.marketingUrl, info.supportUrl, info.privacyPolicyUrl]) {
       expect(url).toMatch(/^https:\/\/untamed-jr\.github\.io\/sightroute\//);
       expect(url.length).toBeLessThanOrEqual(255);
@@ -47,8 +48,8 @@ describe('store.config.json', () => {
     ['en-US', 'app-store.md'],
     ['es-MX', 'es-MX.md'],
   ] as const)('%s copy matches store/%s', (locale, file) => {
-    const { description, promoText, releaseNotes } = store.apple.info[locale];
-    for (const text of [description, promoText, releaseNotes]) {
+    const { description, promoText } = store.apple.info[locale];
+    for (const text of [description, promoText]) {
       expect(doc(file)).toContain(`\`\`\`text\n${text}\n\`\`\``);
     }
   });

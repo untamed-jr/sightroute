@@ -44,25 +44,19 @@ export const carplayEn = {
   planning: {
     unavailable: ['Routing is temporarily unavailable. Try again shortly.', 'Routing unavailable'],
     noRoute: ['No drivable route to this place.', 'No route found'],
-    noLocation: [
-      'Turn on location for Sightroute on your iPhone to plan a route.',
-      'Turn on location on iPhone',
-    ],
+    noLocation: ['Location is off for Sightroute, so a route can’t be planned.', 'Location is off'],
   },
 
   trip: {
     rerouting: 'Rerouting…',
     rerouteUnavailable: 'Offline. Rerouting unavailable.',
     locating: 'Finding your location…',
-    permission: [
-      'Turn on location for Sightroute on your iPhone to start guidance.',
-      'Turn on location on iPhone',
-    ],
+    permission: ['Location is off for Sightroute, so guidance can’t start.', 'Location is off'],
     unavailable: ['Sightroute can’t get your location right now.', 'Location unavailable'],
   },
 
   /** Shown when the app has never been set up on the phone. */
-  setup: ['Open Sightroute on your iPhone to finish setting it up.', 'Finish setup on iPhone'],
+  setup: ['Sightroute isn’t set up yet.', 'Not set up'],
 } as const;
 
 /** The strings in the language in use (see `localize`). Import this, never the per-language objects. */

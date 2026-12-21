@@ -12,7 +12,7 @@ export interface Shot {
 export const SHOTS: readonly Shot[] = [
   {
     scene: 'map',
-    caption: { en: 'Know where the cameras are', es: 'Sabe dónde están las cámaras' },
+    caption: { en: 'Know where mapped cameras are', es: 'Sabe dónde hay cámaras mapeadas' },
   },
   {
     scene: 'camera',
@@ -28,8 +28,8 @@ export const SHOTS: readonly Shot[] = [
   {
     scene: 'route',
     caption: {
-      en: 'Privacy routes skip plate readers',
-      es: 'Rutas privadas que evitan lectores de placas',
+      en: 'Privacy routes with fewer plate readers',
+      es: 'Rutas privadas con menos lectores de placas',
     },
   },
   {
@@ -50,8 +50,8 @@ export const SHOTS: readonly Shot[] = [
   {
     scene: 'privacy',
     caption: {
-      en: 'No account. No tracking. Your trips stay on your phone.',
-      es: 'Sin cuenta. Sin rastreo. Tus viajes se quedan en tu teléfono.',
+      en: 'No account. No ads. No tracking.',
+      es: 'Sin cuenta. Sin anuncios. Sin rastreo.',
     },
   },
 ];

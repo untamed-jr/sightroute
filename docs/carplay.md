@@ -5,9 +5,12 @@ car, destination search, a route preview with the fastest and the Privacy route,
 guidance with camera warnings. It is the same app, the same stores and the same trip as on the
 phone: a trip started on either display shows on both.
 
-**Status:** the code is in the repository and compiles in CI. It is **off by default** and has not
-run on a device or in the CarPlay simulator yet (see [What is verified](#what-is-verified)). It
-ships once the provisioning profile carries the entitlement and the checks below pass on a Mac.
+**Status:** the code is in the repository and compiles in CI. The CarPlay Navigation entitlement
+was requested from Apple ([the request](carplay-request.md)). It has not been tested
+on a device or in the CarPlay simulator (see [What is verified](#what-is-verified)). The build flag
+is off by default; [the listing notes](../store/app-store.md) say the TestFlight build of
+2026-12-21 was made with it on. Before submitting to the App Store, confirm that the entitlement is
+on the provisioning profile and run the checks below.
 
 - [Apple's conditions](#apples-conditions)
 - [What the driver sees](#what-the-driver-sees)
@@ -20,8 +23,8 @@ ships once the provisioning profile carries the entitlement and the checks below
 
 ## Apple's conditions
 
-Apple granted the **CarPlay Navigation** entitlement (`com.apple.developer.carplay-maps`) for
-`app.sightroute` ([the request](carplay-request.md)). Its terms shape the code:
+The terms of the **CarPlay Navigation** entitlement (`com.apple.developer.carplay-maps`),
+requested for `app.sightroute` ([the request](carplay-request.md)), shape the code:
 
 - The CarPlay window may only draw a **map**. No buttons, banners, gauges, video or other UI:
   everything else is a CarPlay template. `CarPlayMap` draws the map and a one-line map data
@@ -45,8 +48,10 @@ marker chosen on the phone. The speed limit sign, Share and the trip summary are
 CarPlay window may only draw a map.
 
 During a trip the bar buttons are **End** and **Mute**. If the app was never set up on the phone,
-CarPlay shows a note to finish setup on the iPhone. The car never triggers a permission prompt: if
-location is off, planning says so and points to the phone.
+CarPlay only says that Sightroute isn't set up yet. The car never triggers a permission prompt: if
+location is off, planning and guidance say so. None of these notes tells the driver to pick up the
+phone. Still open: Apple's CarPlay guide asks that every CarPlay flow work without the iPhone, and
+the app does not yet work in the car before onboarding.
 
 ## How it is built
 
@@ -111,7 +116,7 @@ so the app also checks the flag itself: app.config.ts puts it in `extra.carplay`
 `src/carplay/register.ts` starts nothing unless that is `true`.
 
 **Why off by default:** a build with the entitlement fails to sign with a provisioning profile
-that does not include it, and the current profile does not.
+that does not include it.
 
 Where to set it:
 
@@ -152,8 +157,8 @@ Do these once, in order.
    repeat it.
 6. **Test in a car** (or with a CarPlay head unit) from that build.
 7. **Make it the default:** repository → Settings → Secrets and variables → Actions → Variables →
-   add `SIGHTROUTE_CARPLAY` = `1`. Then update the store listing and review notes (`store/`) and
-   the README, which do not mention CarPlay until it ships.
+   add `SIGHTROUTE_CARPLAY` = `1`. The store listing and review notes (`store/`) already
+   mention CarPlay: remove that text if a build you submit leaves it out or it fails the checks.
 
 ## Testing in the CarPlay simulator
 
