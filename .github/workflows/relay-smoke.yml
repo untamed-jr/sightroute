@@ -7,8 +7,23 @@ name: Relay smoke test
 #
 # Needs the repository variable EXPO_PUBLIC_RELAY_URL and the secret EXPO_PUBLIC_RELAY_TOKEN (the
 # same ones the app build uses). Prints only summaries: never the token, headers or raw bodies.
+#
+# The input `check` can also run the backups-only job, which calls the relay's busy-time backups
+# (LocationIQ and openrouteservice) directly, not through the relay, with the repository secrets
+# LOCATIONIQ_API_KEY and ORS_API_KEY (the same values as the Worker secrets). It costs about 4
+# LocationIQ and 2 openrouteservice requests and no Geoapify credits, and passes with a notice if
+# those secrets are not set.
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: 'What to check: the relay, the backups directly, or both'
+        type: choice
+        default: relay
+        options:
+          - relay
+          - backups-only
+          - relay-and-backups
 
 permissions:
   contents: read
@@ -20,6 +35,7 @@ concurrency:
 jobs:
   smoke:
     name: Route, search, reverse, places and speed limits through the relay
+    if: inputs.check != 'backups-only'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -355,3 +371,146 @@ jobs:
             exit 1
           fi
           echo "All relay checks passed."
+
+  backups:
+    name: LocationIQ and openrouteservice, called directly
+    if: inputs.check == 'backups-only' || inputs.check == 'relay-and-backups'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LOCATIONIQ_API_KEY: ${{ secrets.LOCATIONIQ_API_KEY }}
+      ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+    steps:
+      - name: Backups smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$LOCATIONIQ_API_KEY" ] && [ -z "$ORS_API_KEY" ]; then
+            echo "::notice::Set the repository secrets LOCATIONIQ_API_KEY and ORS_API_KEY to check the backups. Nothing was called."
+            exit 0
+          fi
+          work="$(mktemp -d)"
+          failures=0
+          fail() {
+            echo "::error::$1"
+            failures=$((failures + 1))
+          }
+
+          # liq NAME URL [PARAM=VALUE...]: a LocationIQ GET with the key added by curl, so the
+          # full URL (which holds the key) is never printed. Sets $status.
+          liq() {
+            local name="$1" url="$2"
+            shift 2
+            local args=(-sS --max-time 30 -G -o "$work/$name.json" -w '%{http_code}'
+              -H 'accept: application/json' --data-urlencode "key=$LOCATIONIQ_API_KEY")
+            for p in "$@"; do args+=(--data-urlencode "$p"); done
+            status="$(curl "${args[@]}" "$url")" || status="${status:-000}"
+            echo "locationiq $name: HTTP $status"
+            # LocationIQ's free plan allows 2 requests a second.
+            sleep 1
+          }
+
+          if [ -n "$LOCATIONIQ_API_KEY" ]; then
+            liq autocomplete https://api.locationiq.com/v1/autocomplete \
+              'q=Ferry Building' countrycodes=us limit=5 accept-language=en dedupe=1 \
+              'viewbox=-122.9600,37.3500,-121.8300,38.2500'
+            if [ "$status" = 200 ]; then
+              jq -r '"  results: \(length); first: \(.[0].display_place // "none") (\(.[0].class // "?")/\(.[0].type // "?"))"' \
+                "$work/autocomplete.json"
+              jq -e 'length > 0 and (.[0].lat | tonumber | . > 37)' "$work/autocomplete.json" >/dev/null \
+                || fail "locationiq autocomplete: no result near San Francisco"
+            else
+              fail "locationiq autocomplete returned HTTP $status"
+            fi
+
+            liq search https://us1.locationiq.com/v1/search \
+              'q=1 Ferry Building, San Francisco' format=json addressdetails=1 normalizecity=1 \
+              countrycodes=us limit=5 accept-language=es
+            if [ "$status" = 200 ]; then
+              jq -r '"  results: \(length); first: \(.[0].class // "?")/\(.[0].type // "?"), country_code \(.[0].address.country_code // "none")"' \
+                "$work/search.json"
+              jq -e 'length > 0 and .[0].address.country_code == "us"' "$work/search.json" >/dev/null \
+                || fail "locationiq search: no US result with address details"
+            else
+              fail "locationiq search returned HTTP $status"
+            fi
+
+            liq reverse https://us1.locationiq.com/v1/reverse \
+              lat=37.7955 lon=-122.3937 format=json addressdetails=1 normalizecity=1 accept-language=en
+            if [ "$status" = 200 ]; then
+              jq -r '"  first address key: \(.address | keys_unsorted | .[0] // "none"); class: \(.class // "absent")"' \
+                "$work/reverse.json"
+              jq -e '.address.country_code == "us"' "$work/reverse.json" >/dev/null \
+                || fail "locationiq reverse: no US address"
+            else
+              fail "locationiq reverse returned HTTP $status"
+            fi
+
+            # A probe only: whether this key may use Nearby (beta), for a future category-search
+            # backup. The relay does not call it.
+            liq nearby https://us1.locationiq.com/v1/nearby \
+              lat=37.7749 lon=-122.4194 tag=amenity:fuel radius=5000 limit=5 format=json
+            if [ "$status" = 200 ]; then
+              echo "  nearby: $(jq 'length' "$work/nearby.json") results; this key may use Nearby"
+            else
+              echo "::notice::locationiq nearby: HTTP $status; this key may not use Nearby (no relay feature depends on it)"
+            fi
+          else
+            echo "::notice::LOCATIONIQ_API_KEY is not set: search backup not checked."
+          fi
+
+          # ors NAME BODY_FILE: an openrouteservice directions POST, key in a header. Sets $status.
+          ors() {
+            local name="$1" body="$2"
+            status="$(curl -sS --max-time 30 -o "$work/$name.json" -w '%{http_code}' -X POST \
+              -H 'accept: application/geo+json, application/json' -H 'content-type: application/json' \
+              -H "authorization: $ORS_API_KEY" --data @"$body" \
+              https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson)" \
+              || status="${status:-000}"
+            echo "openrouteservice $name: HTTP $status"
+            if [ "$status" != 200 ]; then
+              jq -c '{code: .error.code?}' "$work/$name.json" 2>/dev/null || true
+              fail "openrouteservice $name returned HTTP $status"
+              return 1
+            fi
+            jq -r '.features[0].properties as $p | "  segments: \($p.segments | length); steps: \([$p.segments[].steps[]] | length); distance: \($p.summary.distance) mi; first types: \([$p.segments[0].steps[:4][].type] | map(tostring) | join(","))"' \
+              "$work/$name.json"
+          }
+
+          if [ -n "$ORS_API_KEY" ]; then
+            # The relay's request shape: Ferry Building to the Mission, in miles.
+            jq -nc '{coordinates: [[-122.39368, 37.79549], [-122.4147, 37.7598]],
+              instructions: true, language: "en", units: "mi"}' >"$work/plain-body.json"
+            if ors plain "$work/plain-body.json"; then
+              # A 20 m square around the middle point of that route, as the relay sends a camera.
+              jq -c '.features[0].geometry.coordinates as $c | $c[($c | length / 2 | floor)]' \
+                "$work/plain.json" >"$work/mid.json"
+              jq -nc --slurpfile m "$work/mid.json" '
+                ($m[0][0]) as $lon | ($m[0][1]) as $lat |
+                (10 / 111320) as $dlat | (10 / (111320 * ($lat * 3.141592653589793 / 180 | cos))) as $dlon |
+                {coordinates: [[-122.39368, 37.79549], [-122.4147, 37.7598]],
+                 instructions: true, language: "en", units: "mi",
+                 options: {avoid_polygons: {type: "MultiPolygon", coordinates: [[[
+                   [$lon - $dlon, $lat - $dlat], [$lon + $dlon, $lat - $dlat],
+                   [$lon + $dlon, $lat + $dlat], [$lon - $dlon, $lat + $dlat],
+                   [$lon - $dlon, $lat - $dlat]]]]}}}' >"$work/avoid-body.json"
+              if ors avoid "$work/avoid-body.json"; then
+                # No point of the new route may lie inside the square.
+                jq -e --slurpfile m "$work/mid.json" '
+                  ($m[0][0]) as $lon | ($m[0][1]) as $lat |
+                  [.features[0].geometry.coordinates[]
+                    | select(((.[0] - $lon) | fabs) < 0.0001 and ((.[1] - $lat) | fabs) < 0.00009)]
+                  | length == 0' "$work/avoid.json" >/dev/null \
+                  || fail "openrouteservice avoid: the route still passes through the avoided square"
+              fi
+            fi
+          else
+            echo "::notice::ORS_API_KEY is not set: routing backup not checked."
+          fi
+
+          rm -rf "$work"
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures backup check(s) failed."
+            exit 1
+          fi
+          echo "All backup checks passed."
