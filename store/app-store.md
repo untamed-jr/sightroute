@@ -51,9 +51,9 @@ ship a claim the build can't keep.
 | Marketing URL      | `https://untamed-jr.github.io/sightroute/`                                                                 |               |
 | Copyright          | `2026 [LLC legal name]`                                                                                    |               |
 
-Apple says the support URL "must lead to actual contact information". The support page uses the
-placeholder `support@sightroute.app`. **Before submitting, replace it with an address that
-receives mail.** The `github.io/sightroute` URLs carry the repository's name. Store URLs can be
+Apple says the support URL "must lead to actual contact information". The support page uses
+`support@sightroute.app`, which forwards to the owner's inbox (Cloudflare Email Routing, tested
+2026-12-21). The `github.io/sightroute` URLs carry the repository's name. Store URLs can be
 changed later, so move them to the project's own domain once it exists (see
 `docs/owner-setup.md`, step 1).
 

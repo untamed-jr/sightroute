@@ -149,7 +149,7 @@ Changed with the move from Stadia Maps to Geoapify (2026-12-18): Geoapify says i
 
 ## Open items
 
-- `TODO(owner)`: support email (placeholder `support@sightroute.app`), donation platform, legal entity name and address.
+- `TODO(owner)`: donation platform, legal entity name and address.
 - `TODO(owner)`: read HeiGIT's (openrouteservice) privacy policy and terms and fill in its retention above.
 - `TODO(owner)`: read TomTom's privacy policy and Search API terms before setting `TOMTOM_API_KEY`, and fill in its retention above (see "Business search").
 - Re-verify flows 1, 2, 2b, 2c, 2d and 7 against `workers/relay`, and flows 3 and 4 against `apps/mobile`, before each release. On 2026-12-18 flows 1 to 4 were read in the code; nothing has been run on a device yet.

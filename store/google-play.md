@@ -94,13 +94,13 @@ Count: 2,957 / 4,000.
 
 ## Store settings and contact details
 
-| Field          | Value                                                                            |
-| -------------- | -------------------------------------------------------------------------------- |
-| Email address  | `support@sightroute.app` **(placeholder: must receive mail before you publish)** |
-| Website        | `https://untamed-jr.github.io/sightroute/`                                       |
-| Phone          | Leave empty (optional)                                                           |
-| Privacy policy | `https://untamed-jr.github.io/sightroute/privacy.html`                           |
-| Countries      | United States only                                                               |
+| Field          | Value                                                       |
+| -------------- | ----------------------------------------------------------- |
+| Email address  | `support@sightroute.app` (receives mail, tested 2026-12-21) |
+| Website        | `https://untamed-jr.github.io/sightroute/`                  |
+| Phone          | Leave empty (optional)                                      |
+| Privacy policy | `https://untamed-jr.github.io/sightroute/privacy.html`      |
+| Countries      | United States only                                          |
 
 ## Graphics
 
