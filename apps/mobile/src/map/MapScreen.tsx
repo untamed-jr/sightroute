@@ -8,7 +8,7 @@ import {
   type ViewState,
 } from '@maplibre/maplibre-react-native';
 import type { BBox, Camera, CameraIndex, CameraType } from '@sightroute/core';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,11 +46,13 @@ import { ParkingLayer } from './ParkingLayer';
 import { SpotPinLayer } from './SpotPinLayer';
 import { GoneReportSheet, ParkingSheet, SpotSheet } from './SpotSheets';
 import { reportStrings } from '../i18n/report';
-import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
+import { Attribution, LocationBanner, NearbyBadge, SearchBar } from './overlays';
 import { MAP_STYLES, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
 import { reportNearbyCount } from '../widgets/sync';
 import { useSpeedLimitPackDownloads } from '../speedLimits/useSpeedLimit';
 import { useUserLocation } from './useUserLocation';
+import { useAutoDriveStarter } from '../nav/useAutoDrive';
+import { useTripHub } from '../nav/tripHub';
 
 interface Feed {
   index: CameraIndex;
@@ -86,14 +88,18 @@ function openSettings() {
   router.push('/settings');
 }
 
-/** Opens Drive mode. The trip screen sets and clears `driving` for as long as it runs. */
-function startDrive() {
-  router.push({ pathname: '/navigate', params: { mode: 'drive' } });
+/**
+ * Opens Drive mode because the phone is moving at driving speed (automatic driving alerts). The
+ * trip screen sets and clears `driving` for as long as it runs.
+ */
+function startAutoDrive() {
+  router.push({ pathname: '/navigate', params: { mode: 'drive', auto: '1' } });
 }
 
 /**
- * The map home: a full-bleed map of cameras around the user, with search, layers, recenter and
- * Drive. On wide and unfolded screens a side panel lists nearby cameras and quick actions.
+ * The map home: a full-bleed map of cameras around the user, with search, layers and recenter.
+ * On wide and unfolded screens a side panel lists nearby cameras and quick actions. Driving off
+ * with the map open starts the camera alerts on their own (Settings: Automatic driving alerts).
  */
 export function MapScreen() {
   const { colors, scheme, spacing } = useTheme();
@@ -108,8 +114,25 @@ export function MapScreen() {
   const types = useSettings((s) => s.mapCameraTypes);
   const heatmap = useSettings((s) => s.mapHeatmap);
   const units = useSettings((s) => s.units);
-  const location = useUserLocation();
+  const autoDrive = useSettings((s) => s.autoDriveAlerts) && !SCREENSHOT_MODE;
+  const location = useUserLocation({ speed: autoDrive });
   const position = location.position;
+
+  // Automatic driving alerts: only while this map is the screen in front and no trip is running.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  const tripRunning = useTrip((s) => s.navigating || s.driving);
+  const carTrip = useTripHub((s) => s.carTrip !== null);
+  useAutoDriveStarter(location.fix, {
+    enabled: autoDrive,
+    allowed: focused && !tripRunning && !carTrip,
+    onStart: startAutoDrive,
+  });
   // Offline speed limits, auto mode: the pack for the state the phone is in (Wi-Fi only by
   // default), so it is there before the drive. Only while the speed limit sign is on.
   const showSpeedLimit = useSettings((s) => s.showSpeedLimit);
@@ -443,7 +466,6 @@ export function MapScreen() {
             onPress={recenter}
             testID="map-recenter"
           />
-          {wide ? null : <DriveButton onPress={startDrive} />}
         </View>
       </View>
 
@@ -485,7 +507,6 @@ export function MapScreen() {
           units={units}
           onSelect={selectCamera}
           onSearch={openSearch}
-          onDrive={startDrive}
           onLayers={() => {
             setSelected(null);
             setLayersOpen(true);

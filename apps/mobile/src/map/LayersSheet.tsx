@@ -1,12 +1,12 @@
 import { BottomSheetView } from '@gorhom/bottom-sheet';
 import { CAMERA_TYPES, type CameraType } from '@sightroute/core';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cameraIconName } from '../components/Icon';
-import { IconButton } from '../components/IconButton';
 import { Segmented } from '../components/Segmented';
 import { Sheet } from '../components/Sheet';
+import { SheetHeader } from '../components/SheetHeader';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
 import { mapStrings } from '../i18n/map';
@@ -39,15 +39,7 @@ export function LayersPanel({ onClose }: { onClose?: () => void }) {
 
   return (
     <View style={{ gap: spacing.xs }} testID="layers-panel">
-      <View style={styles.header}>
-        <Text
-          style={[typography.heading, styles.flex, { color: colors.text }]}
-          accessibilityRole="header"
-        >
-          {l.title}
-        </Text>
-        {onClose ? <IconButton icon="close" accessibilityLabel={l.done} onPress={onClose} /> : null}
-      </View>
+      <SheetHeader title={l.title} onClose={onClose} closeLabel={l.done} testID="layers-header" />
       <Text style={[typography.overline, { color: colors.textSecondary }]}>
         {l.cameras.toUpperCase()}
       </Text>
@@ -102,8 +94,3 @@ export function LayersSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center' },
-});

@@ -13,11 +13,12 @@ import { routingStrings } from '../src/i18n/routing';
 import { usePlaces } from '../src/state/places';
 import { useSettings } from '../src/state/settings';
 import { useTrip } from '../src/state/trip';
+import { resetAutoDrive } from '../src/nav/useAutoDrive';
 import { eastRoute, eastRouteWithStops } from './navFixtures';
 
 /*
  * The trip flow through the real screens and the real router: home → search → route preview →
- * navigation → end, and home → Drive → back. Only the edges are mocked: MapLibre, the relay,
+ * navigation → end, home → Drive → back, and Drive starting on its own at driving speed. Only the edges are mocked: MapLibre, the relay,
  * location, speech and audio. Checks that every screen leaves the shared trip store as it found
  * it.
  */
@@ -82,19 +83,26 @@ jest.mock('expo-task-manager', () => ({
   isTaskRegisteredAsync: jest.fn(async () => false),
   unregisterTaskAsync: jest.fn(async () => undefined),
 }));
-const mockLocation = { started: false };
+const mockLocation: {
+  started: boolean;
+  /** The map home's position watch, to drive the phone around. */
+  send?: (loc: unknown) => void;
+} = { started: false };
 jest.mock('expo-location', () => {
   const granted = { status: 'granted', granted: true, canAskAgain: true };
   const here = { coords: { latitude: 0, longitude: 0, accuracy: 5 }, timestamp: 1 };
   return {
     PermissionStatus: { GRANTED: 'granted' },
-    Accuracy: { Balanced: 3, BestForNavigation: 6 },
+    Accuracy: { Balanced: 3, High: 4, BestForNavigation: 6 },
     ActivityType: { AutomotiveNavigation: 2 },
     getForegroundPermissionsAsync: jest.fn(async () => granted),
     requestForegroundPermissionsAsync: jest.fn(async () => granted),
     getLastKnownPositionAsync: jest.fn(async () => here),
     getCurrentPositionAsync: jest.fn(async () => here),
-    watchPositionAsync: jest.fn(async () => ({ remove: () => undefined })),
+    watchPositionAsync: jest.fn(async (_options: unknown, callback: (loc: unknown) => void) => {
+      mockLocation.send = callback;
+      return { remove: () => undefined };
+    }),
     hasStartedLocationUpdatesAsync: jest.fn(async () => mockLocation.started),
     startLocationUpdatesAsync: jest.fn(async () => {
       mockLocation.started = true;
@@ -159,10 +167,24 @@ const routes = {
   navigate: NavigateScreen,
 };
 
-/** Presses the destructive button of the "End trip?" confirmation. */
-async function confirmEnd() {
+let clock = 1_000_000;
+/** The map home gets `count` positions two seconds apart, at `speed` m/s. */
+async function move(speed: number, count: number) {
+  for (let i = 0; i < count; i++) {
+    clock += 2_000;
+    await act(async () =>
+      mockLocation.send?.({
+        coords: { latitude: clock / 1e9, longitude: 0, accuracy: 5, speed },
+        timestamp: clock,
+      }),
+    );
+  }
+}
+
+/** Presses the destructive button of the "End trip?" (or "End Drive mode?") confirmation. */
+async function confirmEnd(label: string = navStrings.tripBar.endTripLabel) {
   const alert = jest.spyOn(Alert, 'alert');
-  await fireEvent.press(screen.getByRole('button', { name: navStrings.tripBar.endTripLabel }));
+  await fireEvent.press(screen.getByRole('button', { name: label }));
   const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[];
   await act(async () => {
     buttons.find((b) => b.style === 'destructive')?.onPress?.();
@@ -176,6 +198,7 @@ describe('trip flow', () => {
     useSettings.getState().set({ onboarded: true });
     usePlaces.getState().clearAll();
     useTrip.getState().clear();
+    resetAutoDrive();
     mockLocation.started = false;
     mockAutocomplete.mockClear();
     mockRoute.mockClear();
@@ -213,9 +236,11 @@ describe('trip flow', () => {
     expect(mockLocation.started).toBe(false);
   });
 
-  it('home → Drive → back leaves the trip store clean', async () => {
+  it('home → Drive (Siri, widget) → back leaves the trip store clean', async () => {
     await renderRouter(routes, { initialUrl: '/' });
-    await fireEvent.press(screen.getByTestId('map-drive'));
+    await act(async () => {
+      router.push({ pathname: '/navigate', params: { mode: 'drive' } });
+    });
     expect(screen).toHavePathname('/navigate');
     await waitFor(() => expect(useTrip.getState().driving).toBe(true));
 
@@ -225,6 +250,26 @@ describe('trip flow', () => {
     await waitFor(() => expect(screen).toHavePathname('/'));
     expectTripClean();
     expect(mockLocation.started).toBe(false);
+  });
+
+  it('Drive starts on its own at driving speed, and ended by hand it stays off until a stop', async () => {
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(mockLocation.send).toBeDefined());
+
+    await move(13, 4);
+    await waitFor(() => expect(screen).toHavePathname('/navigate'));
+    await waitFor(() => expect(useTrip.getState().driving).toBe(true));
+    expect(screen.getByTestId('drive-auto-note')).toHaveTextContent(navStrings.drive.autoSubtitle);
+
+    await confirmEnd(navStrings.tripBar.endDriveLabel);
+    await fireEvent.press(await screen.findByTestId('trip-summary-done'));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expectTripClean();
+
+    // Still moving: ending it by hand is not undone.
+    await move(13, 6);
+    expect(screen).toHavePathname('/');
+    expect(useTrip.getState().driving).toBe(false);
   });
 
   it('backing out of navigation returns to the preview, and backing out of that clears the trip', async () => {

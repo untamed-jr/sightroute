@@ -115,11 +115,20 @@ export default function SettingsScreen() {
     <Screen title={s.title} onBack={goBack} testID="settings" startAtEnd={atEnd}>
       <Card title={s.sections.alerts} flush>
         <Toggle
+          label={s.autoDriveAlerts}
+          description={s.autoDriveAlertsHint}
+          icon="drive"
+          value={settings.autoDriveAlerts}
+          onValueChange={(v) => set({ autoDriveAlerts: v })}
+          testID="setting-auto-drive"
+        />
+        <Toggle
           label={s.alertSound}
           description={s.alertSoundHint}
           icon="volume"
           value={settings.alertSound}
           onValueChange={(v) => set({ alertSound: v })}
+          divider
         />
         <Toggle
           label={s.alertVoice}

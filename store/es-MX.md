@@ -57,10 +57,10 @@ SABE QUÉ HAY EN TU RUTA
 
 UN AVISO, NO UNA DISTRACCIÓN
 • Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave.
-• Los avisos funcionan con o sin ruta. Toca Conducir y listo.
+• Los avisos funcionan con o sin ruta. Solo conduce: con el mapa abierto, los avisos empiezan solos y se detienen al estacionar.
 • Cuando el mapa indica hacia dónde mira la cámara, las que apuntan a otra vía no te molestan.
 • Elige la distancia del aviso y qué tipos de cámaras te avisan.
-• Una señal muestra el límite de velocidad, con ruta o en modo Conducir, donde los datos del mapa lo tienen.
+• Una señal muestra el límite de velocidad, con ruta o sin ella, donde los datos del mapa lo tienen.
 
 RUTAS PRIVADAS
 • Planifica una ruta con la menor cantidad posible de cámaras lectoras de placas, con un desvío razonable.
@@ -130,7 +130,7 @@ SABE QUÉ HAY EN TU RUTA
 
 UN AVISO, NO UNA DISTRACCIÓN
 • Un tono corto, una frase hablada como "Cámara de placas adelante, a 500 pies" y una vibración suave cuando te acercas a una cámara.
-• Los avisos funcionan con o sin ruta. Toca Conducir y listo.
+• Los avisos funcionan con o sin ruta. Solo conduce: con el mapa abierto, los avisos empiezan solos y se detienen al estacionar.
 • Los avisos toman en cuenta hacia dónde mira la cámara, así que las que apuntan a otra vía no te molestan.
 • Elige la distancia del aviso y de qué tipos de cámaras quieres que te avise. Lo que muestra el mapa es un ajuste aparte.
 

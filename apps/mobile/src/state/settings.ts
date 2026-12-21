@@ -32,6 +32,12 @@ export interface SettingsData {
   language: LanguagePreference;
   /** Camera types that alert. Set in Settings; alerts read only this. */
   alertTypes: CameraType[];
+  /**
+   * Drive mode (camera alerts and the speed limit sign) starts on its own when the phone moves at
+   * driving speed with the map open, and ends once parked. Added after 1.0 build 7, which had a
+   * Drive button instead; older stored settings start at the default (on).
+   */
+  autoDriveAlerts: boolean;
   /** Camera types drawn on the maps and listed nearby. Set in Map layers; never affects alerts. */
   mapCameraTypes: CameraType[];
   alertSound: boolean;
@@ -98,6 +104,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   theme: 'system',
   language: 'system',
   alertTypes: [...CAMERA_TYPES],
+  autoDriveAlerts: true,
   mapCameraTypes: [...CAMERA_TYPES],
   alertSound: true,
   alertVoice: true,
@@ -160,6 +167,7 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     out.alertDistanceMeters = s.alertDistanceMeters;
   }
   const booleans = [
+    'autoDriveAlerts',
     'alertSound',
     'alertVoice',
     'alertHaptics',

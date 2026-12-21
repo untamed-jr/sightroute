@@ -29,7 +29,6 @@ export interface NearbyPanelProps {
   units: Units;
   onSelect: (camera: Camera) => void;
   onSearch: () => void;
-  onDrive: () => void;
   onLayers: () => void;
 }
 
@@ -49,7 +48,6 @@ export function NearbyPanel({
   units,
   onSelect,
   onSearch,
-  onDrive,
   onLayers,
 }: NearbyPanelProps) {
   const { colors, radius, spacing, typography, minTouchTarget } = useTheme();
@@ -90,13 +88,6 @@ export function NearbyPanel({
     >
       <SearchBar onPress={onSearch} />
       <View style={[styles.actions, { gap: spacing.xs }]}>
-        <Button
-          label={mapStrings.drive}
-          icon="drive"
-          accessibilityHint={mapStrings.driveHint}
-          onPress={onDrive}
-          style={styles.flex}
-        />
         <Button
           label={mapStrings.layers}
           icon="layers"

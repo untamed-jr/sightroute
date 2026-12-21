@@ -67,6 +67,9 @@ export const en = {
       yourData: 'Your data',
       about: 'About',
     },
+    autoDriveAlerts: 'Automatic driving alerts',
+    autoDriveAlertsHint:
+      'With the map open, camera alerts and the speed limit start when you drive and stop when you park',
     alertSound: 'Sound',
     alertSoundHint: 'A soft chime as you approach a camera',
     alertVoice: 'Voice',

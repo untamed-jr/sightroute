@@ -307,6 +307,11 @@ a device, is [background-location.md](background-location.md). In short:
   indicator shown, and stop when the trip ends. Android: a location foreground service with a
   persistent notification ("Sightroute is guiding your trip" or "Camera alerts are on").
 - If the task can't start, the app falls back to foreground-only updates.
+- Drive mode also starts on its own (Settings → Alerts → "Automatic driving alerts", on by
+  default): the map home watches its own foreground positions and opens `/navigate?mode=drive&auto=1`
+  after about 6 s above 15 mph, never during a trip. That Drive ends on its own after 2.5 min under
+  3 mph. Ended by hand, nothing starts again until the phone has been stopped for 2.5 min. The
+  logic is the pure `apps/mobile/src/nav/autoDrive.ts`, fed by `nav/useAutoDrive.ts`.
 - The `audio` mode is there so the alert chime and spoken guidance still play with the screen
   off. The app records nothing: no microphone, no media-playback service.
 

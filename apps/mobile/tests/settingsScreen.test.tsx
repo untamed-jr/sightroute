@@ -51,6 +51,16 @@ describe('settings screen', () => {
     expect(useSettings.getState().alertTypes).toEqual(['alpr', 'speed', 'red_light']);
   });
 
+  it('turns automatic driving alerts off and on, on by default', async () => {
+    await render(<SettingsScreen />);
+    const toggle = screen.getByRole('switch', { name: s.autoDriveAlerts });
+    expect(toggle).toBeChecked();
+    await fireEvent.press(toggle);
+    expect(useSettings.getState().autoDriveAlerts).toBe(false);
+    await fireEvent.press(screen.getByRole('switch', { name: s.autoDriveAlerts }));
+    expect(useSettings.getState().autoDriveAlerts).toBe(true);
+  });
+
   describe('Alert on Apple Watch and Lock Screen', () => {
     const n = notificationStrings;
     const ask = jest.mocked(requestLockScreenAlertPermission);

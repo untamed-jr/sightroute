@@ -215,35 +215,6 @@ export function Attribution({ routing = false }: { routing?: boolean }) {
   );
 }
 
-/** The Drive button: the one prominent action on the map. */
-export function DriveButton({ onPress }: { onPress: () => void }) {
-  const { colors, radius, spacing, typography, minTouchTarget } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={mapStrings.drive}
-      accessibilityHint={mapStrings.driveHint}
-      testID="map-drive"
-      style={({ pressed }) => [
-        styles.drive,
-        shadow,
-        {
-          minHeight: Math.max(minTouchTarget, 56),
-          borderRadius: radius.pill,
-          backgroundColor: colors.accent,
-          paddingHorizontal: spacing.md - 2,
-          gap: spacing.xs,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      <Icon name="drive" color={colors.onAccent} size={24} />
-      <Text style={[typography.label, { color: colors.onAccent }]}>{mapStrings.drive}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   businessCredits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   flex: { flex: 1 },
@@ -260,5 +231,4 @@ const styles = StyleSheet.create({
   },
   attributionText: { fontSize: 11, lineHeight: 14 },
   credits: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  drive: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });

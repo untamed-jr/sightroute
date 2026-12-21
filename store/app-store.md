@@ -98,10 +98,10 @@ KNOW WHAT'S ON YOUR ROUTE
 
 A HEADS-UP, NOT A DISTRACTION
 • A short chime, a spoken line such as "License plate camera ahead, 500 feet", and a gentle vibration.
-• Alerts work with or without a route. Tap Drive and just go.
+• Alerts work with or without a route. Just drive: with the map open, alerts start on their own and stop when you park.
 • Where the map records which way a camera faces, cameras pointing across your road stay quiet.
 • Choose the alert distance and which camera types alert you.
-• A speed limit sign shows the posted limit, on a route or in Drive mode, where map data has it.
+• A speed limit sign shows the posted limit, on a route or without one, where map data has it.
 
 PRIVACY ROUTES
 • Plan a route with as few plate-reader cameras as possible, within a sensible detour.

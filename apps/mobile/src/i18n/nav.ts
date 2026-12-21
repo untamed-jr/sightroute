@@ -83,6 +83,8 @@ export const navEn = {
   drive: {
     title: 'Drive mode',
     subtitle: 'Camera alerts are on',
+    /** Started on its own because the phone is moving at driving speed. */
+    autoSubtitle: 'On because you’re driving. Ends on its own once you park.',
     speedUnit: { imperial: 'mph', metric: 'km/h' },
     speedLabel: (speed: string, unit: string) => `Speed ${speed} ${unit}`,
     nextCamera: 'Next camera',
