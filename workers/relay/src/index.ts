@@ -1,7 +1,9 @@
 /**
  * Sightroute privacy relay. Forwards route and search requests from the app to the routing and
  * search provider with the API key added, and with nothing that identifies the user: no client
- * headers, no IP, no cookies. Stores nothing and logs nothing (see wrangler.toml and README.md).
+ * headers, no IP, no cookies. Logs nothing (see wrangler.toml and README.md). The only thing it
+ * keeps is a short-lived shared cache of search answers (`cache.ts`): search text and a rounded
+ * area for up to an hour, not tied to who searched.
  *
  * The app always speaks Valhalla (routes) and Pelias (search). With `PROVIDER = "geoapify"` the
  * relay translates to and from Geoapify (`geoapify.ts`); with `"valhalla"` it passes requests
@@ -24,6 +26,7 @@ import {
   geoapifyRouteToValhalla,
   geoapifyRouteUrl,
 } from './geoapify';
+import { CACHE_HEADER, cacheKeyUrl, withCache, type CachedEndpoint } from './cache';
 import { checkRateLimit } from './ratelimit';
 import {
   forwardGeocodeParams,
@@ -59,7 +62,7 @@ const RETRY_AFTER_SECONDS = '60';
 type Route = {
   method: 'GET' | 'POST';
   auth: boolean;
-  handle: (req: Request, env: Env) => Promise<Response>;
+  handle: (req: Request, env: Env, ctx?: ExecutionContext) => Promise<Response>;
 };
 
 const ROUTES: Record<string, Route> = {
@@ -103,10 +106,10 @@ function tokenMatches(given: string | null, expected: string | undefined): boole
   return diff === 0;
 }
 
-function fromUpstream(result: UpstreamResult): Response {
+function fromUpstream(result: UpstreamResult, extra?: Record<string, string>): Response {
   switch (result.kind) {
     case 'ok':
-      return json(result.body);
+      return json(result.body, 200, extra);
     case 'rejected':
       return json(
         result.code === undefined
@@ -125,6 +128,22 @@ function translated(
   translate: (body: string) => UpstreamResult,
 ): UpstreamResult {
   return result.kind === 'ok' ? translate(result.body) : result;
+}
+
+/**
+ * Runs a Geoapify search through the shared cache (`cache.ts`) and answers with
+ * `X-Sightroute-Cache: hit` or `miss`. The key comes from the sanitized parameters only.
+ */
+async function cachedSearch(
+  request: Request,
+  endpoint: CachedEndpoint,
+  checked: URLSearchParams,
+  load: () => Promise<UpstreamResult>,
+  ctx?: ExecutionContext,
+): Promise<Response> {
+  const key = cacheKeyUrl(new URL(request.url).origin, 'geoapify', endpoint, checked);
+  const { result, cache } = await withCache(key, load, ctx);
+  return fromUpstream(result, result.kind === 'ok' ? { [CACHE_HEADER]: cache } : undefined);
 }
 
 async function handleRoute(request: Request, env: Env): Promise<Response> {
@@ -147,14 +166,20 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
 }
 
 function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
-  return async (request, env) => {
+  return async (request, env, ctx) => {
     const query = new URL(request.url).searchParams;
     const params =
       endpoint === 'reverse' ? reverseGeocodeParams(query) : forwardGeocodeParams(query);
     switch (provider(env)) {
       case 'geoapify': {
-        const result = await callUpstream(geoapifyGeocodeUrl(env, endpoint, params));
-        return fromUpstream(translated(result, geoapifyGeocodeToPelias));
+        const load = async (): Promise<UpstreamResult> =>
+          translated(
+            await callUpstream(geoapifyGeocodeUrl(env, endpoint, params)),
+            geoapifyGeocodeToPelias,
+          );
+        // Reverse points (about 11 m) are rarely shared, so they are never cached.
+        if (endpoint === 'reverse') return fromUpstream(await load());
+        return cachedSearch(request, endpoint, params, load, ctx);
       }
       case 'valhalla':
         return fromUpstream(await callUpstream(geocodeUrl(env, endpoint, params)));
@@ -168,23 +193,41 @@ function geocoder(endpoint: GeocodeEndpoint): Route['handle'] {
  * Category search near a point (the search screen's quick chips). Geoapify only: Pelias has no
  * category search the passthrough could use, so `valhalla` mode answers 502 without calling out.
  */
-async function handlePlaces(request: Request, env: Env): Promise<Response> {
+async function handlePlaces(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const params = placesParams(new URL(request.url).searchParams);
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   const category = params.get('category') ?? '';
-  const result = await callUpstream(geoapifyPlacesUrl(env, params));
-  return fromUpstream(translated(result, (body) => geoapifyPlacesToPelias(body, category)));
+  return cachedSearch(
+    request,
+    'places',
+    params,
+    async () =>
+      translated(await callUpstream(geoapifyPlacesUrl(env, params)), (body) =>
+        geoapifyPlacesToPelias(body, category),
+      ),
+    ctx,
+  );
 }
 
 /**
  * Places whose name matches the text near a point (Geoapify Places `name` filter, 1 credit). The
  * app asks only when a search found no businesses. Geoapify only, like category search.
  */
-async function handlePlaceName(request: Request, env: Env): Promise<Response> {
+async function handlePlaceName(
+  request: Request,
+  env: Env,
+  ctx?: ExecutionContext,
+): Promise<Response> {
   const params = placeNameParams(new URL(request.url).searchParams);
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
-  const result = await callUpstream(geoapifyPlaceNameUrl(env, params));
-  return fromUpstream(translated(result, geoapifyPlaceNameToPelias));
+  return cachedSearch(
+    request,
+    'placename',
+    params,
+    async () =>
+      translated(await callUpstream(geoapifyPlaceNameUrl(env, params)), geoapifyPlaceNameToPelias),
+    ctx,
+  );
 }
 
 /**
@@ -201,7 +244,11 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   );
 }
 
-async function handleRequest(request: Request, env: Env): Promise<Response> {
+async function handleRequest(
+  request: Request,
+  env: Env,
+  ctx?: ExecutionContext,
+): Promise<Response> {
   const route = ROUTES[new URL(request.url).pathname];
   if (!route) return errorResponse('not_found', 404);
   if (request.method !== route.method) {
@@ -220,7 +267,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   }
 
   try {
-    return await route.handle(request, env);
+    return await route.handle(request, env, ctx);
   } catch (err) {
     if (err instanceof InputError) return errorResponse(err.code, err.status);
     return errorResponse('internal_error', 500);
@@ -228,5 +275,6 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  fetch: (request: Request, env: Env): Promise<Response> => handleRequest(request, env),
+  fetch: (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> =>
+    handleRequest(request, env, ctx),
 } satisfies ExportedHandler<Env>;

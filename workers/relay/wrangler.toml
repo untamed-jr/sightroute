@@ -50,7 +50,7 @@ UPSTREAM_BASE = "https://api.geoapify.com"
 # Cloudflare location; period must be 10 or 60 seconds. namespace_id is any positive integer,
 # as a string, unique within the Cloudflare account.
 # 180 a minute per client: one Privacy route plan makes up to 7 route calls (more with a retry),
-# search makes one call per keystroke, and the preview re-plans when its settings change. Mobile
+# search asks once typing pauses (300 ms), and the preview re-plans when its settings change. Mobile
 # carriers also put many phones behind one IP (CGNAT), and the key is a hash of that IP. 60 a
 # minute was low enough for one busy user, or a few on a shared IP, to hit it mid-plan.
 [[ratelimits]]
