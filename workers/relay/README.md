@@ -23,6 +23,8 @@ Every endpoint except `/v1/health` needs the header `X-Sightroute-Client: <APP_T
 | `GET /v1/places?category=&lat=&lon=`   | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Category search. `category` is `gas`, `food`, `coffee`, `ev_charging`, `parking` or `groceries`. `lat`/`lon` are required and rounded to 2 decimals. |
 | `GET /v1/placename?text=&lat=&lon=`    | `GET {UPSTREAM_BASE}/v2/places`               | none: answers 502 `upstream_unavailable`                | Places by name (business name search). `text` as for search; `lat`/`lon` are required and rounded to 2 decimals.                                     |
 | `POST /v1/speedlimit`                  | `POST {UPSTREAM_BASE}/v1/mapmatching`         | none: answers 502 `upstream_unavailable`                | The posted limit on the road the driver is on, from 2 to 8 recent fixes. JSON body at most 2 KB.                                                     |
+| `GET /v1/packs/manifest.json`          | R2 bucket `PACKS`                             | R2 bucket `PACKS`                                       | Speed-limit pack manifest (see [Speed-limit packs](#speed-limit-packs)). 404 without the binding.                                                    |
+| `GET /v1/packs/{state}.srsl`           | R2 bucket `PACKS`                             | R2 bucket `PACKS`                                       | One state's pack, gzip on the wire when accepted. `{state}` must be one of the 50 states or DC (Geofabrik slug). 404 without the binding.            |
 
 Successful responses are a Valhalla route (`{trip, id}`) or a Pelias-like GeoJSON `FeatureCollection`. In `valhalla` mode they are the upstream JSON, unchanged.
 
@@ -200,12 +202,28 @@ A Privacy route past a limit is refused with 502 and never sent without its avoi
 | `LOCATIONIQ_API_KEY` | secret  | none                           | `geoapify` mode only: LocationIQ access token for search failover. Unset: no search backup.                    |
 | `ORS_API_KEY`        | secret  | none                           | `geoapify` mode only: openrouteservice key for routing failover. Unset: no routing backup.                     |
 | `RL`                 | binding | 180 requests / 60 s            | Workers Rate Limiting binding.                                                                                 |
+| `PACKS`              | binding | none                           | Optional R2 bucket with the speed-limit packs. Unset: `/v1/packs/...` answers 404 and the app uses live.       |
 
 Self-hosted Valhalla and Pelias usually run on separate hosts, so with `PROVIDER = "valhalla"` set `ROUTE_URL` and `GEOCODING_URL` rather than only `UPSTREAM_BASE`.
 
 Geoapify's free plan allows up to 5 requests a second for the whole key, shared by every user. The relay's own limit is per client (180 a minute), so a busy minute can still hit Geoapify's limit; the app then shows "temporarily unavailable" and the user can retry.
 
 The speed-limit trace counts against the same limit, at most 3 a minute from one phone (the app asks at most once every 20 s). The per-client limit is 180 rather than 60 because one Privacy route plan makes up to 7 route calls (plus a retry if a round fails), search asks once typing pauses for 300 ms (and answers from the edge cache and the phone's own memory cost nothing), and mobile carriers put many phones behind one IP address (CGNAT), which all share one key. The period stays 60 seconds, the longest the binding allows.
+
+## Speed-limit packs
+
+`/v1/packs/manifest.json` and `/v1/packs/{state}.srsl` serve the per-state speed-limit packs that
+the **Speed-limit packs: publish** workflow builds monthly and uploads to R2 (format and setup in
+[docs/speed-limit-packs.md](../../docs/speed-limit-packs.md)). They need the app token and count
+toward the same per-client rate limit; the request says only which state. The bucket holds
+`v1/manifest.json`, `v1/{state}.srsl` and `v1/{state}.srsl.gz`. When the phone accepts gzip, the
+`.gz` object is sent as stored with `Content-Encoding: gzip` (`encodeBody: "manual"`), so its HTTP
+stack inflates it; `?encoding=identity` gets the raw object. Reads through the binding have no
+egress fee; each download is one R2 Class B read (10 million a month are free).
+
+The binding is commented out in `wrangler.toml`: a binding to a bucket that doesn't exist fails
+the deploy. Until the owner creates the bucket and uncomments it, these routes answer 404 and the
+app keeps using `/v1/speedlimit`.
 
 ## Set the secrets
 
