@@ -48,12 +48,12 @@ UPSTREAM_BASE = "https://api.geoapify.com"
 
 # --- Business search ---------------------------------------------------------------------------
 # The Overture Maps Places index for /v1/business, one object per 0.5 degree cell, built and
-# uploaded by .github/workflows/places-index.yml (docs/business-search.md). Left commented out
-# until the bucket exists and holds the index: a binding to a missing bucket fails the deploy.
+# uploaded by .github/workflows/places-index.yml (docs/business-search.md). The bucket exists
+# (created 2026-12-21); a binding to a missing bucket fails the deploy.
 # Without it, /v1/business answers 404 and the app searches exactly as before.
-# [[r2_buckets]]
-# binding = "PLACES"
-# bucket_name = "sightroute-places"
+[[r2_buckets]]
+binding = "PLACES"
+bucket_name = "sightroute-places"
 #
 # Optional: where in the bucket the index is (default "v1/").
 # PLACES_PREFIX goes under [vars] above.
@@ -78,9 +78,9 @@ period = 60
 
 # --- Speed-limit packs --------------------------------------------------------------------------
 # Optional R2 bucket the "Speed-limit packs: publish" workflow uploads to (see README.md and
-# docs/speed-limit-packs.md). Uncomment once the bucket exists (`npx wrangler r2 bucket create
-# sightroute-packs`): a binding to a missing bucket fails the deploy. Without it, /v1/packs/...
+# docs/speed-limit-packs.md). The bucket exists (created
+# 2026-12-21); a binding to a missing bucket fails the deploy. Without it, /v1/packs/...
 # answers 404 and the app uses the live speed-limit lookup.
-# [[r2_buckets]]
-# binding = "PACKS"
-# bucket_name = "sightroute-packs"
+[[r2_buckets]]
+binding = "PACKS"
+bucket_name = "sightroute-packs"
