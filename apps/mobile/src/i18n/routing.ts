@@ -46,7 +46,7 @@ export const routingEn = {
     removeTitle: (which: string) => `Remove ${which}?`,
     remove: 'Remove',
     privacyNote:
-      'Searches go through Sightroute’s relay, which keeps nothing about you, so Geoapify sees the words but not who you are. Identical searches may be answered from a shared cache for up to an hour.',
+      'Searches go through Sightroute’s relay, which keeps nothing about you, so Geoapify (or LocationIQ, when Geoapify is busy) sees the words but not who you are. Identical searches may be answered from a shared cache for up to an hour.',
     categoriesLabel: 'Find nearby',
     categories: {
       gas: 'Gas',

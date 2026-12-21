@@ -1,0 +1,78 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "segments": [
+          {
+            "distance": 0.6,
+            "duration": 80.0,
+            "steps": [
+              {
+                "distance": 0.6,
+                "duration": 80.0,
+                "type": 11,
+                "instruction": "Head north on Main Street",
+                "name": "Main Street",
+                "way_points": [0, 2]
+              },
+              {
+                "distance": 0.0,
+                "duration": 0.0,
+                "type": 10,
+                "instruction": "Arrive at Main Street, straight ahead",
+                "name": "-",
+                "way_points": [2, 2]
+              }
+            ]
+          },
+          {
+            "distance": 0.9,
+            "duration": 100.0,
+            "steps": [
+              {
+                "distance": 0.4,
+                "duration": 45.0,
+                "type": 11,
+                "instruction": "Head north on Main Street",
+                "name": "Main Street",
+                "way_points": [2, 3]
+              },
+              {
+                "distance": 0.5,
+                "duration": 55.0,
+                "type": 13,
+                "instruction": "Keep right onto Oak Avenue",
+                "name": "Oak Avenue",
+                "way_points": [3, 5]
+              },
+              {
+                "distance": 0.0,
+                "duration": 0.0,
+                "type": 10,
+                "instruction": "Arrive at Oak Avenue, on the right",
+                "name": "-",
+                "way_points": [5, 5]
+              }
+            ]
+          }
+        ],
+        "summary": { "distance": 1.5, "duration": 180.0 },
+        "way_points": [0, 2, 5]
+      },
+      "geometry": {
+        "coordinates": [
+          [-122.4, 37.78],
+          [-122.4, 37.7827],
+          [-122.4, 37.7854],
+          [-122.4, 37.789],
+          [-122.399, 37.7912],
+          [-122.3975, 37.7935]
+        ],
+        "type": "LineString"
+      }
+    }
+  ],
+  "metadata": { "attribution": "openrouteservice.org | OpenStreetMap contributors" }
+}

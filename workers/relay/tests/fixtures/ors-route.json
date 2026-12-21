@@ -1,0 +1,84 @@
+{
+  "type": "FeatureCollection",
+  "bbox": [-122.40571, 37.785, -122.40418, 37.7896],
+  "features": [
+    {
+      "bbox": [-122.40571, 37.785, -122.40418, 37.7896],
+      "type": "Feature",
+      "properties": {
+        "segments": [
+          {
+            "distance": 0.39,
+            "duration": 98.4,
+            "steps": [
+              {
+                "distance": 0.06,
+                "duration": 14.2,
+                "type": 11,
+                "instruction": "Head northeast on 4th Street",
+                "name": "4th Street",
+                "way_points": [0, 1]
+              },
+              {
+                "distance": 0.05,
+                "duration": 12.0,
+                "type": 0,
+                "instruction": "Turn left onto Mission Street",
+                "name": "Mission Street",
+                "way_points": [1, 2]
+              },
+              {
+                "distance": 0.28,
+                "duration": 72.2,
+                "type": 1,
+                "instruction": "Turn right onto 3rd Street",
+                "name": "3rd Street",
+                "way_points": [2, 4]
+              },
+              {
+                "distance": 0.0,
+                "duration": 0.0,
+                "type": 10,
+                "instruction": "Arrive at 3rd Street, on the left",
+                "name": "-",
+                "way_points": [4, 4]
+              }
+            ]
+          }
+        ],
+        "summary": { "distance": 0.39, "duration": 98.4 },
+        "way_points": [0, 4]
+      },
+      "geometry": {
+        "coordinates": [
+          [-122.40571, 37.785],
+          [-122.40494, 37.78561],
+          [-122.40548, 37.78604],
+          [-122.40465, 37.78737],
+          [-122.40418, 37.7896]
+        ],
+        "type": "LineString"
+      }
+    }
+  ],
+  "metadata": {
+    "attribution": "openrouteservice.org | OpenStreetMap contributors",
+    "service": "routing",
+    "timestamp": 1766300000000,
+    "query": {
+      "coordinates": [
+        [-122.40571, 37.785],
+        [-122.40418, 37.7896]
+      ],
+      "profile": "driving-car",
+      "format": "geojson",
+      "units": "mi",
+      "language": "en"
+    },
+    "engine": {
+      "version": "9.6.0",
+      "build_date": "2026-12-01T00:00:00Z",
+      "graph_date": "2026-12-14T00:00:00Z"
+    }
+  }
+}

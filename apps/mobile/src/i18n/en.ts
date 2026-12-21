@@ -154,6 +154,10 @@ export const en = {
     tiles: 'Map tiles by OpenFreeMap',
     routing: 'Routes and search: Powered by Geoapify, using OpenStreetMap data',
     geoapify: 'Powered by Geoapify',
+    backups:
+      'When Geoapify is busy: search by LocationIQ and routes by openrouteservice (HeiGIT), using OpenStreetMap data',
+    locationiq: 'Search by LocationIQ.com',
+    openrouteservice: 'openrouteservice by HeiGIT',
     privacyPolicy: 'Privacy policy',
     website: 'Website',
     websiteHint: 'Sightroute’s website, with support and ways to help',

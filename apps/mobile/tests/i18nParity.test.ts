@@ -102,6 +102,7 @@ const SAME_ON_PURPOSE = new Set([
   '© OpenStreetMap contributors',
   '© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap',
   'Powered by Geoapify',
+  'Search by LocationIQ.com',
   'N',
   'English',
   'Español',

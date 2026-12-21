@@ -43,7 +43,7 @@ export const routingEs: Shape<typeof routingEn> = {
     removeTitle: (which: string) => `¿Quitar ${which}?`,
     remove: 'Quitar',
     privacyNote:
-      'Las búsquedas pasan por el relé de Sightroute, que no guarda nada sobre ti, así que Geoapify ve las palabras pero no quién eres. Una búsqueda idéntica puede responderse desde una caché compartida durante una hora como máximo.',
+      'Las búsquedas pasan por el relé de Sightroute, que no guarda nada sobre ti, así que Geoapify (o LocationIQ, cuando Geoapify está ocupado) ve las palabras pero no quién eres. Una búsqueda idéntica puede responderse desde una caché compartida durante una hora como máximo.',
     categoriesLabel: 'Buscar cerca',
     categories: {
       gas: 'Gasolina',
