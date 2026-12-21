@@ -72,8 +72,9 @@ jobs:
             status="$(curl "${args[@]}" "$base$path")" || status="${status:-000}"
             echo "$name: HTTP $status"
             if [ "$status" != 200 ]; then
-              # The relay's own error body is {error, code} and never holds upstream text.
-              jq -c 'with_entries(select(.key == "error" or .key == "code"))' "$work/$name.json" \
+              # The relay's own error body is {error, code}, plus on a /v1/speedlimit 502 a short
+              # `detail` (Geoapify's status and sanitized message: no key, URL or coordinates).
+              jq -c 'with_entries(select(.key == "error" or .key == "code" or .key == "detail"))' "$work/$name.json" \
                 2>/dev/null || true
               fail "$name returned HTTP $status"
               return 1
@@ -303,7 +304,9 @@ jobs:
           fi
 
           echo "== speed limit from a trace on I-5 (posted 70 mph)"
-          # Four points 150 m apart from the middle of the I-5 route above, oldest first, 5 s apart.
+          # Four points 150 m apart along the middle of the I-5 route above, oldest first, 5 s apart.
+          # Interpolated along the shape: straight freeway vertices can be far apart, and snapping
+          # to the nearest vertex could give the same point twice.
           if [ -s "$work/limits_miles.json" ]; then
             trace="$(jq -r '.trip.legs[0].shape' "$work/limits_miles.json" | python3 -I -c '
           import json, math, sys
@@ -328,8 +331,12 @@ jobs:
               cum.append(cum[-1] + dist(a, b))
           out, target = [], cum[-1] / 2
           for n in range(4):
-              j = min(range(len(pts)), key=lambda k: abs(cum[k] - (target + 150 * n)))
-              out.append({"lat": round(pts[j][0], 5), "lon": round(pts[j][1], 5), "t": 5 * n})
+              d = min(target + 150 * n, cum[-1])
+              j = max(k for k in range(len(pts) - 1) if cum[k] <= d) if len(pts) > 1 else 0
+              f = (d - cum[j]) / (cum[j + 1] - cum[j]) if len(pts) > 1 and cum[j + 1] > cum[j] else 0
+              a, b = pts[j], pts[min(j + 1, len(pts) - 1)]
+              lat, lon = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+              out.append({"lat": round(lat, 5), "lon": round(lon, 5), "t": 5 * n})
           print(json.dumps({"points": out}))
           ')" || fail "could not build a trace from the I-5 route"
             if call speedlimit POST /v1/speedlimit "$trace"; then
