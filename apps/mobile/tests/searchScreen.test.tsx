@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Alert, Dimensions, type AlertButton } from 'react-native';
 import { RelayUnavailableError } from '../src/api/relay';
 import SearchScreen from '../src/app/search';
+import { setLanguagePreference } from '../src/i18n/language';
 import { mapStrings } from '../src/i18n/map';
 import { routingStrings } from '../src/i18n/routing';
 import { usePlaces } from '../src/state/places';
@@ -149,6 +150,30 @@ describe('search screen', () => {
     });
     expect(screen.getByTestId('tomtom-attribution')).toBeOnTheScreen();
     expect(screen.getByText(mapStrings.searchByTomtom)).toBeOnTheScreen();
+  });
+
+  it('names a business result’s kind in the app’s language', async () => {
+    const station: Place = {
+      id: 'overture:3',
+      name: 'Rosa Fuel',
+      label: 'Rosa Fuel, 9 Mission St',
+      address: '9 Mission St',
+      category: 'gas_station',
+      source: 'overture',
+      lat: 37.7749,
+      lon: -122.4194,
+    };
+    mockAutocomplete.mockImplementation(async () => []);
+    mockBusinesses.mockImplementation(async () => [station]);
+    await act(async () => setLanguagePreference('es'));
+    try {
+      await render(<SearchScreen />);
+      await fireEvent.changeText(screen.getByTestId('search-input'), 'rosa');
+      await waitFor(() => expect(screen.getByText('Rosa Fuel')).toBeOnTheScreen());
+      expect(screen.getByText(/^Gasolinera · .+ · 9 Mission St$/)).toBeOnTheScreen();
+    } finally {
+      await act(async () => setLanguagePreference('system'));
+    }
   });
 
   it('shows Home, Work and recent searches before typing', async () => {
