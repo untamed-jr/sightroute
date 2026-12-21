@@ -43,11 +43,12 @@ jobs:
             failures=$((failures + 1))
           }
 
-          # call NAME METHOD PATH [JSON_BODY]: writes the body to $work/NAME.json and sets $status.
-          # No -v or -i, so neither the token nor any header is ever printed.
+          # call NAME METHOD PATH [JSON_BODY]: writes the body to $work/NAME.json, the response
+          # headers to $work/NAME.headers, and sets $status. No -v or -i, so neither the token nor
+          # any header is ever printed; only X-Sightroute-Cache is read from the saved headers.
           call() {
             local name="$1" method="$2" path="$3" body="${4:-}"
-            local args=(-sS --max-time 30 -o "$work/$name.json" -w '%{http_code}'
+            local args=(-sS --max-time 30 -o "$work/$name.json" -D "$work/$name.headers" -w '%{http_code}'
               -X "$method" -H 'accept: application/json' -H "X-Sightroute-Client: $RELAY_TOKEN")
             if [ -n "$body" ]; then
               args+=(-H 'content-type: application/json' --data "$body")
@@ -224,6 +225,31 @@ jobs:
           echo "== autocomplete"
           if call autocomplete GET '/v1/autocomplete?text=coffee&lat=37.77&lon=-122.42'; then
             check_places autocomplete 1
+          fi
+
+          # cache_header NAME: the relay's X-Sightroute-Cache value (hit/miss) for call NAME, if any.
+          cache_header() {
+            tr -d '\r' < "$work/$1.headers" 2>/dev/null \
+              | awk -F': *' 'tolower($1) == "x-sightroute-cache" { v = tolower($2) } END { print v }'
+          }
+
+          echo "== shared search cache"
+          # The same autocomplete again, in other case and spacing: the relay should answer it from
+          # its edge cache (X-Sightroute-Cache: hit) without spending a Geoapify credit. A miss is
+          # only a warning: the Cache API does nothing on *.workers.dev, and the repeat may land on
+          # another Cloudflare data centre.
+          sleep 2
+          if call autocomplete_repeat GET '/v1/autocomplete?text=%20Coffee%20&lat=37.77&lon=-122.42'; then
+            first="$(cache_header autocomplete)"
+            repeat="$(cache_header autocomplete_repeat)"
+            echo "  first: ${first:-no header}, repeat: ${repeat:-no header}"
+            if [ -z "$repeat" ]; then
+              echo "::warning::cache: no X-Sightroute-Cache header; the deployed relay predates the shared search cache."
+            elif [ "$repeat" != hit ]; then
+              echo "::warning::cache: the repeated search was a miss. On *.workers.dev the Cache API has no effect; it needs a custom domain or route (workers/relay/README.md, Shared search cache)."
+            elif ! cmp -s "$work/autocomplete.json" "$work/autocomplete_repeat.json"; then
+              fail "cache: a hit returned a different answer from the first search"
+            fi
           fi
 
           echo "== categories of street and town results"
