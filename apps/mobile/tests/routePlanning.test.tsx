@@ -201,9 +201,11 @@ describe('usePlannedRoutes', () => {
     await waitFor(() => expect(result.current.data?.recommendedId).toBe('fast'));
     expect(route).toHaveBeenCalledTimes(1);
 
+    // The Privacy plan starts with the very request the fastest plan made: it is not sent again,
+    // and here the answer already holds a camera-free route, so no round is needed.
     await rerender({ privacy: true });
     await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
-    expect(route).toHaveBeenCalledTimes(2);
+    expect(route).toHaveBeenCalledTimes(1);
     expect(result.current.data?.recommendedId).toBe('scenic');
     expect(result.current.data?.baselineCameraCount).toBe(1);
     expect(result.current.data?.avoidedCount).toBe(1);
@@ -211,7 +213,34 @@ describe('usePlannedRoutes', () => {
 
     await rerender({ privacy: false });
     await waitFor(() => expect(result.current.data?.mode).toBe('fastest'));
+    expect(route).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends only the avoidance rounds when the Privacy plan follows the fastest one', async () => {
+    const { provider, route } = fakeProvider(async (req) =>
+      (req.excludeLocations ?? []).length > 0 ? [SCENIC] : [FAST],
+    );
+    const d = deps(provider);
+    const { result, rerender } = await renderHook(
+      ({ privacy }: { privacy: boolean }) => usePlannedRoutes(DEST, privacy, d),
+      { initialProps: { privacy: false } },
+    );
+    await waitFor(() => expect(result.current.data?.mode).toBe('fastest'));
+    await rerender({ privacy: true });
+    await waitFor(() => expect(result.current.data?.mode).toBe('privacy'));
+    expect(result.current.data?.recommendedId).toBe('scenic');
+    // 1 (fastest) + 1 (one avoidance round); without reuse it would be 3.
     expect(route).toHaveBeenCalledTimes(2);
+    expect(route.mock.calls[1]![0].excludeLocations?.length).toBeGreaterThan(0);
+  });
+
+  it('asks the relay again on retry, even for a request it answered before', async () => {
+    const { provider, route } = fakeProvider();
+    const d = deps(provider);
+    const { result } = await renderHook(() => usePlannedRoutes(DEST, false, d));
+    await waitFor(() => expect(result.current.data?.mode).toBe('fastest'));
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(route).toHaveBeenCalledTimes(2));
   });
 
   it('avoids speed and red-light cameras too when the setting is on', async () => {

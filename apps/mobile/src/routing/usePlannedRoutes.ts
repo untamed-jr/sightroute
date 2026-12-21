@@ -1,5 +1,15 @@
-import type { CameraIndex, LatLng, Place, PlannedRoutes, RouteProvider } from '@sightroute/core';
+import {
+  memoizeRouteProvider,
+  type CameraIndex,
+  type LatLng,
+  type MemoizedRouteProvider,
+  type Place,
+  type PlannedRoutes,
+  type RouteProvider,
+} from '@sightroute/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { getRelayClient } from '../api/relay';
 
 import { useCameraIndex } from '../data/useCameraIndex';
 import { roadAvoidsOf, useSettings } from '../state/settings';
@@ -80,6 +90,12 @@ export function usePlannedRoutes(
   parts.current = deps;
 
   const cache = useRef(new Map<string, PlannedRoutes>());
+  // Route answers this screen already has. The fastest and the Privacy plan for a trip start with
+  // the same request, so whichever comes second doesn't send it again (one Geoapify call saved).
+  const routes = useRef<MemoizedRouteProvider | null>(null);
+  routes.current ??= memoizeRouteProvider({
+    route: (req, signal) => (parts.current.provider ?? getRelayClient()).route(req, signal),
+  });
   const cacheIndex = useRef<CameraIndex | null>(index);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PlanState>({ loading: destination !== undefined });
@@ -129,7 +145,7 @@ export function usePlannedRoutes(
         speedLimits,
         roadAvoids,
         signal: controller.signal,
-        provider: parts.current.provider,
+        provider: routes.current ?? undefined,
         getOrigin: parts.current.getOrigin,
       });
       if (!active || controller.signal.aborted) return;
@@ -166,6 +182,7 @@ export function usePlannedRoutes(
 
   const retry = useCallback(() => {
     cache.current.clear();
+    routes.current?.clear();
     setAttempt((n) => n + 1);
   }, []);
 

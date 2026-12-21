@@ -306,3 +306,66 @@ function onRoadPoint(route: Route, hit: RouteCameraHit): LatLng {
   if (!a || !b) return { lat: hit.camera.lat, lon: hit.camera.lon };
   return projectToSegment(hit.camera, a, b).point;
 }
+
+/** A {@link RouteProvider} that remembers its answers; see {@link memoizeRouteProvider}. */
+export interface MemoizedRouteProvider extends RouteProvider {
+  /** Forgets every remembered answer (Retry: plan from scratch). */
+  clear(): void;
+}
+
+export interface MemoizeOptions {
+  /** How long an answer is reused. Default 5 minutes. */
+  ttlMs?: number;
+  /** Most answers kept; the oldest goes first. Default 20. */
+  maxEntries?: number;
+  /** Clock, for tests. */
+  now?: () => number;
+}
+
+/** JSON with object keys sorted, so two equal requests built in a different order match. */
+function stableKey(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableKey(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * Wraps `provider` so a request identical to one already answered (same origin, stops,
+ * destination, exclusions and options, to the last digit) is answered from memory instead of
+ * being sent again. The route preview plans the fastest route and the Privacy route for the same
+ * trip, and both begin with exactly the same request; with this, the second plan reuses it. The
+ * plans come out the same, since the router would have given the same answer.
+ *
+ * Only successful answers are kept; failures and answers to an aborted request never are. Each
+ * call gets its own copies of the routes.
+ */
+export function memoizeRouteProvider(
+  provider: RouteProvider,
+  { ttlMs = 5 * 60_000, maxEntries = 20, now = Date.now }: MemoizeOptions = {},
+): MemoizedRouteProvider {
+  const cache = new Map<string, { at: number; routes: Route[] }>();
+  const copy = (routes: Route[]): Route[] => routes.map((r) => ({ ...r }));
+  return {
+    async route(req: RouteRequest, signal?: AbortSignal): Promise<Route[]> {
+      const key = stableKey(req);
+      const hit = cache.get(key);
+      if (hit && now() - hit.at <= ttlMs) {
+        if (signal?.aborted) throw abortErrorOf(signal);
+        return copy(hit.routes);
+      }
+      cache.delete(key);
+      const routes = await provider.route(req, signal);
+      if (!signal?.aborted) {
+        cache.set(key, { at: now(), routes: copy(routes) });
+        while (cache.size > maxEntries) cache.delete(cache.keys().next().value!);
+      }
+      return routes;
+    },
+    clear: () => cache.clear(),
+  };
+}
