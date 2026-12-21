@@ -162,6 +162,37 @@ export function PoweredByGeoapify() {
   );
 }
 
+const OVERTURE_URL = 'https://overturemaps.org/';
+const TOMTOM_URL = 'https://www.tomtom.com/';
+
+/**
+ * Credits for business search results: Overture Maps when any came from Sightroute's index, and
+ * TomTom when any came from its fallback.
+ */
+export function BusinessCredits({ overture, tomtom }: { overture: boolean; tomtom: boolean }) {
+  if (!overture && !tomtom) return null;
+  return (
+    <View style={styles.businessCredits}>
+      {overture ? (
+        <CreditLink
+          url={OVERTURE_URL}
+          label={mapStrings.placesOverture}
+          hint={mapStrings.placesOvertureHint}
+          testID="overture-attribution"
+        />
+      ) : null}
+      {tomtom ? (
+        <CreditLink
+          url={TOMTOM_URL}
+          label={mapStrings.searchByTomtom}
+          hint={mapStrings.searchByTomtomHint}
+          testID="tomtom-attribution"
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * Required OSM attribution, readable on both map themes. With `routing`, also the Geoapify
  * credit, for maps that show its routes or search results.
@@ -214,6 +245,7 @@ export function DriveButton({ onPress }: { onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  businessCredits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center' },
   badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' },

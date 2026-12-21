@@ -1,5 +1,6 @@
 import {
   formatDistance,
+  haversineMeters,
   PLACE_CATEGORIES,
   type LatLng,
   type Place,
@@ -33,7 +34,8 @@ import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { getSearchBias, requestForegroundLocation } from '../routing/location';
 import { useCategoryPlaces } from '../routing/useCategoryPlaces';
-import { PoweredByGeoapify } from '../map/overlays';
+import { BusinessCredits, PoweredByGeoapify } from '../map/overlays';
+import { hasOverture, hasTomtom } from '../routing/businessSearch';
 import { SearchMap } from '../routing/SearchMap';
 import { PlaceRow } from '../components/PlaceRow';
 import { MIN_QUERY_LENGTH, usePlaceSearch } from '../routing/usePlaceSearch';
@@ -44,6 +46,13 @@ import { useTheme } from '../theme/useTheme';
 import { useLanguage } from '../i18n/language';
 
 const t = routingStrings.search;
+
+/** "mexican_restaurant" → "Mexican restaurant": business search categories are data keys. */
+function categoryName(category: string | undefined): string | undefined {
+  if (!category) return undefined;
+  const words = category.replace(/[_.]+/g, ' ').trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : undefined;
+}
 
 /** Widest the list gets on large screens, so rows stay easy to scan. */
 const MAX_CONTENT_WIDTH = 640;
@@ -212,12 +221,32 @@ export default function SearchScreen() {
     );
   };
 
+  /** A business result shows its kind, distance and address; any other its label. */
+  const subtitleOf = (place: Place): string | undefined => {
+    if (place.source !== undefined) {
+      const distance = near ? formatDistance(haversineMeters(near, place), units) : undefined;
+      const line = t.businessResultLabel(
+        categoryName(place.category),
+        distance,
+        place.address ?? (place.label !== place.name ? place.label : undefined),
+      );
+      return line || undefined;
+    }
+    return place.label !== place.name ? place.label : undefined;
+  };
+
   const placeRows = (places: Place[], glyph: 'recent' | 'place', prefix: string) =>
     places.map((place, i) => (
       <PlaceRow
         key={place.id}
         title={place.name}
-        subtitle={place.label !== place.name ? place.label : undefined}
+        subtitle={
+          glyph === 'place'
+            ? subtitleOf(place)
+            : place.label !== place.name
+              ? place.label
+              : undefined
+        }
         glyph={glyph}
         onPress={() => choose(place, true, asStop)}
         onLongPress={() => offerSave(place)}
@@ -357,6 +386,8 @@ export default function SearchScreen() {
         <Card flush>{placeRows(results, 'place', 'result')}</Card>
         {/* Geoapify finds these places; its free plan asks for this credit beside them. */}
         <PoweredByGeoapify />
+        {/* Business results credit where they came from: Overture's data, TomTom's search. */}
+        <BusinessCredits overture={hasOverture(results)} tomtom={hasTomtom(results)} />
       </View>
     );
   } else if (status === 'ready') {

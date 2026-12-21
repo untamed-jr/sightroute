@@ -19,6 +19,8 @@ const ABOUT_LINKS = {
   // The link-back LocationIQ's free plan asks for: "Search by LocationIQ.com", to this address.
   locationiq: 'https://locationiq.com',
   openrouteservice: 'https://openrouteservice.org/',
+  overture: 'https://overturemaps.org/',
+  tomtom: 'https://www.tomtom.com/',
 } as const;
 
 function open(url: string) {
@@ -62,6 +64,7 @@ export default function AboutScreen() {
           <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.tiles}</Text>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.routing}</Text>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.backups}</Text>
+          <Text style={[typography.caption, { color: colors.textSecondary }]}>{a.businesses}</Text>
         </View>
       </Card>
 
@@ -109,6 +112,20 @@ export default function AboutScreen() {
           kind="link"
           accessibilityHint={strings.common.opensInBrowser}
           onPress={() => open(ABOUT_LINKS.openrouteservice)}
+          divider
+        />
+        <ListRow
+          title={a.overture}
+          kind="link"
+          accessibilityHint={strings.common.opensInBrowser}
+          onPress={() => open(ABOUT_LINKS.overture)}
+          divider
+        />
+        <ListRow
+          title={a.tomtom}
+          kind="link"
+          accessibilityHint={strings.common.opensInBrowser}
+          onPress={() => open(ABOUT_LINKS.tomtom)}
           divider
         />
         <ListRow

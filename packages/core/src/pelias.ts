@@ -1,5 +1,7 @@
 import { haversineMeters } from './geo';
-import type { LatLng, Place } from './types';
+import type { LatLng, Place, PlaceSource } from './types';
+
+const SOURCES: readonly PlaceSource[] = ['overture', 'tomtom'];
 
 const INVALID = 'Invalid Pelias response';
 
@@ -16,7 +18,8 @@ function str(v: unknown): string | undefined {
 /**
  * Maps a Pelias GeoJSON FeatureCollection (autocomplete, search or reverse) to places.
  * Features without a valid point or any name are skipped. `category` is the first Pelias category
- * when present, otherwise the layer (venue, address, street, neighbourhood, ...).
+ * when present, otherwise the layer (venue, address, street, neighbourhood, ...). Business search
+ * answers also carry `source` (`overture` or `tomtom`; anything else is ignored) and `address`.
  * Throws `TypeError('Invalid Pelias response')` when the payload is not a FeatureCollection.
  */
 export function parsePeliasFeatures(json: unknown): Place[] {
@@ -51,6 +54,10 @@ export function parsePeliasFeatures(json: unknown): Place[] {
     const categories = Array.isArray(props.category) ? props.category : [];
     const category = str(categories[0]) ?? str(props.layer);
     if (category) place.category = category;
+    const source = SOURCES.find((s) => s === props.source);
+    if (source) place.source = source;
+    const address = str(props.address);
+    if (address) place.address = address;
     places.push(place);
   }
   return places;

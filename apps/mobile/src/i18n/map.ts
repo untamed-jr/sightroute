@@ -40,6 +40,13 @@ export const mapEn = {
   /** Required by Geoapify's free plan wherever its routes or search results are shown. */
   poweredBy: 'Powered by Geoapify',
   poweredByHint: 'Opens Geoapify’s website. Geoapify plans the routes and finds places.',
+  /** Shown under search results that include businesses from Sightroute's Overture index. */
+  placesOverture: 'Places: Overture Maps',
+  placesOvertureHint:
+    'Opens the Overture Maps Foundation website. Business listings come from its open data.',
+  /** Shown under search results that include a TomTom business. */
+  searchByTomtom: 'Search by TomTom',
+  searchByTomtomHint: 'Opens TomTom’s website. TomTom found some of these businesses.',
 
   layersSheet: {
     title: 'Map layers',

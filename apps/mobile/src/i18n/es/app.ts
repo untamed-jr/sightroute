@@ -162,6 +162,11 @@ export const appEs: Shape<typeof en> = {
     // LocationIQ's free plan asks for this link-back, as written: kept in English.
     locationiq: 'Search by LocationIQ.com',
     openrouteservice: 'openrouteservice de HeiGIT',
+    businesses:
+      'Búsqueda de negocios: lugares de los datos abiertos de Overture Maps Foundation (CDLA-Permissive-2.0, con datos de Meta, Microsoft, Foursquare y otros), guardados por Sightroute. Cuando no encuentra suficiente: búsqueda de TomTom.',
+    overture: 'Overture Maps Foundation',
+    // The credit TomTom's terms are expected to ask for (not verified): kept in English.
+    tomtom: 'Search by TomTom',
     privacyPolicy: 'Política de privacidad',
     website: 'Sitio web',
     websiteHint: 'El sitio web de Sightroute, con soporte y formas de ayudar',

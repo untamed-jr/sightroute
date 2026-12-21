@@ -46,7 +46,7 @@ export const routingEn = {
     removeTitle: (which: string) => `Remove ${which}?`,
     remove: 'Remove',
     privacyNote:
-      'Searches go through Sightroute’s relay, which keeps nothing about you, so Geoapify (or LocationIQ, when Geoapify is busy) sees the words but not who you are. Identical searches may be answered from a shared cache for up to an hour.',
+      'Searches go through Sightroute’s relay, which keeps nothing about you, so Geoapify (or LocationIQ, when Geoapify is busy) sees the words but not who you are. Business names are also looked up in Sightroute’s own copy of Overture Maps and, when that finds too little, by TomTom, which likewise sees only the words and an area of about 1 km. Identical searches may be answered from a shared cache for up to an hour.',
     categoriesLabel: 'Find nearby',
     categories: {
       gas: 'Gas',
@@ -65,6 +65,9 @@ export const routingEn = {
     turnOnLocation: 'Turn on location',
     categoryResultLabel: (distance: string, label?: string) =>
       label ? `${distance} · ${label}` : distance,
+    /** A business result: its kind, how far it is and its address, whichever are known. */
+    businessResultLabel: (category?: string, distance?: string, address?: string) =>
+      [category, distance, address].filter(Boolean).join(' · '),
     categoryPrivacyNote:
       'Nearby places are found from your approximate location (to about 1 km) through the same relay as search. Distances are worked out on your phone.',
   },
