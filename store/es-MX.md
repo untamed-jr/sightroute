@@ -71,7 +71,7 @@ RUTAS PRIVADAS
 NAVEGACIÓN PASO A PASO
 • Guía por voz en español, aviso claro del próximo giro, hora de llegada y distancia restante.
 • Recálculo automático que conserva tu elección de Ruta privada.
-• En un viaje que inicias, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
+• Durante un viaje, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
 • Si un servicio de rutas o búsqueda está saturado, se intenta con uno de respaldo.
 
 EN EL AUTO Y DE UN VISTAZO
@@ -142,7 +142,7 @@ RUTAS PRIVADAS
 NAVEGACIÓN PASO A PASO
 • Guía por voz en español, un aviso claro del próximo giro, hora de llegada y distancia restante.
 • Recálculo automático si te sales de la ruta, conservando tu elección de Ruta privada.
-• En un viaje que inicias, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
+• Durante un viaje, la guía y los avisos siguen con la pantalla apagada o con otra app al frente.
 
 HECHO PARA PLEGABLES
 • Se adapta a los plegables: el mapa con un panel lateral cuando está desplegado, y el mapa sobre la guía en postura de mesa.

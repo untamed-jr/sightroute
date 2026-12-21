@@ -61,16 +61,21 @@ export interface AutoDriveState {
   slowSince: number | null;
   /** The latest fix seen, for a speed worked out from positions and for staleness. */
   lastFix: Pick<Fix, 'lat' | 'lon' | 'accuracy' | 'timestamp'> | null;
+  /** When a fix last had a speed that could be trusted. */
+  lastSpeedAt: number | null;
 }
 
 export type AutoDriveEvent =
   /** A position. From the map home while watching or paused, from the trip while in one. */
   | { type: 'fix'; fix: Fix }
-  /** Time passing with no new position (the map home sends one every few seconds). */
+  /**
+   * Time passing with no new position: the map home sends one every few seconds while watching or
+   * paused, the trip screen while in a trip.
+   */
   | { type: 'tick'; at: number }
   /** A trip started, by hand or because of a `start`. */
   | { type: 'tripStarted' }
-  /** The trip ended or the driver left it. Not sent for the end that `stop` asked for. */
+  /** The trip ended or the driver left it (after a `stop` too, when it changes nothing). */
   | { type: 'tripEnded' };
 
 /** `start`: open Drive now. `stop`: leave the automatic Drive now. */
@@ -89,6 +94,7 @@ export function initialAutoDrive(): AutoDriveState {
     fastSince: null,
     slowSince: null,
     lastFix: null,
+    lastSpeedAt: null,
   };
 }
 
@@ -142,13 +148,33 @@ export function stepAutoDrive(
       return noAction({ ...state, phase: 'trip', auto: false, ...cleared() });
 
     case 'tripEnded':
-      // Ended by hand (or the driver navigated away): wait for a stop before watching again.
+      // Ended by hand (or the driver navigated away): wait for a stop before watching again. The
+      // positions seen so far are forgotten: an old one would make the stop look long over.
       if (state.phase !== 'trip') return noAction(state);
-      return noAction({ ...state, phase: 'paused', auto: false, ...cleared() });
+      return noAction({
+        ...state,
+        phase: 'paused',
+        auto: false,
+        ...cleared(),
+        lastFix: null,
+        lastSpeedAt: null,
+      });
 
     case 'tick': {
-      // Only the map home's sparse fixes go quiet when the phone stops; trips get one a second.
-      if (state.phase === 'trip') return noAction(state);
+      if (state.phase === 'trip') {
+        // A trip gets a fix a second while moving. None with a usable speed for a while (no GPS
+        // in a parking garage, say) counts as stopped from the last one, so an automatic Drive
+        // never stays on for good; a fix at speed starts the count again.
+        if (!state.auto || state.lastSpeedAt === null) return noAction(state);
+        if (event.at - state.lastSpeedAt < config.staleFixMs) return noAction(state);
+        const stopped = stoppedLongEnough(state, state.lastSpeedAt, event.at, config);
+        if (!stopped.done) return noAction({ ...state, slowSince: stopped.slowSince });
+        return {
+          state: { ...state, phase: 'watching', auto: false, ...cleared() },
+          action: 'stop',
+        };
+      }
+      // The map home only gets a fix every 25 m: none for a while means the phone isn't moving.
       const last = state.lastFix;
       if (last && event.at - last.timestamp < config.staleFixMs) return noAction(state);
       if (state.phase === 'watching') {
@@ -167,8 +193,8 @@ export function stepAutoDrive(
       const at = fix.timestamp;
       const speed = fixSpeed(fix, state.lastFix, config);
       const lastFix = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, timestamp: at };
-      const next: AutoDriveState = { ...state, lastFix };
-      if (speed === undefined) return noAction(next);
+      if (speed === undefined) return noAction({ ...state, lastFix });
+      const next: AutoDriveState = { ...state, lastFix, lastSpeedAt: at };
 
       if (state.phase === 'watching') {
         if (speed < config.startSpeedMps)

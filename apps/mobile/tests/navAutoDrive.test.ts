@@ -196,13 +196,67 @@ describe('automatic driving alerts: ended by hand', () => {
     expect(run(fixes(0, 60_000, 2_000, 15), state).actions).toEqual([]);
   });
 
-  it('ended while already parked, it watches again as soon as the quiet spell is long enough', () => {
+  it('ended while parked, it watches again after 2.5 quiet minutes counted from the end', () => {
     const { state } = run([
       { type: 'fix', fix: fix(0, 0) },
       { type: 'tripStarted' },
       { type: 'tripEnded' },
     ]);
-    expect(run([{ type: 'tick', at: 200_000 }], state).state.phase).toBe('watching');
+    // Positions from before the trip are forgotten: they say nothing about now.
+    expect(state.lastFix).toBeNull();
+    const first = run([{ type: 'tick', at: 200_000 }], state);
+    expect(first.state.phase).toBe('paused');
+    expect(run([{ type: 'tick', at: 350_000 }], first.state).state.phase).toBe('watching');
+  });
+
+  it('a trip with no fixes (in the car, say) ended at speed stays paused while moving', () => {
+    const { state } = run([
+      ...fixes(0, 4_000, 2_000, 20),
+      { type: 'tripStarted' },
+      { type: 'tripEnded' },
+      { type: 'tick', at: 900_000 },
+      ...fixes(905_000, 1_100_000, 2_000, 20),
+    ]);
+    expect(state.phase).toBe('paused');
+  });
+});
+
+describe('automatic driving alerts: no usable fixes in an automatic Drive', () => {
+  it('ends 2.5 minutes after the last fix with a speed (no GPS in a parking garage)', () => {
+    // autoTrip's last fix with a speed is at 8 s.
+    const { actions } = run(
+      [
+        { type: 'fix', fix: fix(9_000, undefined, { accuracy: 300 }) },
+        { type: 'tick', at: 20_000 },
+        { type: 'tick', at: 100_000 },
+        { type: 'tick', at: 157_000 },
+        { type: 'tick', at: 158_000 },
+      ],
+      autoTrip(),
+    );
+    expect(actions).toEqual([{ at: 158_000, action: 'stop' }]);
+  });
+
+  it('a fix at speed before then keeps it on', () => {
+    const { actions, state } = run(
+      [
+        { type: 'tick', at: 100_000 },
+        { type: 'fix', fix: fix(120_000, 20) },
+        { type: 'tick', at: 200_000 },
+      ],
+      autoTrip(),
+    );
+    expect(actions).toEqual([]);
+    expect(state.phase).toBe('trip');
+  });
+
+  it('never ends a Drive started by hand', () => {
+    const { actions } = run([
+      { type: 'tripStarted' },
+      { type: 'fix', fix: fix(0, 0) },
+      { type: 'tick', at: 1_000_000 },
+    ]);
+    expect(actions).toEqual([]);
   });
 });
 

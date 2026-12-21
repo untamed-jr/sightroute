@@ -112,7 +112,7 @@ PRIVACY ROUTES
 TURN-BY-TURN NAVIGATION
 • Voice guidance, a clear maneuver banner, arrival time and distance left.
 • Automatic rerouting that keeps your Privacy route choice.
-• On a trip you start, guidance and alerts keep going with the screen off or another app in front.
+• During a trip, guidance and alerts keep going with the screen off or another app in front.
 • If one routing or search service is busy, a backup is tried.
 
 IN THE CAR AND AT A GLANCE

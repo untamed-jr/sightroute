@@ -3,6 +3,8 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
+import { toFix } from '../nav/fix';
+
 export type LocationPermission = 'unknown' | 'granted' | 'denied';
 
 export interface UserLocation {
@@ -33,18 +35,6 @@ const SPEED_WATCH_OPTIONS: Location.LocationOptions = {
   ...WATCH_OPTIONS,
   accuracy: Location.Accuracy.High,
 };
-
-function toFix(loc: Location.LocationObject): Fix {
-  const { latitude, longitude, accuracy, heading, speed } = loc.coords;
-  return {
-    lat: latitude,
-    lon: longitude,
-    accuracy: accuracy ?? Number.POSITIVE_INFINITY,
-    ...(heading !== null && heading !== undefined ? { heading } : {}),
-    ...(speed !== null && speed !== undefined ? { speed } : {}),
-    timestamp: loc.timestamp,
-  };
-}
 
 /**
  * The user's position for the map home, using foreground ("While Using") permission only.

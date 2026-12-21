@@ -67,7 +67,7 @@ PRIVACY ROUTES
 TURN-BY-TURN NAVIGATION
 • Voice guidance, a clear maneuver banner, arrival time and distance left.
 • Automatic rerouting if you leave the route, keeping your Privacy route choice.
-• On a trip you start, guidance and alerts keep going with the screen off or another app in front.
+• During a trip, guidance and alerts keep going with the screen off or another app in front.
 
 MADE FOR FOLDABLES
 • Adapts to foldables: the map plus a side panel when unfolded, and the map above guidance in tabletop posture.

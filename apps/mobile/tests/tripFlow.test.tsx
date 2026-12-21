@@ -3,6 +3,7 @@ import type { LatLng, Place, Route, RouteRequest } from '@sightroute/core';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
+import * as TaskManager from 'expo-task-manager';
 
 import Home from '../src/app/index';
 import NavigateScreen from '../src/app/navigate';
@@ -167,17 +168,53 @@ const routes = {
   navigate: NavigateScreen,
 };
 
-let clock = 1_000_000;
+// Real time, as the phone's fixes carry, so the detector's own clock agrees with them.
+const START = Date.now();
+let clock = START;
+/** A little further north with each position (about 1 m per second of clock). */
+const northOf = (at: number) => (at - START) / 1e8;
 /** The map home gets `count` positions two seconds apart, at `speed` m/s. */
 async function move(speed: number, count: number) {
   for (let i = 0; i < count; i++) {
     clock += 2_000;
     await act(async () =>
       mockLocation.send?.({
-        coords: { latitude: clock / 1e9, longitude: 0, accuracy: 5, speed },
+        coords: { latitude: northOf(clock), longitude: 0, accuracy: 5, speed },
         timestamp: clock,
       }),
     );
+  }
+}
+
+/** The trip's location task gets `count` positions a second apart, at `speed` m/s. */
+async function tripMove(speed: number, count: number) {
+  const executor = jest.mocked(TaskManager.defineTask).mock.calls[0]![1] as (body: {
+    data: unknown;
+    error: null;
+    executionInfo: unknown;
+  }) => Promise<void>;
+  for (let i = 0; i < count; i++) {
+    clock += 1_000;
+    await act(async () => {
+      await executor({
+        data: {
+          locations: [
+            {
+              coords: {
+                latitude: northOf(clock),
+                longitude: 0,
+                accuracy: 5,
+                heading: 90,
+                speed,
+              },
+              timestamp: clock,
+            },
+          ],
+        },
+        error: null,
+        executionInfo: {},
+      });
+    });
   }
 }
 
@@ -270,6 +307,33 @@ describe('trip flow', () => {
     await move(13, 6);
     expect(screen).toHavePathname('/');
     expect(useTrip.getState().driving).toBe(false);
+  });
+
+  it('an automatic Drive ends on its own once parked, and the next drive starts it again', async () => {
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(mockLocation.send).toBeDefined());
+    await move(13, 4);
+    await waitFor(() => expect(useTrip.getState().driving).toBe(true));
+    await waitFor(() => expect(mockLocation.started).toBe(true));
+
+    // Driving, then a two-minute red light: still on.
+    await tripMove(13, 5);
+    await tripMove(0, 120);
+    await tripMove(13, 5);
+    expect(screen).toHavePathname('/navigate');
+    expect(useTrip.getState().driving).toBe(true);
+
+    // Parked for 2.5 minutes: straight back to the map, no summary to dismiss.
+    await tripMove(0, 151);
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(screen.queryByTestId('trip-summary-done')).toBeNull();
+    expectTripClean();
+    await waitFor(() => expect(mockLocation.started).toBe(false));
+
+    // Not paused: driving off again starts it again.
+    await move(13, 4);
+    await waitFor(() => expect(screen).toHavePathname('/navigate'));
+    await waitFor(() => expect(useTrip.getState().driving).toBe(true));
   });
 
   it('backing out of navigation returns to the preview, and backing out of that clears the trip', async () => {

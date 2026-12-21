@@ -73,7 +73,10 @@ export function useAutoDriveStarter(
 
   useEffect(() => {
     if (!enabled) return undefined;
-    const timer = setInterval(() => dispatchAutoDrive({ type: 'tick', at: Date.now() }), TICK_MS);
+    const timer = setInterval(() => {
+      // In a trip, time is the trip screen's to count (see useAutoDriveStopper).
+      if (current.phase !== 'trip') dispatchAutoDrive({ type: 'tick', at: Date.now() });
+    }, TICK_MS);
     return () => clearInterval(timer);
   }, [enabled]);
 }
@@ -90,4 +93,12 @@ export function useAutoDriveStopper(fix: Fix | undefined, onStop: () => void): v
     if (!fix) return;
     if (dispatchAutoDrive({ type: 'fix', fix }) === 'stop') latest.current();
   }, [fix]);
+  // Weak or missing fixes never reach `fix`: time passing still counts towards a stop.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (current.phase !== 'trip') return;
+      if (dispatchAutoDrive({ type: 'tick', at: Date.now() }) === 'stop') latest.current();
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
 }
