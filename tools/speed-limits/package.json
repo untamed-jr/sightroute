@@ -5,6 +5,8 @@
   "description": "Builds compact per-state speed-limit packs from OpenStreetMap (ODbL).",
   "license": "Apache-2.0",
   "type": "module",
+  "main": "src/decode.ts",
+  "types": "src/decode.ts",
   "scripts": {
     "build": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
