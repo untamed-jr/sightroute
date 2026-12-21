@@ -46,10 +46,11 @@ updates:
       - dependency-name: react-native-*
         update-types:
           [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
-      # Tests validate map styles with the same style-spec major that
+      # Tests validate map styles with the exact style-spec version that
       # @maplibre/maplibre-react-native bundles; move them together.
       - dependency-name: '@maplibre/maplibre-gl-style-spec'
-        update-types: [version-update:semver-major]
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
       - dependency-name: '@react-native-async-storage/async-storage'
         update-types:
           [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
