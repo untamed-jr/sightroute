@@ -41,6 +41,11 @@ export interface DecodedRoad {
   backward: number;
   /** Interleaved lon, lat in e5 units. */
   coords: Int32Array;
+  /** Bounding box of coords in e5 units, so a lookup can skip roads that are out of reach. */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 export interface Pack {
@@ -84,11 +89,19 @@ function decodeTile(bytes: Uint8Array, offset: number, length: number, ox: numbe
     const coords = new Int32Array(n * 2);
     let x = ox;
     let y = oy;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
     for (let j = 0; j < n; j++) {
       x += r.svarint();
       y += r.svarint();
       coords[2 * j] = x;
       coords[2 * j + 1] = y;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
     }
     roads.push({
       roadClass: ROAD_CLASSES[flags & FLAG_CLASS_MASK] ?? 'unclassified',
@@ -97,6 +110,10 @@ function decodeTile(bytes: Uint8Array, offset: number, length: number, ox: numbe
       forward,
       backward,
       coords,
+      minX,
+      minY,
+      maxX,
+      maxY,
     });
   }
   return roads;
@@ -173,6 +190,12 @@ export interface NearestLimitOptions {
    * cross street from winning at an intersection. Default 0.2 (45 degrees off = 9 m).
    */
   headingPenaltyMPerDeg?: number;
+  /**
+   * With a heading: skip road segments whose axis is more than this many degrees off it (either
+   * way along the road), so a cross street is never taken for the road being driven. Default:
+   * no limit.
+   */
+  maxHeadingOffDeg?: number;
 }
 
 export interface NearestLimitResult {
@@ -210,6 +233,7 @@ export function nearestLimit(
 ): NearestLimitResult | null {
   const maxD = options.maxDistanceM ?? 30;
   const penalty = options.headingPenaltyMPerDeg ?? 0.2;
+  const maxOff = options.maxHeadingOffDeg ?? 180;
   const { header } = pack;
   const kx = Math.cos((lat * Math.PI) / 180) * M_PER_DEG * 1e-5; // metres per e5 of longitude
   const ky = M_PER_DEG * 1e-5;
@@ -227,6 +251,14 @@ export function nearestLimit(
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
       for (const road of pack.tile(col, row)) {
+        // Out of reach of the query box: skip without looking at its segments.
+        if (
+          road.maxX < px - rx ||
+          road.minX > px + rx ||
+          road.maxY < py - ry ||
+          road.minY > py + ry
+        )
+          continue;
         const c = road.coords;
         for (let i = 0; i + 3 < c.length; i += 2) {
           const ax = ((c[i] as number) - px) * kx;
@@ -242,7 +274,9 @@ export function nearestLimit(
             const diff = angleDiff(heading, bearing);
             direction = diff <= 90 ? 'forward' : 'backward';
             if (road.oneway && diff > 120) continue;
-            score += Math.min(diff, 180 - diff) * penalty;
+            const off = Math.min(diff, 180 - diff);
+            if (off > maxOff) continue;
+            score += off * penalty;
           }
           if (score >= bestScore) continue;
           bestScore = score;

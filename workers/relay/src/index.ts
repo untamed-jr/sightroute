@@ -39,6 +39,7 @@ import {
 } from './failover';
 import { callLocationiq, locationiqGeocodeUrl, locationiqPlaceNameUrl } from './locationiq';
 import { callOrs } from './ors';
+import { packTarget, servePack } from './packs';
 import { checkRateLimit } from './ratelimit';
 import {
   forwardGeocodeParams,
@@ -66,6 +67,11 @@ export interface Env extends UpstreamConfig, BackupConfig {
   APP_TOKEN: string;
   /** Workers Rate Limiting binding: 180 requests per 60 s per client (see wrangler.toml). */
   RL: RateLimit;
+  /**
+   * R2 bucket with the speed-limit packs (`packs.ts`). Optional: until the owner creates the
+   * bucket and binds it, the pack routes answer 404 and the app uses the live lookup.
+   */
+  PACKS?: R2Bucket;
 }
 
 const CLIENT_HEADER = 'X-Sightroute-Client';
@@ -304,12 +310,29 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   return fromUpstream(result);
 }
 
+/** The speed-limit pack routes (`packs.ts`): pack bytes are not JSON, so they skip `json()`. */
+const packRoute: Route = {
+  method: 'GET',
+  auth: true,
+  handle: async (request, env) => {
+    const target = packTarget(new URL(request.url).pathname);
+    if (!target) return errorResponse('not_found', 404);
+    try {
+      const res = await servePack(env.PACKS, target, request);
+      return res === 'not_found' ? errorResponse('not_found', 404) : res;
+    } catch {
+      return errorResponse('packs_unavailable', 503);
+    }
+  },
+};
+
 async function handleRequest(
   request: Request,
   env: Env,
   ctx?: ExecutionContext,
 ): Promise<Response> {
-  const route = ROUTES[new URL(request.url).pathname];
+  const pathname = new URL(request.url).pathname;
+  const route = packTarget(pathname) ? packRoute : ROUTES[pathname];
   if (!route) return errorResponse('not_found', 404);
   if (request.method !== route.method) {
     return errorResponse('method_not_allowed', 405, { allow: route.method });

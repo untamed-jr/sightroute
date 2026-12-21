@@ -149,7 +149,7 @@ export const en = {
     sourceCode: 'Source code',
     osmAttribution: '© OpenStreetMap contributors',
     osmBody:
-      'Camera locations and map data come from OpenStreetMap and are available under the Open Database License (ODbL).',
+      'Camera locations, offline speed limits and map data come from OpenStreetMap and are available under the Open Database License (ODbL).',
     osmCopyright: 'OpenStreetMap copyright and license',
     tiles: 'Map tiles by OpenFreeMap',
     routing: 'Routes and search: Powered by Geoapify, using OpenStreetMap data',

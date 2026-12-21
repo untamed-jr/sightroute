@@ -1,4 +1,5 @@
 import { SPEEDING_THRESHOLDS, speedingThresholdIn } from '@sightroute/core';
+import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { drivingStrings } from '../i18n/driving';
@@ -7,6 +8,7 @@ import { PUCK_STYLES, useSettings, type PuckStyle } from '../state/settings';
 import { palette } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { Card } from './Card';
+import { ListRow } from './ListRow';
 import { Segmented } from './Segmented';
 import { Toggle } from './Toggle';
 
@@ -120,6 +122,13 @@ export function DrivingSettings() {
             onValueChange={(v) => set({ speedingChime: v })}
             divider
             testID="setting-speeding-chime"
+          />
+          <ListRow
+            title={t.offlineLimits}
+            subtitle={t.offlineLimitsHint}
+            onPress={() => router.push('/offline-speed-limits')}
+            divider
+            testID="setting-offline-limits"
           />
         </>
       ) : null}

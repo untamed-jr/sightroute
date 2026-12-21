@@ -3,9 +3,10 @@
 Turns OpenStreetMap road data into small per-state packs of posted speed limits that the app
 can download and query on the phone, with no network lookup while driving.
 
-Status: measurement. The `Speed-limit packs` workflow builds packs for Delaware, New York, Texas
-and California and reports their sizes, coverage and a whole-US estimate. The app doesn't use
-them yet.
+Status: in use. The `Speed-limit packs: publish` workflow builds all 50 states and DC monthly,
+writes `manifest.json` and uploads them to R2, which the relay serves; the app reads them before
+the live lookup. See [docs/speed-limit-packs.md](../../docs/speed-limit-packs.md). The
+`Speed-limit packs` workflow still builds four sample states to measure sizes and coverage.
 
 ## Run it locally
 
@@ -18,6 +19,9 @@ npm run build -w tools/speed-limits -- build --pbf delaware-latest.osm.pbf --sta
 npm run build -w tools/speed-limits -- summary --dir packs
 npm test -w tools/speed-limits
 ```
+
+`manifest --dir packs --version YYYY-MM-DD [--require-all]` writes `packs/manifest.json`: per
+state its raw and gzip sizes, the raw SHA-256, the bbox of its tiles and the format version.
 
 `build` writes `packs/delaware.srsl` (raw), `packs/delaware.srsl.gz` (what the phone would
 download) and `packs/delaware.stats.json`. It runs:
@@ -85,7 +89,8 @@ size.
 
 `src/decode.ts` (with `format.ts`, `varint.ts` and `geometry.ts`) has no dependencies and no
 Node imports, so the app can copy it: `openPack(bytes)` reads the header,
-`nearestLimit(pack, lat, lon, heading?)` returns the limit of the nearest road within 30 m.
+`nearestLimit(pack, lat, lon, heading?, options?)` returns the limit of the nearest road within
+30 m (`maxDistanceM`); `maxHeadingOffDeg` skips roads not lined up with the heading.
 With a heading it prefers roads lined up with the direction of travel, skips the opposite
 carriageway of a divided road, and picks the direction-specific limit.
 

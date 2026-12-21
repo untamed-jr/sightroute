@@ -10,11 +10,14 @@ import { parseArgs } from 'node:util';
 import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
 import { buildPack } from './build';
 import { ROAD_CLASSES } from './format';
+import { buildManifest, type BuiltPack } from './manifest';
+import { US_STATES } from './states';
 import { formatBytes, formatSummary, type StateReport } from './summary';
 
 export const USAGE = `Usage:
   npm run build -w tools/speed-limits -- build --state <name> --out <dir> (--pbf <file> | --input <file|->)
   npm run build -w tools/speed-limits -- summary --dir <dir> [--us-pbf-bytes <n>]
+  npm run build -w tools/speed-limits -- manifest --dir <dir> --version <YYYY-MM-DD> [--require-all]
 
 build    Builds <dir>/<state>.srsl (raw), <state>.srsl.gz and <state>.stats.json.
          --pbf <file>        OSM extract; runs osmium tags-filter + export (osmium-tool must be installed)
@@ -23,6 +26,8 @@ build    Builds <dir>/<state>.srsl (raw), <state>.srsl.gz and <state>.stats.json
          --tolerance <m>     Simplification tolerance in metres (default 5)
 summary  Prints a Markdown summary of every *.stats.json in <dir>, with a whole-US estimate
          when --us-pbf-bytes (size of us-latest.osm.pbf) is given.
+manifest Writes <dir>/manifest.json for every <state>.srsl (+ .srsl.gz) in <dir>: sizes, the raw
+         SHA-256, bbox and format. --require-all fails unless all 50 states and DC are there.
 
 Relative paths resolve against the directory npm was run from.`;
 
@@ -156,12 +161,46 @@ export async function runSummary(args: string[], cwd: string): Promise<string> {
   return formatSummary(reports, Number.isFinite(us) && us > 0 ? us : null);
 }
 
+export async function runManifest(args: string[], cwd: string): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      dir: { type: 'string' },
+      version: { type: 'string' },
+      'require-all': { type: 'boolean' },
+    },
+  });
+  if (!values.dir || !values.version) throw new Error(USAGE);
+  const dir = resolve(cwd, values.dir);
+  const slugs = (await readdir(dir))
+    .filter((f) => f.endsWith('.srsl'))
+    .map((f) => f.slice(0, -'.srsl'.length))
+    .sort();
+  if (values['require-all']) {
+    const missing = US_STATES.map((s) => s.slug).filter((s) => !slugs.includes(s));
+    if (missing.length > 0) {
+      throw new Error(`missing ${missing.length} states: ${missing.join(', ')}`);
+    }
+  }
+  const packs: BuiltPack[] = await Promise.all(
+    slugs.map(async (slug) => ({
+      slug,
+      raw: await readFile(join(dir, `${slug}.srsl`)),
+      gzip: await readFile(join(dir, `${slug}.srsl.gz`)),
+    })),
+  );
+  const manifest = buildManifest(packs, { version: values.version });
+  await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`manifest: ${manifest.states.length} states`);
+}
+
 export async function main(argv: string[]): Promise<number> {
   const cwd = process.env.INIT_CWD ?? process.cwd();
   const [command, ...rest] = argv;
   try {
     if (command === 'build') await runBuild(rest, cwd);
     else if (command === 'summary') process.stdout.write(await runSummary(rest, cwd));
+    else if (command === 'manifest') await runManifest(rest, cwd);
     else {
       console.log(USAGE);
       return command === '--help' || command === undefined ? 0 : 1;

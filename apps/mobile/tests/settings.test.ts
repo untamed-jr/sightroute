@@ -48,6 +48,8 @@ describe('settings store', () => {
       showSpeedLimit: true,
       speedingThreshold: 5,
       speedingChime: false,
+      speedLimitPacksAuto: true,
+      speedLimitPacksWifiOnly: true,
       mapHeatmap: false,
       alertNotifications: false,
       largeGuidance: false,

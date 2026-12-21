@@ -61,3 +61,12 @@ namespace_id = "7001"
 [ratelimits.simple]
 limit = 180
 period = 60
+
+# --- Speed-limit packs --------------------------------------------------------------------------
+# Optional R2 bucket the "Speed-limit packs: publish" workflow uploads to (see README.md and
+# docs/speed-limit-packs.md). Uncomment once the bucket exists (`npx wrangler r2 bucket create
+# sightroute-packs`): a binding to a missing bucket fails the deploy. Without it, /v1/packs/...
+# answers 404 and the app uses the live speed-limit lookup.
+# [[r2_buckets]]
+# binding = "PACKS"
+# bucket_name = "sightroute-packs"

@@ -23,13 +23,53 @@ export const drivingEn = {
     } satisfies Record<PuckStyle, string>,
     speedLimit: 'Speed limit sign',
     speedLimitHint:
-      'Shows the posted limit next to your speed, where the limit is known. Without a route, it sends your last few positions through our relay to Geoapify to look up the road you’re on. We store nothing.',
+      'Shows the posted limit next to your speed, where the limit is known. Without a route, it reads the limit from the offline speed limits on this phone; where they don’t have the road, it sends your last few positions through our relay to Geoapify to look it up. We store nothing.',
+    offlineLimits: 'Offline speed limits',
+    offlineLimitsHint: 'Speed limits saved on this phone, by state',
     warnOver: 'Warn when over the limit by',
     warnOverHint: 'Your speed turns red',
     warnOverOption: (value: number, units: Units) =>
       `${value} ${units === 'imperial' ? 'mph' : 'km/h'}`,
     chime: 'Chime when over the limit',
     chimeHint: 'One chime each time you go over',
+  },
+
+  packs: {
+    title: 'Offline speed limits',
+    intro:
+      'Speed limits from OpenStreetMap, saved on this phone one state at a time. Without a route, the speed limit sign reads them first: at once, with no signal, and without sending your position anywhere. Where they don’t have the road, the live lookup fills in.',
+    auto: 'Download automatically',
+    autoHint:
+      'The state you’re in, a state within about 20 miles, and states your route goes through',
+    wifiOnly: 'Wi-Fi only',
+    wifiOnlyHint:
+      'Automatic downloads wait for Wi-Fi. A state you download here uses any connection.',
+    onPhone: 'On this phone',
+    none: 'No states downloaded yet.',
+    storage: (size: string) => `Storage used: ${size}`,
+    /** "4.1 MB · updated 2026-12-03" */
+    installedDetail: (size: string, version: string) => `${size} · data from ${version}`,
+    delete: 'Delete',
+    deleteLabel: (name: string) => `Delete ${name}`,
+    deleteHint: 'Removes its speed limits from this phone',
+    download: 'Download a state',
+    downloadSize: (size: string) => `Download ${size}`,
+    downloadHint: 'Downloads its speed limits now, on any connection',
+    status: {
+      downloaded: 'Downloaded',
+      update: 'Update',
+      queued: 'Waiting',
+      downloading: 'Downloading',
+      failed: 'Failed, try again',
+    },
+    unavailable: 'The list of states can’t be reached right now.',
+    retry: 'Try again',
+    credit: 'Speed limits © OpenStreetMap contributors, under the Open Database License.',
+    /** Byte sizes: "126 KB", "4.1 MB". */
+    size: (bytes: number) =>
+      bytes < 1_000_000
+        ? `${Math.max(1, Math.round(bytes / 1000))} KB`
+        : `${(bytes / 1_000_000).toFixed(1)} MB`,
   },
 
   speed: {

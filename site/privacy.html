@@ -76,9 +76,10 @@
               cache for up to an hour.
             </li>
             <li>
-              With the speed limit sign on and no route to follow (Drive mode, or off route), your
-              last few positions go the same way to look up the limit of the road you&rsquo;re on.
-              Turn the sign off in Settings to stop it.
+              With the speed limit sign on and no route to follow (Drive mode, or off route), the
+              limit comes first from offline speed limits saved on your phone, which sends nothing.
+              Only where they don&rsquo;t have the road do your last few positions go the same way
+              to look up its limit. Turn the sign off in Settings to stop both.
             </li>
             <li>
               Location leaves your phone only for a feature that needs it, as listed below. We never
@@ -196,6 +197,26 @@
                   and returns its speed limit. Geoapify sees the positions but not your IP address,
                   and keeps them no longer than its other requests (generally 24 hours). The app
                   keeps the answer in memory only while you are on that road.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="What is sent">
+                  To keep speed limits on your phone: a request for the list of states, and for a
+                  state&rsquo;s speed limits by name (for example Texas). These are public
+                  OpenStreetMap data, the same for everyone in that state. No position or route is
+                  sent: the phone works out which state it needs.
+                </td>
+                <td data-label="When">
+                  Only with the speed limit sign on: the list at most once a day; a state when you
+                  are in it, within about 30&nbsp;km of it or routed through it (automatic, on Wi-Fi
+                  only unless you allow cellular; both can be turned off in Settings &rarr; Driving
+                  &rarr; Offline speed limits), when a monthly update comes out, or when you
+                  download it there yourself.
+                </td>
+                <td data-label="Who receives it">
+                  Our relay, which reads the file from our storage at Cloudflare. It learns which
+                  state was asked for and, like any server, your IP address, which it keeps only as
+                  an in-memory hash for its rate limit. Nothing is stored about you.
                 </td>
               </tr>
               <tr>

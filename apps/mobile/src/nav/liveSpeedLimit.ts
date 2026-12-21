@@ -85,8 +85,11 @@ export interface LiveSpeedLimit {
   /**
    * Feeds a fix. `active` is whether a live limit is wanted right now (the sign is on and there is
    * no route to read it from); when false everything is cleared and any request cancelled.
+   * `mayAsk` false pauses it while a speed-limit pack answers: it keeps its trace and follows a
+   * held answer as usual, but sends nothing, so it can take over at once when the pack has no
+   * answer.
    */
-  update(fix: Fix, active: boolean): void;
+  update(fix: Fix, active: boolean, mayAsk?: boolean): void;
   /** The posted limit to show now, or null. */
   limit(): LiveLimit | null;
   /** Clears everything and cancels any request. */
@@ -260,7 +263,7 @@ export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
   }
 
   return {
-    update(fix, active) {
+    update(fix, active, mayAsk = true) {
       if (!active) {
         if (held || inFlight || ring.length > 0) clear();
         return;
@@ -269,7 +272,7 @@ export function createLiveSpeedLimit(deps: LiveSpeedLimitDeps): LiveSpeedLimit {
       record(fix);
       follow(fix);
       lastFix = fix;
-      maybeAsk(fix);
+      if (mayAsk) maybeAsk(fix);
       publish();
     },
     limit: () => held?.limit ?? null,

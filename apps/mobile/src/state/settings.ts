@@ -56,6 +56,13 @@ export interface SettingsData {
   speedingThreshold: SpeedingThreshold;
   /** Chime once when going over the limit by the threshold. */
   speedingChime: boolean;
+  /**
+   * Offline speed limits: download the speed-limit pack of the state you're in (and of a state
+   * you're near or routed into) on its own.
+   */
+  speedLimitPacksAuto: boolean;
+  /** Offline speed limits: download packs on their own only on Wi-Fi (or Ethernet). */
+  speedLimitPacksWifiOnly: boolean;
   /** Map layers: a camera-density heat map when zoomed out. */
   mapHeatmap: boolean;
   /**
@@ -108,6 +115,8 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = Object.freeze({
   showSpeedLimit: true,
   speedingThreshold: 5,
   speedingChime: false,
+  speedLimitPacksAuto: true,
+  speedLimitPacksWifiOnly: true,
   mapHeatmap: false,
   alertNotifications: false,
   largeGuidance: false,
@@ -166,6 +175,8 @@ export function sanitizeSettings(stored: unknown): Partial<SettingsData> {
     'alertNotifications',
     'largeGuidance',
     'shapedCameraPins',
+    'speedLimitPacksAuto',
+    'speedLimitPacksWifiOnly',
   ] as const;
   for (const key of booleans) {
     const v = s[key];

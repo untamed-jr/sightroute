@@ -46,6 +46,7 @@ import { reportStrings } from '../i18n/report';
 import { Attribution, DriveButton, LocationBanner, NearbyBadge, SearchBar } from './overlays';
 import { MAP_STYLES, US_CENTER, US_ZOOM, USER_ZOOM } from './styles';
 import { reportNearbyCount } from '../widgets/sync';
+import { useSpeedLimitPackDownloads } from '../speedLimits/useSpeedLimit';
 import { useUserLocation } from './useUserLocation';
 
 interface Feed {
@@ -104,6 +105,10 @@ export function MapScreen() {
   const units = useSettings((s) => s.units);
   const location = useUserLocation();
   const position = location.position;
+  // Offline speed limits, auto mode: the pack for the state the phone is in (Wi-Fi only by
+  // default), so it is there before the drive. Only while the speed limit sign is on.
+  const showSpeedLimit = useSettings((s) => s.showSpeedLimit);
+  useSpeedLimitPackDownloads(showSpeedLimit ? position : undefined);
 
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);

@@ -7,13 +7,13 @@ import { useCameraAlerts, type CameraAlerts } from '../alerts/useCameraAlerts';
 import { useCameraIndex } from '../data/useCameraIndex';
 import { useTripLiveActivity } from '../liveActivity/useTripLiveActivity';
 import { avoidTypesFor } from '../routing/cameraSummary';
+import { useSpeedLimit, useSpeedLimitPackDownloads } from '../speedLimits/useSpeedLimit';
 import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
 import type { FixContext } from './navigationSession';
 import { liveSpeedLimitWanted, speedReadout, type SpeedReadout } from './speedReadout';
 import { createTripTracker, type TripSummary } from './tripSummary';
 import { useTripHub, type TripHost } from './tripHub';
-import { useLiveSpeedLimit } from './useLiveSpeedLimit';
 import { useNavigation, type Navigation } from './useNavigation';
 
 export interface TripSession {
@@ -116,12 +116,22 @@ export function useTripSession(mode: 'route' | 'drive', host: TripHost): TripSes
 
   // The speed limit sign, worked out here (the trip's host) so that the chime plays once however
   // many displays show the trip.
-  // With no route to read it from (Drive mode, off route, rerouting), the limit comes from recent
-  // positions sent to the relay; only while the sign is on.
-  const liveLimit = useLiveSpeedLimit(nav.fix, liveSpeedLimitWanted(nav, { showSpeedLimit }));
+  // With no route to read it from (Drive mode, off route, rerouting), the limit comes from the
+  // speed-limit packs on the phone, else from recent positions sent to the relay; only while the
+  // sign is on. Route limits come from the route, as before.
+  const liveLimit = useSpeedLimit(nav.fix, liveSpeedLimitWanted(nav, { showSpeedLimit }));
+  // Auto mode: the packs for the state the driver is in, near or routed into.
+  useSpeedLimitPackDownloads(
+    showSpeedLimit ? nav.fix : undefined,
+    showSpeedLimit ? nav.route?.shape : undefined,
+  );
   const speedNumbers = speedReadout(nav, { units, showSpeedLimit, speedingThreshold }, liveLimit);
-  const { limit, speed: currentSpeed, over } = speedNumbers;
-  const speed = useMemo(() => ({ limit, speed: currentSpeed, over }), [limit, currentSpeed, over]);
+  const { limit, speed: currentSpeed, over, source } = speedNumbers;
+  const speed = useMemo(
+    () =>
+      source ? { limit, speed: currentSpeed, over, source } : { limit, speed: currentSpeed, over },
+    [limit, currentSpeed, over, source],
+  );
   const [speedingWatcher] = useState(createSpeedingWatcher);
   useEffect(() => {
     const wentOver = speedingWatcher.update(
