@@ -1,0 +1,60 @@
+# Pushes the App Store Connect listing (apps/mobile/store.config.json, through
+# store.config.cjs) with EAS Metadata. It changes the listing only: it uploads no build and
+# submits nothing for review. See docs/release.md, "App Store listing".
+#
+# App Store Connect access: EAS CLI uses the API key already stored on EAS for submissions, so
+# EXPO_TOKEN is the only secret this needs. The other secrets are optional and hold what must
+# not be in a public repository.
+name: Store metadata
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-metadata
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Push the App Store listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+
+      - uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Push the listing
+        env:
+          APP_STORE_COPYRIGHT: ${{ secrets.APP_STORE_COPYRIGHT }}
+          APP_REVIEW_FIRST_NAME: ${{ secrets.APP_REVIEW_FIRST_NAME }}
+          APP_REVIEW_LAST_NAME: ${{ secrets.APP_REVIEW_LAST_NAME }}
+          APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+          APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
+        run: |
+          if [ -z "$APP_STORE_COPYRIGHT" ]; then
+            echo "::warning::APP_STORE_COPYRIGHT is not set: the version number and copyright are left as they are."
+          fi
+          if [ -z "$APP_REVIEW_PHONE$APP_REVIEW_EMAIL$APP_REVIEW_FIRST_NAME$APP_REVIEW_LAST_NAME" ]; then
+            echo "::warning::The APP_REVIEW_* secrets are not set: review details and notes are not pushed."
+          fi
+          eas metadata:push --profile production --non-interactive

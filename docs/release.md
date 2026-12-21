@@ -115,6 +115,45 @@ The owner's account is an organization account. Google documents the 12-tester /
 closed-test requirement for **personal** accounts created after 13 November 2023
 ([Google: app testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465)).
 
+## App Store listing (EAS Metadata)
+
+The listing is in `apps/mobile/store.config.json` (English and Spanish (Mexico)), with the copy
+explained in `store/app-store.md` and `store/es-MX.md`. `apps/mobile/store.config.cjs` adds what
+must not be committed and is the file `eas metadata:push` reads (`metadataPath` in `eas.json`).
+
+**To push:** run **Actions → Store metadata → Run workflow** on `main`. It changes the listing
+only; it uploads no build and submits nothing. It needs a processed build in App Store Connect and
+an editable version (one that is in review has to be removed from review first).
+
+It signs in with the App Store Connect API key stored on EAS for `eas submit`, so the `EXPO_TOKEN`
+secret is enough. Add these GitHub Actions secrets (Settings → Secrets and variables → Actions) to
+fill the remaining fields:
+
+| Secret                  | Value                                                                  |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `APP_STORE_COPYRIGHT`   | Year and rights holder. With it, the push also sets the version number |
+| `APP_REVIEW_FIRST_NAME` | App Review contact (all four, or none)                                 |
+| `APP_REVIEW_LAST_NAME`  |                                                                        |
+| `APP_REVIEW_EMAIL`      | An address that receives mail                                          |
+| `APP_REVIEW_PHONE`      | With `+` and the country code                                          |
+
+With `APP_STORE_COPYRIGHT` set, the push renames the editable App Store version to 1.0.0, or
+creates it. Without it, the push writes to whichever version is editable and leaves its number and
+copyright alone. The review notes come from the first text block of `store/review-notes.md`.
+
+To push from your own machine, set the same variables and run
+`npx eas-cli@latest metadata:push` in `apps/mobile`. `npx eas-cli@latest metadata:lint` checks the
+file without signing in. A push overwrites what was typed by hand in the same fields.
+
+**Still done by hand in App Store Connect:**
+
+- App Privacy answers (`store/privacy-labels.md`), price, availability and content rights.
+- TestFlight test information and tester groups.
+- Choosing the build and submitting for review.
+- Screenshots (`store/screenshots.md`). Expo's documentation says EAS Metadata does not upload
+  them; current EAS CLI (28.5.0) has a `screenshots` field in its schema, not used or tried here.
+- Google Play, which EAS Metadata does not cover.
+
 ## Release checklist
 
 - [ ] `npm run check` is green on `main`.

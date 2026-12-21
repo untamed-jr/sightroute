@@ -26,7 +26,8 @@
       },
       "ios": {
         "ascAppId": "6848989187",
-        "appleTeamId": "33T57SC7TM"
+        "appleTeamId": "33T57SC7TM",
+        "metadataPath": "./store.config.cjs"
       }
     }
   }
