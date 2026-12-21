@@ -214,6 +214,37 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # App Store Connect warns when an app extension's version or build differs from the app's
+      # (plugins/withExtensionTargets.cjs). Stop here, before uploading, if one does.
+      - name: Check the extensions carry the app's version and build
+        env:
+          IPA: ${{ runner.temp }}/eas-artifacts/sightroute-ios-${{ inputs.profile }}.ipa
+        working-directory: .
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ipa-versions"
+          rm -rf "$work" && mkdir -p "$work"
+          # Exit code 11: no extension in this build, nothing to compare.
+          unzip -q "$IPA" 'Payload/*.app/Info.plist' 'Payload/*.app/PlugIns/*.appex/Info.plist' \
+            -d "$work" || [ $? -eq 11 ]
+          app=$(ls -d "$work"/Payload/*.app)
+          key() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
+          version=$(key CFBundleShortVersionString "$app/Info.plist")
+          build=$(key CFBundleVersion "$app/Info.plist")
+          echo "App: $version ($build)"
+          status=0
+          shopt -s nullglob
+          for ext in "$app"/PlugIns/*.appex; do
+            ext_version=$(key CFBundleShortVersionString "$ext/Info.plist")
+            ext_build=$(key CFBundleVersion "$ext/Info.plist")
+            echo "$(basename "$ext"): $ext_version ($ext_build)"
+            if [ "$ext_version" != "$version" ] || [ "$ext_build" != "$build" ]; then
+              echo "::error::$(basename "$ext") is $ext_version ($ext_build), the app is $version ($build)."
+              status=1
+            fi
+          done
+          exit "$status"
+
       # Needs `submit.production.ios.ascAppId` in eas.json and an App Store Connect API key
       # stored on EAS (docs/owner-setup.md, step 11).
       - name: Submit to TestFlight
