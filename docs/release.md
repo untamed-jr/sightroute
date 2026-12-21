@@ -125,8 +125,10 @@ must not be committed and is the file `eas metadata:push` reads (`metadataPath` 
 only; it uploads no build and submits nothing. It needs a processed build in App Store Connect and
 an editable version (one that is in review has to be removed from review first).
 
-It signs in with the App Store Connect API key stored on EAS for `eas submit`, so the `EXPO_TOKEN`
-secret is enough. Add these GitHub Actions secrets (Settings → Secrets and variables → Actions) to
+EAS CLI's code falls back to the App Store Connect API key stored on EAS for `eas submit`, so the
+`EXPO_TOKEN` secret should be enough (not yet run). The key's role has to allow editing app
+information (Admin or App Manager). If Apple refuses it, replace the key on EAS with
+`npx eas-cli@latest credentials --platform ios` (step 11 of `docs/owner-setup.md`). Add these GitHub Actions secrets (Settings → Secrets and variables → Actions) to
 fill the remaining fields:
 
 | Secret                  | Value                                                                  |
