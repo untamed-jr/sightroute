@@ -24,6 +24,22 @@ async function fetchManifest(url: string, headers: Record<string, string>): Prom
   }
 }
 
+/** Resolves once the stored list of installed packs has been read from AsyncStorage. */
+function packStoreReady(): Promise<void> {
+  if (usePackStore.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = usePackStore.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+    // It may have finished between the check and the subscription.
+    if (usePackStore.persist.hasHydrated()) {
+      unsubscribe();
+      resolve();
+    }
+  });
+}
+
 let shared: PackManager | undefined;
 
 /** The app's one pack manager, shared by the phone's trip screen and CarPlay. */
@@ -38,6 +54,7 @@ export function getPackManager(): PackManager {
       return { auto: s.speedLimitPacksAuto, wifiOnly: s.speedLimitPacksWifiOnly };
     },
     store: usePackStore,
+    ready: packStoreReady,
     now: Date.now,
   });
   return shared;

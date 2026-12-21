@@ -123,3 +123,44 @@ describe('speed limit feed', () => {
     expect(none.feed.limit()).toBeNull();
   });
 });
+
+describe('speed limit feed when stopped', () => {
+  it('keeps the confirmed pack limit at a red light, and takes up no new road while stopped', async () => {
+    let now = 0;
+    const lookup = jest.fn((_fix: Fix): PackHit | null => HIT);
+    const request = jest.fn<Request>(async (trace) => behind(trace));
+    const live = createLiveSpeedLimit({ request, now: () => now });
+    const onChange = jest.fn();
+    const feed = createSpeedLimitFeed({ lookup, live, now: () => now, onChange });
+    let at: LatLng = { lat: 38.5, lon: -121.5 };
+    const step = (speed: number, heading?: number) => {
+      now += 1000;
+      if (speed > 0) at = destinationPoint(at, 0, speed);
+      feed.update({ ...at, accuracy: 5, heading, speed, timestamp: now }, true);
+    };
+    step(15, 0);
+    expect(onChange).not.toHaveBeenCalled();
+    step(15, 0);
+    // Shown on the confirming fix itself, and the host is told at once.
+    expect(feed.limit()).toEqual({ value: 45, unit: 'mph', source: 'pack' });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // A minute at a red light: heading unknown, speed 0. The pack isn't asked, the limit stays.
+    lookup.mockClear();
+    for (let i = 0; i < 60; i++) step(0);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(feed.limit()?.source).toBe('pack');
+    expect(request).not.toHaveBeenCalled();
+
+    // Stopped with nothing confirmed: nothing is taken up.
+    const fresh = createSpeedLimitFeed({
+      lookup,
+      live: createLiveSpeedLimit({ request, now: () => now }),
+      now: () => now,
+    });
+    for (let i = 0; i < 5; i++) {
+      now += 1000;
+      fresh.update({ ...at, accuracy: 5, speed: 0, timestamp: now }, true);
+    }
+    expect(fresh.limit()).toBeNull();
+  });
+});

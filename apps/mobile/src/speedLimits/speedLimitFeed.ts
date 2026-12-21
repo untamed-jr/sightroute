@@ -2,7 +2,7 @@ import type { Fix, SpeedUnit } from '@sightroute/core';
 
 import { isUsableFix } from '../nav/fix';
 import type { LiveSpeedLimit } from '../nav/liveSpeedLimit';
-import type { PackHit } from './packLookup';
+import { PACK_HEADING_MIN_SPEED_MPS, type PackHit } from './packLookup';
 
 /**
  * Where a shown limit came from: a speed-limit pack on the phone, the live lookup through the
@@ -36,6 +36,8 @@ export interface SpeedLimitFeedDeps {
   lookup(fix: Fix): PackHit | null;
   live: LiveSpeedLimit;
   now(): number;
+  /** Called when the limit to show changes (a pack answer appears, changes or ends). */
+  onChange?(): void;
 }
 
 export interface SpeedLimitFeed {
@@ -60,6 +62,21 @@ export function createSpeedLimitFeed(deps: SpeedLimitFeedDeps): SpeedLimitFeed {
   let lastLookupAt = Number.NEGATIVE_INFINITY;
   let lastHitAt = Number.NEGATIVE_INFINITY;
   let wantedSince: number | null = null;
+  let published: string | null = null;
+
+  function current(): SourcedLimit | null {
+    if (shown) return { value: shown.value, unit: shown.unit, source: 'pack' };
+    const live = deps.live.limit();
+    return live ? { ...live, source: 'live' } : null;
+  }
+
+  function notify(): void {
+    const now = current();
+    const key = now ? `${now.source}:${now.value}:${now.unit}` : null;
+    if (key === published) return;
+    published = key;
+    deps.onChange?.();
+  }
 
   function reset(): void {
     shown = null;
@@ -71,6 +88,16 @@ export function createSpeedLimitFeed(deps: SpeedLimitFeedDeps): SpeedLimitFeed {
   }
 
   function look(fix: Fix, now: number): void {
+    const moving =
+      fix.heading !== undefined &&
+      fix.speed !== undefined &&
+      fix.speed >= PACK_HEADING_MIN_SPEED_MPS;
+    if (!moving) {
+      // Stopped or crawling (a red light, a queue): GPS heading is unreliable, so no new road is
+      // taken up, and the confirmed answer stays for as long as the car hasn't moved on.
+      if (shown) lastHitAt = now;
+      return;
+    }
     if (now - lastLookupAt < PACK_LOOKUP_INTERVAL_MS) return;
     lastLookupAt = now;
     let hit: PackHit | null;
@@ -101,6 +128,7 @@ export function createSpeedLimitFeed(deps: SpeedLimitFeedDeps): SpeedLimitFeed {
       if (!wanted) {
         reset();
         deps.live.update(fix, false);
+        notify();
         return;
       }
       const now = deps.now();
@@ -110,15 +138,13 @@ export function createSpeedLimitFeed(deps: SpeedLimitFeedDeps): SpeedLimitFeed {
       if (!covered) shown = null;
       const quiet = now - Math.max(lastHitAt, wantedSince) >= LIVE_HANDOFF_MS;
       deps.live.update(fix, true, !covered && quiet);
+      notify();
     },
-    limit() {
-      if (shown) return { value: shown.value, unit: shown.unit, source: 'pack' };
-      const live = deps.live.limit();
-      return live ? { ...live, source: 'live' } : null;
-    },
+    limit: current,
     stop() {
       reset();
       deps.live.stop();
+      notify();
     },
   };
 }

@@ -15,9 +15,10 @@ The sign's limit comes from, in order:
    roads 37 to 61 %, residential streets 5 to 9 %), so the nearest packed road is not always
    the one being driven:
    - within 20 m of the fix, and when moving, lined up with the heading within 30°;
-   - when stopped or slow (no reliable heading), within 8 m;
    - a new value is shown once two lookups in a row agree (lookups at most once a second);
-   - after the last hit it is kept 3 s, so one missed lookup doesn't flip the sign.
+   - after the last hit it is kept 3 s, so one missed lookup doesn't flip the sign;
+   - when stopped or slow (below 2 m/s, or no heading), no lookup is made and no new road is
+     taken up: a confirmed limit stays on at a red light, and nothing new appears while parked.
 3. **The live lookup** (`/v1/speedlimit`, Geoapify Map Matching, 1 credit): only when no pack has
    the road or its limit for 3 s. While a pack answers, the live controller is paused, not
    cleared: it keeps its trace and any answer it holds, and sends nothing, so it never asks more
@@ -40,8 +41,12 @@ points, 55 KB), the first decode takes about 4 ms and a lookup about 0.2 ms
 
 `apps/mobile/src/speedLimits/`:
 
-- `packManager.ts`: manifest at most once a day, downloads, SHA-256 check, atomic replace,
-  opening packs (at most 4 at a time).
+- `packManager.ts`: manifest at most once a day (10 minutes after a failed request), downloads,
+  SHA-256 check, atomic replace, opening packs (at most 4 at a time). It waits for the stored list
+  of installed packs to load before deciding anything. A pack whose download failed is left alone
+  by auto mode for 6 hours (a tap in Settings still tries). A pack that fails its SHA-256 check
+  makes it read the manifest again and retry once, for a pack republished since the manifest
+  was read.
 - `packStore.ts`: what is installed (persisted in AsyncStorage), download state.
 - `packFiles.ts`: files in `<documents>/speed-limit-packs/` (not the cache, which the OS may
   clear). A download goes to `{state}.srsl.download`, is checked against the manifest's SHA-256
@@ -55,7 +60,8 @@ default): the states whose bbox holds the phone or is within 30 km of it, and th
 passes through (sampled every 2 km), worked out from the manifest's bboxes with no network
 lookup. Bboxes overlap, so this can fetch a neighbour that the phone isn't really near; packs are
 small (Delaware 126 KB, Texas and California about 4 MB). Packs with a newer version in the
-manifest are updated under the same rule. The map home and trips trigger it, only while the
+manifest are updated under the same rule. A route's states that couldn't be downloaded when the
+trip started (no Wi-Fi) are remembered for the session and fetched at the next check on Wi-Fi. The map home and trips trigger it, only while the
 speed limit sign is on. A state tapped in Settings downloads on any connection.
 
 **Settings → Offline speed limits** lists the states on the phone with their size and a Delete
@@ -177,4 +183,6 @@ the manifest carries the licence and attribution.
 - `expo-network` reporting Wi-Fi vs cellular, including on a VPN;
 - lookup and first-decode timing on Hermes (the Node numbers above);
 - `File.move(..., { overwrite: true })` replacing a pack in place on both platforms;
-- how often the strict lookup leaves residential streets to the live lookup in real driving.
+- how often the strict lookup leaves residential streets to the live lookup in real driving;
+- known gap: an untagged road within 20 m of, and parallel to, a tagged one (a frontage road
+  beside a freeway) can still show the tagged road's limit.

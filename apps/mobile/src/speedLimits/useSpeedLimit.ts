@@ -40,6 +40,7 @@ export function useSpeedLimit(
     return createSpeedLimitFeed({
       live,
       now: Date.now,
+      onChange: changed,
       lookup: (f) => {
         const packs = packsAt(f.lat, f.lon);
         const hit = packLimitAt(packs, f);

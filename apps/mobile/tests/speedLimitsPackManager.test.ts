@@ -7,7 +7,9 @@ import { roadClassCode } from '../../../tools/speed-limits/src/format';
 import {
   AUTO_CHECK_INTERVAL_MS,
   createPackManager,
+  FAILED_RETRY_MS,
   MANIFEST_MAX_AGE_MS,
+  MANIFEST_RETRY_MS,
   MAX_OPEN_PACKS,
   type Connection,
   type PackFileSystem,
@@ -82,7 +84,9 @@ function manifestOf(states: State[], version = '2026-12-03') {
   };
 }
 
-function setup(opts: { manifest?: unknown | 'none'; connection?: Connection } = {}) {
+function setup(
+  opts: { manifest?: unknown | 'none'; connection?: Connection; ready?: Promise<void> } = {},
+) {
   let now = 1_000_000_000_000;
   const files = new Map<string, Uint8Array>();
   /** What the relay serves, by URL. */
@@ -92,7 +96,11 @@ function setup(opts: { manifest?: unknown | 'none'; connection?: Connection } = 
   let connection: Connection = opts.connection ?? 'unmetered';
   const settings = { auto: true, wifiOnly: true };
   const downloads: Array<{ url: string; headers: Record<string, string> }> = [];
-  const fetchManifest = jest.fn(async (_url: string, _h: Record<string, string>) => manifest);
+  let manifestError: Error | null = null;
+  const fetchManifest = jest.fn(async (_url: string, _h: Record<string, string>) => {
+    if (manifestError) throw manifestError;
+    return manifest;
+  });
 
   const fs: PackFileSystem = {
     async download(url, headers, name) {
@@ -140,6 +148,7 @@ function setup(opts: { manifest?: unknown | 'none'; connection?: Connection } = 
     connection: async () => connection,
     settings: () => settings,
     store,
+    ready: () => opts.ready ?? Promise.resolve(),
     now: () => now,
   });
   return {
@@ -153,6 +162,7 @@ function setup(opts: { manifest?: unknown | 'none'; connection?: Connection } = 
     tick: (ms: number) => (now += ms),
     setConnection: (c: Connection) => (connection = c),
     setManifest: (m: unknown) => (manifest = m),
+    failManifest: (e: Error | null) => (manifestError = e),
   };
 }
 
@@ -331,5 +341,97 @@ describe('pack manager', () => {
     s.manager.packsAt(30.27, -97.74);
     await flush();
     expect(s.manager.packsAt(30.27, -97.74)).toEqual([]);
+  });
+
+  it('asks for the manifest again within minutes after a failed request, not a day', async () => {
+    const s = setup();
+    s.failManifest(new TypeError('Network request failed'));
+    await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    expect(s.downloads).toEqual([]);
+    s.failManifest(null);
+    s.tick(MANIFEST_RETRY_MS - 1000);
+    expect(await s.manager.refreshManifest()).toBeNull();
+    expect(s.fetchManifest).toHaveBeenCalledTimes(1);
+    s.tick(AUTO_CHECK_INTERVAL_MS);
+    await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    expect(s.fetchManifest).toHaveBeenCalledTimes(2);
+    expect(s.downloads).toHaveLength(1);
+  });
+
+  it('leaves a failing pack alone for hours in auto mode, but a tap still tries', async () => {
+    const s = setup();
+    s.served.delete(`${RELAY}/v1/packs/texas.srsl`);
+    await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    expect(s.downloads).toHaveLength(1);
+    for (let i = 0; i < 5; i++) {
+      s.tick(AUTO_CHECK_INTERVAL_MS);
+      await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    }
+    expect(s.downloads).toHaveLength(1);
+    expect(await s.manager.install('texas', { user: true })).toBe('failed');
+    expect(s.downloads).toHaveLength(2);
+    s.served.set(`${RELAY}/v1/packs/texas.srsl`, TX.bytes);
+    s.tick(FAILED_RETRY_MS);
+    await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    expect(s.store.getState().installed.texas).toBeDefined();
+  });
+
+  it('reads the manifest again when a pack was republished since it was read', async () => {
+    const s = setup();
+    expect(await s.manager.refreshManifest(true)).not.toBeNull();
+    // The monthly publish replaces the pack and the manifest; this phone still has the old list.
+    const TX2 = { ...TX, bytes: packOf(-97.74, 30.27, 70) };
+    s.served.set(`${RELAY}/v1/packs/texas.srsl`, TX2.bytes);
+    s.setManifest(manifestOf([DE, PA, TX2], '2027-01-03'));
+    expect(await s.manager.install('texas')).toBe('installed');
+    expect(s.store.getState().installed.texas).toMatchObject({
+      version: '2027-01-03',
+      sha256: sha(TX2.bytes),
+    });
+    expect(s.files.get('texas.srsl')).toEqual(TX2.bytes);
+  });
+
+  it('waits for the stored list of packs before deciding what to download', async () => {
+    let release!: () => void;
+    const ready = new Promise<void>((r) => (release = r));
+    const s = setup({ ready });
+    const pending = s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    await flush();
+    expect(s.fetchManifest).not.toHaveBeenCalled();
+    // Hydration brings back Texas, already on the phone.
+    s.files.set('texas.srsl', TX.bytes);
+    s.store.setState({
+      installed: {
+        texas: {
+          id: 'texas',
+          code: 'TX',
+          name: 'Texas',
+          version: '2026-12-03',
+          sha256: sha(TX.bytes),
+          bytes: TX.bytes.length,
+          bbox: TX.bbox,
+        },
+      },
+    });
+    release();
+    await pending;
+    expect(s.downloads).toEqual([]);
+  });
+
+  it('remembers the states a route needed until Wi-Fi, then downloads them', async () => {
+    const s = setup({ connection: 'metered' });
+    await s.manager.noteRoute([
+      { lat: 39.16, lon: -75.52 },
+      { lat: 40.0, lon: -75.16 },
+    ]);
+    expect(s.downloads).toEqual([]);
+    s.setConnection('unmetered');
+    // Home in Texas on Wi-Fi: Texas, and the route's states it couldn't get before.
+    await s.manager.noteLocation({ lat: 30.27, lon: -97.74 });
+    expect(Object.keys(s.store.getState().installed).sort()).toEqual([
+      'delaware',
+      'pennsylvania',
+      'texas',
+    ]);
   });
 });

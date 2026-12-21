@@ -90,6 +90,14 @@ describe('useSpeedLimit', () => {
     jest.useRealTimers();
   });
 
+  it('shows the pack limit on the confirming fix itself, with no later render needed', async () => {
+    const request = jest.fn<Request>(answer55);
+    const pack = roadPack();
+    const { result } = await drive(request, () => [pack], 2);
+    expect(result.current).toEqual({ value: 65, unit: 'mph', source: 'pack' });
+    jest.useRealTimers();
+  });
+
   it('falls back to the live lookup with no pack, and clears when not wanted', async () => {
     const request = jest.fn<Request>(answer55);
     const { result, rerender, path } = await drive(request, () => [], 8);

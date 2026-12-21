@@ -23,6 +23,10 @@ import type { InstalledPack, PackStoreState } from './packStore';
  */
 
 export const MANIFEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** After a failed manifest request (offline, a timeout), ask again after this long. */
+export const MANIFEST_RETRY_MS = 10 * 60 * 1000;
+/** Auto mode leaves a pack whose download failed alone for this long. */
+export const FAILED_RETRY_MS = 6 * 60 * 60 * 1000;
 /** Download a neighbouring state's pack within this distance of its bbox. */
 export const BORDER_MARGIN_M = 30_000;
 /** Auto mode looks again after this long, or sooner after moving this far. */
@@ -57,6 +61,8 @@ export interface PackManagerDeps {
     getState(): PackStoreState;
     setState(partial: Partial<PackStoreState>): void;
   };
+  /** Resolves once the stored list of installed packs has been read. */
+  ready(): Promise<void>;
   now(): number;
 }
 
@@ -101,7 +107,13 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
   const broken = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
   let manifestRequest: Promise<PackManifest | null> | null = null;
+  /** No manifest request before this (after a failed one). */
+  let manifestRetryAt = Number.NEGATIVE_INFINITY;
   let lastAuto: { at: number; point: LatLng } | null = null;
+  /** When auto mode last failed to download a pack, by state. */
+  const failedAt = new Map<string, number>();
+  /** States a route needed that weren't downloaded yet (no Wi-Fi then): tried again later. */
+  const routeStates = new Set<string>();
 
   const headers = (): Record<string, string> => ({ 'X-Sightroute-Client': deps.relay().token });
 
@@ -120,8 +132,12 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
   }
 
   async function refreshManifest(force = false): Promise<PackManifest | null> {
+    await deps.ready();
     const state = store.getState();
-    if (!force && deps.now() - state.manifestCheckedAt < MANIFEST_MAX_AGE_MS) return state.manifest;
+    const now = deps.now();
+    if (!force && (now - state.manifestCheckedAt < MANIFEST_MAX_AGE_MS || now < manifestRetryAt)) {
+      return state.manifest;
+    }
     const { url } = deps.relay();
     if (!url) return state.manifest;
     manifestRequest ??= (async () => {
@@ -136,8 +152,9 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
         store.setState({ manifest, manifestCheckedAt: deps.now(), unavailable: false });
         return manifest;
       } catch {
-        // Try again tomorrow; keep using what is on the phone.
-        store.setState({ manifestCheckedAt: deps.now(), unavailable: true });
+        // Offline or a timeout: try again in a few minutes; keep using what is on the phone.
+        manifestRetryAt = deps.now() + MANIFEST_RETRY_MS;
+        store.setState({ unavailable: true });
         return store.getState().manifest;
       } finally {
         manifestRequest = null;
@@ -167,10 +184,19 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     return false;
   }
 
-  async function doInstall(entry: PackEntry): Promise<InstallResult> {
+  async function doInstall(first: PackEntry): Promise<InstallResult> {
+    let entry = first;
     setJob(entry.id, 'downloading');
     try {
-      if (!(await downloadVerified(entry))) throw new Error('Pack does not match its manifest');
+      if (!(await downloadVerified(entry))) {
+        // The pack may have been republished since this manifest was read (monthly): read the
+        // manifest again and, if this state changed, try once more.
+        const fresh = (await refreshManifest(true))?.states.find((s) => s.id === entry.id);
+        if (!fresh || fresh.sha256 === entry.sha256 || !(await downloadVerified(fresh))) {
+          throw new Error('Pack does not match its manifest');
+        }
+        entry = fresh;
+      }
       const temp = tempOf(entry.id);
       // Opening reads the header: a file this app can't read never replaces a working one.
       openPack(await fs.read(temp));
@@ -180,10 +206,13 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
       store.setState({ installed: { ...store.getState().installed, [id]: installed } });
       open.delete(id);
       broken.delete(id);
+      failedAt.delete(id);
+      routeStates.delete(id);
       setFailed(id, false);
       return 'installed';
     } catch {
       fs.remove(tempOf(entry.id));
+      failedAt.set(entry.id, deps.now());
       setFailed(entry.id, true);
       return 'failed';
     } finally {
@@ -203,6 +232,7 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     setJob(id, 'queued');
     const run = queue
       .then(async (): Promise<InstallResult> => {
+        await deps.ready();
         const manifest = await refreshManifest(user && !store.getState().manifest);
         const entry = manifest?.states.find((s) => s.id === id);
         if (!entry) return 'skipped';
@@ -217,16 +247,23 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     return run;
   }
 
-  /** Auto mode: these states, plus updates of every pack on the phone. */
+  /**
+   * Auto mode: these states, states a route needed earlier, and updates of every pack on the
+   * phone; not a state whose download failed in the last {@link FAILED_RETRY_MS}.
+   */
   async function autoInstall(wanted: PackEntry[]): Promise<void> {
     const manifest = store.getState().manifest;
+    const pendingRoute = (manifest?.states ?? []).filter((s) => routeStates.has(s.id));
     const installed = store.getState().installed;
     const outdated = (manifest?.states ?? []).filter(
       (s) => installed[s.id] !== undefined && installed[s.id]!.sha256 !== s.sha256,
     );
-    const ids = [...new Set([...wanted, ...outdated].map((s) => s.id))];
+    const ids = [...new Set([...wanted, ...pendingRoute, ...outdated].map((s) => s.id))];
+    const now = deps.now();
     const todo = ids.filter((id) => {
       const entry = manifest?.states.find((s) => s.id === id);
+      const failed = failedAt.get(id);
+      if (failed !== undefined && now - failed < FAILED_RETRY_MS) return false;
       return entry !== undefined && !isCurrent(entry);
     });
     if (todo.length === 0 || !(await mayDownload(false))) return;
@@ -258,6 +295,7 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     refreshManifest,
     install,
     remove(id) {
+      routeStates.delete(id);
       open.delete(id);
       broken.delete(id);
       fs.remove(fileOf(id));
@@ -269,6 +307,7 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     },
     async noteLocation(point) {
       if (!deps.settings().auto) return;
+      await deps.ready();
       const now = deps.now();
       if (
         lastAuto &&
@@ -286,7 +325,10 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
       if (!deps.settings().auto || shape.length === 0) return;
       const manifest = await refreshManifest();
       if (!manifest) return;
-      await autoInstall(statesAlong(manifest.states, shape, BORDER_MARGIN_M));
+      const along = statesAlong(manifest.states, shape, BORDER_MARGIN_M);
+      // Remembered until downloaded, so a route planned on cellular gets its states on Wi-Fi.
+      for (const s of along) if (!isCurrent(s)) routeStates.add(s.id);
+      await autoInstall(along);
     },
     packsAt(lat, lon) {
       const found: Pack[] = [];
