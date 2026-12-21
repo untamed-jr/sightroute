@@ -188,6 +188,18 @@ describe('searchPlaces with business search', () => {
     forgetBusinessSearch(client);
   });
 
+  it('keeps the old name lookup when business search finds no business at all', async () => {
+    const { client, placesByName } = fakeClient([STREET], () => []);
+    await searchPlaces('rosas tacos', { full: true, near: NEAR, client });
+    expect(placesByName).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks the fallback when the caller turns it off (CarPlay)', async () => {
+    const { client, businesses } = fakeClient([STREET]);
+    await searchPlaces('wawa', { full: true, near: NEAR, client, fallback: false });
+    expect(businesses.mock.calls.map((c) => c[2])).toEqual([{ fallback: false }]);
+  });
+
   it('still shows address results when business search fails', async () => {
     const { client, businesses } = fakeClient([STREET]);
     businesses.mockRejectedValue(new RelayUnavailableError(undefined, 502));

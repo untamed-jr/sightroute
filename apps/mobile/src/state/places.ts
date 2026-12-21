@@ -21,6 +21,17 @@ export interface PlacesState extends PlacesData {
   clearAll: () => void;
 }
 
+/**
+ * What is kept of a place the user saves or picks. A TomTom result keeps only its name, label and
+ * point, under an id of our own: TomTom's terms are expected not to allow storing its results
+ * beyond what the user chose to save (docs/business-search.md).
+ */
+export function toSaved(place: Place): Place {
+  if (place.source !== 'tomtom') return place;
+  const { name, label, lat, lon } = place;
+  return { id: `saved:${lat.toFixed(5)},${lon.toFixed(5)}`, name, label, lat, lon };
+}
+
 function isPlace(value: unknown): value is Place {
   if (typeof value !== 'object' || value === null) return false;
   const p = value as Record<string, unknown>;
@@ -56,12 +67,14 @@ export const usePlaces = create<PlacesState>()(
       recents: [],
       home: undefined,
       work: undefined,
-      addRecent: (place) =>
+      addRecent: (picked) => {
+        const place = toSaved(picked);
         setState((state) => ({
           recents: [place, ...state.recents.filter((p) => p.id !== place.id)].slice(0, MAX_RECENTS),
-        })),
-      setHome: (place) => setState({ home: place }),
-      setWork: (place) => setState({ work: place }),
+        }));
+      },
+      setHome: (place) => setState({ home: place && toSaved(place) }),
+      setWork: (place) => setState({ work: place && toSaved(place) }),
       clearAll: () => setState({ recents: [], home: undefined, work: undefined }),
     }),
     {

@@ -35,11 +35,11 @@ The US is cut into 0.5° cells (about 55 by 45 km). Each cell is one R2 object (
 
 Measured on a random sample of the 2026-12-16.0 release (187,696 US places, 168,958 kept) and on everything within the New York City cells (1.09 million rows, 884,429 kept):
 
-| Store                       | Size for the sample                                               | Loading the whole US every month                                                                                                                                    | Fits the free plan?                                                                                                                      |
-| --------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **R2, one object per cell** | 40.6 MB (about 240 bytes a place); NYC 171 MB, largest cell 91 MB | About 3,000 to 5,000 uploads (Class A operations; free: 1 million a month)                                                                                          | **Yes.** Estimated 5 to 6 GB for the US (free: 10 GB-month). The workflow measures the real size.                                        |
-| D1 (SQLite + FTS5)          | 50.5 MB for the same sample (25% more)                            | At least 2 row writes per place, about 45 million a month. Free: 100,000 a day, so impossible; paid: 50 million a month included, so nearly all of it, every month. | **No.** About 7 GB for the US: 14 or more 500 MB databases on Free, which allows 10 and 5 GB in all. On Paid it fits one 10 GB database. |
-| Workers KV                  | not built                                                         | One write per cell, but free allows 1,000 writes a day, and dense cells (91 MB) exceed KV's 25 MB value limit; no ranged reads, so every search reads whole values. | **No.**                                                                                                                                  |
+| Store                       | Size for the sample                                               | Loading the whole US every month                                                                                                                                    | Fits the free plan?                                                                                                                                          |
+| --------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **R2, one object per cell** | 40.6 MB (about 240 bytes a place); NYC 171 MB, largest cell 91 MB | About 3,000 to 5,000 uploads (Class A operations; free: 1 million a month)                                                                                          | **Yes.** Estimated 5 GB for the US (about 20 million places at 240 bytes) (free: 10 GB-month). The workflow measures the real size.                          |
+| D1 (SQLite + FTS5)          | 50.5 MB for the same sample (25% more)                            | At least 2 row writes per place, about 40 million a month. Free: 100,000 a day, so impossible; paid: 50 million a month included, so nearly all of it, every month. | **No.** About 6 GB for the US (300 bytes a place): 12 or more 500 MB databases on Free, which allows 10 and 5 GB in all. On Paid it fits one 10 GB database. |
+| Workers KV                  | not built                                                         | One write per cell, but free allows 1,000 writes a day, and dense cells (91 MB) exceed KV's 25 MB value limit; no ranged reads, so every search reads whole values. | **No.**                                                                                                                                                      |
 
 Reads: a cold search makes about 10 R2 reads (Class B; free: 10 million a month), a warm one 3 to 4, since each Worker isolate keeps up to 24 MB of recently read headers and blocks. That covers about 1 to 3 million business searches a month for free; past that, $0.36 per million reads. Storage past 10 GB costs $0.015 per GB-month ($0.0185 from January 2027).
 
@@ -54,7 +54,7 @@ Measured with Node on the NYC index (the densest US area), 300 real names, not o
 | While typing ("joes pi"), warm | 2.2 ms  | 22 ms   | 51 ms   | 3.2      | 275 / 274        |
 | First word only, warm          | 2.3 ms  | 19 ms   | 44 ms   | 3.0      | 255 / 242        |
 
-The Workers Free plan allows 10 ms of CPU per request. Most searches fit, but short partial words in the densest cities do not. **Expect to need Workers Paid ($5 a month, 30 s of CPU per request)** once real traffic arrives, unless Cloudflare's runtime turns out faster than Node here (its decompression is native). Check CPU time in the Workers dashboard's metrics (they need no logs) after launch.
+The Workers Free plan allows 10 ms of CPU per request, and 100,000 requests a day for the whole relay; each search while typing now makes two (suggestions and businesses). Most searches fit, but short partial words in the densest cities do not. **Expect to need Workers Paid ($5 a month, 30 s of CPU per request)** once real traffic arrives, unless Cloudflare's runtime turns out faster than Node here (its decompression is native). Check CPU time in the Workers dashboard's metrics (they need no logs) after launch.
 
 ## Monthly refresh
 
@@ -69,7 +69,7 @@ Cells that disappear between releases (none expected) would stay with old data; 
 
 | Item                                   | Free plan                                       | If it grows                         |
 | -------------------------------------- | ----------------------------------------------- | ----------------------------------- |
-| R2 storage (about 5 to 6 GB)           | Free up to 10 GB-month                          | $0.015 per GB-month                 |
+| R2 storage (about 5 GB)                | Free up to 10 GB-month                          | $0.015 per GB-month                 |
 | R2 uploads (monthly refresh)           | About 5,000 of 1 million free a month           |                                     |
 | R2 reads (3 to 10 per search)          | 10 million free a month                         | $0.36 per million                   |
 | Worker CPU                             | 10 ms per request: too little for some searches | Workers Paid, $5 a month            |
@@ -90,7 +90,8 @@ The relay limits TomTom to 2,000 requests a UTC day and 5 a second per Worker is
 ## Not verified
 
 - The workflow's pull of the whole US from Overture's bucket, and its time (it should take 30 to 60 minutes; the first push runs it).
-- The US totals: place count, size (estimated 5 to 6 GB) and the full list of datasets and licences.
+- The US totals: place count (estimated 20 million), size (estimated 5 GB) and the full list of datasets and licences.
 - TomTom's terms, free tier, URL, answer format and error codes.
-- CPU time on Cloudflare's runtime, as opposed to Node.
+- Real R2 and Cloudflare's edge. Tests use Node and a fake bucket; a local `wrangler dev` (workerd with Wrangler's local R2, the NYC cells) answered correctly in 12 to 40 ms per search, but real R2's range and `onlyIf` behaviour, and CPU time on Cloudflare's machines, are not measured.
+- One-word spellings of two-word names ("wholefoods") find nothing in the index; the TomTom fallback, when on, is what catches them.
 - That the Cache API's absence on `workers.dev` doesn't matter here: business search does not use it.

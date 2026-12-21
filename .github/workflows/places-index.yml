@@ -44,13 +44,21 @@ concurrency:
 
 jobs:
   build:
-    name: Build and measure the index
+    name: Build and measure (${{ matrix.scope }})
     runs-on: ubuntu-latest
-    # The whole US is expected to take 30 to 60 minutes; the rest is slack so a slow pull still
-    # gets a summary.
+    strategy:
+      fail-fast: false
+      matrix:
+        # On push: the four sample states and the whole US side by side, so a US build that runs out
+        # of time still leaves the sample's numbers. By hand: one build of the states given (empty
+        # for the whole US), the only one that may deploy.
+        scope: ${{ fromJSON(github.event_name == 'push' && '["sample","us"]' || '["input"]') }}
+    # Whole US, estimated: the build ran at about 27,000 rows a second locally (1.09 million in
+    # 40 s), so about 17 minutes for about 27 million rows, plus the DuckDB pull (not measured).
+    # The rest is slack; a job that times out writes no summary.
     timeout-minutes: 120
     env:
-      STATES: ${{ inputs.states || '' }}
+      STATES: ${{ matrix.scope == 'sample' && 'DE NY TX CA' || matrix.scope == 'input' && inputs.states || '' }}
       RELEASE: ${{ inputs.release || '' }}
       BUCKET: sightroute-places
       PREFIX: v1/
@@ -125,14 +133,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: places-index-report
+          name: places-index-report-${{ matrix.scope }}
           path: |
             ${{ runner.temp }}/places/*.json
             ${{ runner.temp }}/places/*.md
             ${{ runner.temp }}/places/*.html
           retention-days: 7
       - name: Upload cells to R2
-        if: ${{ inputs.deploy == true }}
+        if: ${{ matrix.scope == 'input' && inputs.deploy == true }}
         working-directory: workers/relay
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

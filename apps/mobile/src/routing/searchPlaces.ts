@@ -17,6 +17,11 @@ export interface SearchPlacesOptions {
   full?: boolean;
   /** Bias toward this point (rounded to 0.01° by the client before it is sent). */
   near?: LatLng;
+  /**
+   * Whether a full search may let the relay ask its business-search fallback (TomTom). Default
+   * true. CarPlay turns it off: it has no room for the credit TomTom results need.
+   */
+  fallback?: boolean;
   /** Defaults to the app's relay client. */
   client?: SearchClient;
   signal?: AbortSignal;
@@ -55,7 +60,13 @@ export function searchPlaces(text: string, options: SearchPlacesOptions = {}): P
     findBusinesses(query, near, { client, signal }),
   ]).then(([found, businesses]) => {
     const merged = businesses ? mergeBusinessResults(query, businesses, found) : found;
-    return full ? withBusinessFallback(query, merged, { near, client, signal }) : merged;
+    if (!full) return merged;
+    return withBusinessFallback(query, merged, {
+      near,
+      client,
+      signal,
+      fallback: options.fallback !== false,
+    });
   });
 }
 

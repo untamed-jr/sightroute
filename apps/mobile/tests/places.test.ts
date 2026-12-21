@@ -33,6 +33,38 @@ describe('places store', () => {
     expect(recents[0]?.label).toBe('Updated label');
   });
 
+  it('keeps only the name, label and point of a TomTom place, and all of an Overture one', () => {
+    const tomtom: Place = {
+      ...place(1),
+      id: 'tomtom:abc',
+      category: 'restaurant',
+      address: '5 Market St',
+      source: 'tomtom',
+    };
+    const overture: Place = {
+      ...place(2),
+      id: 'overture:x',
+      address: '1 Main St',
+      source: 'overture',
+    };
+    const { addRecent, setHome, setWork } = usePlaces.getState();
+    addRecent(tomtom);
+    addRecent(overture);
+    setHome(tomtom);
+    setWork(overture);
+    const saved = {
+      id: 'saved:40.01000,-105.00000',
+      name: 'Place 1',
+      label: 'Place 1, Town',
+      lat: 40.01,
+      lon: -105,
+    };
+    const state = usePlaces.getState();
+    expect(state.recents).toEqual([overture, saved]);
+    expect(state.home).toEqual(saved);
+    expect(state.work).toEqual(overture);
+  });
+
   it('addRecent caps recents at 20', () => {
     const { addRecent } = usePlaces.getState();
     for (let i = 1; i <= 25; i++) addRecent(place(i));

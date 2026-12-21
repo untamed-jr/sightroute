@@ -433,7 +433,13 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     let failed = false;
     try {
       const near = await deps.getSearchBias();
-      places = await deps.searchPlaces(lastQuery, { full: true, near, signal: abort.signal });
+      // No business-search fallback: CarPlay has no room for the credit TomTom results need.
+      places = await deps.searchPlaces(lastQuery, {
+        full: true,
+        near,
+        signal: abort.signal,
+        fallback: false,
+      });
     } catch {
       failed = true;
     }

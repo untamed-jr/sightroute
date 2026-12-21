@@ -145,20 +145,29 @@ export async function findBusinesses(
 
 /**
  * The follow-up once typing pauses, or for a full search: when the results hold fewer than
- * {@link FALLBACK_BELOW} businesses, asks again allowing the fallback and merges what comes back.
- * With a relay that has no business search, the old place-name lookup instead.
+ * {@link FALLBACK_BELOW} businesses, asks again allowing the fallback (unless `fallback` is false)
+ * and merges what comes back. If there is still no business at all, or the relay has no business
+ * search, the place-name lookup runs as before (`withNameMatches`).
  */
 export async function withBusinessFallback(
   query: string,
   found: Place[],
-  { near, client, signal }: { near?: LatLng; client: BusinessClient; signal?: AbortSignal },
+  {
+    near,
+    client,
+    signal,
+    fallback = true,
+  }: { near?: LatLng; client: BusinessClient; signal?: AbortSignal; fallback?: boolean },
 ): Promise<Place[]> {
+  let results = found;
   if (client.businesses && !unsupported.has(client) && validPoint(near)) {
-    if (found.filter(isBusinessResult).length >= FALLBACK_BELOW) return found;
+    if (results.filter(isBusinessResult).length >= FALLBACK_BELOW) return results;
     // A street address that already found something doesn't need a business fallback.
-    if (looksLikeAddress(query) && found.length > 0) return found;
-    const more = await findBusinesses(query, near, { client, fallback: true, signal });
-    if (more !== null) return more.length > 0 ? mergeBusinessResults(query, more, found) : found;
+    if (looksLikeAddress(query) && results.length > 0) return results;
+    if (fallback) {
+      const more = await findBusinesses(query, near, { client, fallback: true, signal });
+      if (more !== null && more.length > 0) results = mergeBusinessResults(query, more, results);
+    }
   }
-  return withNameMatches(query, found, { near, client, signal });
+  return withNameMatches(query, results, { near, client, signal });
 }
