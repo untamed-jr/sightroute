@@ -151,7 +151,7 @@ export const appEs: Shape<typeof en> = {
     // The credit line OpenStreetMap asks for, as written: kept in English.
     osmAttribution: '© OpenStreetMap contributors',
     osmBody:
-      'Las ubicaciones de las cámaras y los datos del mapa vienen de OpenStreetMap y están disponibles bajo la Open Database License (ODbL).',
+      'Las ubicaciones de las cámaras, los límites de velocidad sin conexión y los datos del mapa vienen de OpenStreetMap y están disponibles bajo la Open Database License (ODbL).',
     osmCopyright: 'Derechos de autor y licencia de OpenStreetMap',
     tiles: 'Mapas de OpenFreeMap',
     routing: 'Rutas y búsqueda: con tecnología de Geoapify, usando datos de OpenStreetMap',

@@ -114,7 +114,21 @@
             entre ellas, sin la hora del día. Solo en movimiento a más de unas 10 mph, como mucho
             cada 20 segundos y casi siempre solo después de girar o de recorrer un tramo. Nunca
             desde la pantalla del mapa. Van al relé y a Geoapify, que las ubica en una calle y
-            devuelve su límite.
+            devuelve su límite. Esto solo pasa donde los límites sin conexión de tu teléfono no
+            tienen la calle: primero se leen ahí, sin enviar nada.
+          </li>
+          <li>
+            <strong>Límites de velocidad sin conexión:</strong> con la señal de límite de velocidad
+            activada, tu teléfono pide la lista de estados (como mucho una vez al día) y los límites
+            de un estado por su nombre (por ejemplo, Texas): datos públicos de OpenStreetMap,
+            iguales para todos. No se envía tu posición ni tu ruta; el teléfono decide qué estado
+            necesita. Se descargan solos para el estado en el que estás, uno a menos de unos 30 km o
+            los que cruza tu ruta (solo con Wi-Fi, salvo que permitas datos móviles; se puede
+            desactivar en Ajustes → Conducción → Límites de velocidad sin conexión), con cada
+            actualización mensual o cuando descargas un estado ahí. Van a nuestro relé, que lee el
+            archivo de nuestro almacenamiento en Cloudflare: sabe qué estado se pidió y, como
+            cualquier servidor, tu dirección IP, que solo guarda en memoria como hash para su límite
+            de peticiones. No se guarda nada sobre ti.
           </li>
           <li>
             <strong>Mapa:</strong> las imágenes del mapa (mosaicos) las pide tu teléfono

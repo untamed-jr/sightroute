@@ -77,7 +77,10 @@ your app")
   road's limit. That is already covered by **Precise location** above (collected, not shared,
   optional, App functionality, not ephemeral since Geoapify may keep it up to 24 hours), so no
   answer changes. Business-name search (sent only when a search found no business) is the same
-  search text and rounded location, covered by the two types above.
+  search text and rounded location, covered by the two types above. Offline speed-limit packs
+  (flow 8 in `docs/privacy-data-flows.md`) send no location: only which state's pack to download,
+  to our own relay, which keeps nothing; the speed-limit lookup in them runs on the phone. No
+  answer changes.
 - **Favorites, recent searches, settings:** stored only on the device. Stops added to a trip are
   kept in memory only, never saved, and are sent only as route points (covered by Precise
   location above).
@@ -90,7 +93,9 @@ your app")
   the app has no crash reporter, analytics or advertising ID, and never reads these.
 - **Permissions are not data collection.** The manifest declares fine and coarse location, the
   location foreground service and `POST_NOTIFICATIONS` (asked once, at trip start on Android 13+,
-  so the trip notification is visible). Background location, microphone, overlay and storage
+  so the trip notification is visible). `expo-network` adds the install-time (never asked)
+  `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE`, used only to tell Wi-Fi from cellular before an
+  automatic speed-limit pack download; nothing about the network is sent anywhere. Background location, microphone, overlay and storage
   permissions are blocked in `app.config.ts`, as is `RECEIVE_BOOT_COMPLETED`, which
   `expo-notifications` would add: the app schedules nothing for later. That library is not
   linked into the Android app at all, so it carries no Firebase Cloud Messaging code. The Lock Screen and Apple
