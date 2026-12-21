@@ -16,6 +16,7 @@ import {
   expandId,
   formatHeader,
   groupOf,
+  joinedLookupKeys,
   lookupKeys,
   normalizeName,
   parseDirectory,
@@ -109,6 +110,18 @@ describe('bucket keys', () => {
     expect(lookupKeys('jox', dir)).toEqual([]);
     expect(lookupKeys('jx', dir)).toEqual([]);
     expect(lookupKeys('w', new Set(['w_', 'wa']))).toEqual(['w_']);
+  });
+
+  it('finds the blocks of a first word written together with the next one', () => {
+    // "wholefoods" for "Whole Foods": where `whole` is split down to the word itself, the names
+    // with the word `whole` are in `whole_`, which the plain lookup does not reach.
+    const dir = new Set(['wh', 'whole_', 'wholes', 'st_', 'sta']);
+    expect(joinedLookupKeys('wholefoods', dir)).toEqual(['whole_']);
+    expect(joinedLookupKeys('stlouis', dir)).toEqual(['st_']);
+    // The rest must be long enough to be a word, and a whole-word key is only for a longer query.
+    expect(joinedLookupKeys('wholef', dir)).toEqual([]);
+    expect(joinedLookupKeys('whole', dir)).toEqual([]);
+    expect(joinedLookupKeys('pizza', dir)).toEqual([]);
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { en } from '../src/i18n/en';
 import { appEs } from '../src/i18n/es/app';
 import { accessibilityEs } from '../src/i18n/es/accessibility';
+import { businessCategoriesEs } from '../src/i18n/es/businessCategories';
 import { carplayEs } from '../src/i18n/es/carplay';
 import { drivingEs } from '../src/i18n/es/driving';
 import { liveActivityEs } from '../src/i18n/es/liveActivity';
@@ -14,6 +15,7 @@ import { routingEs } from '../src/i18n/es/routing';
 import { shortcutsEs } from '../src/i18n/es/shortcuts';
 import { widgetEs } from '../src/i18n/es/widgets';
 import { accessibilityEn } from '../src/i18n/accessibility';
+import { businessCategoriesEn } from '../src/i18n/businessCategories';
 import { carplayEn } from '../src/i18n/carplay';
 import { drivingEn } from '../src/i18n/driving';
 import { liveActivityEn } from '../src/i18n/liveActivity';
@@ -28,6 +30,7 @@ import { widgetEn } from '../src/i18n/widgets';
 const MODULES: Record<string, [unknown, unknown]> = {
   app: [en, appEs],
   accessibility: [accessibilityEn, accessibilityEs],
+  businessCategories: [businessCategoriesEn, businessCategoriesEs],
   carplay: [carplayEn, carplayEs],
   driving: [drivingEn, drivingEs],
   liveActivity: [liveActivityEn, liveActivityEs],
@@ -110,6 +113,14 @@ const SAME_ON_PURPOSE = new Set([
   'Español',
   'E',
   'S',
+  // Kinds of business with the same name in Spanish (businessCategories).
+  'Bar',
+  'Café',
+  'Hospital',
+  'Hotel',
+  'Motel',
+  'Pub',
+  'Sushi',
 ]);
 
 describe('nothing is left in English by accident', () => {

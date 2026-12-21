@@ -4,7 +4,9 @@
  * A query reads the cells within {@link SEARCH_RADIUS_M} of the (already rounded) point. For each:
  * the first {@link HEADER_READ_BYTES} (the group list, and for most cells the whole file), then
  * the directories of the query's two longest words' groups, then the block of whichever of them
- * holds fewer places. Small cells need the one read; a dense city cell three, each small. Nothing
+ * holds fewer places. Small cells need the one read; a dense city cell three, each small. A word
+ * that may be two words of a name written as one ("wholefoods") also reads its first word's own
+ * block when that word has one (`joinedLookupKeys`), so no index rebuild is needed for it. Nothing
  * leaves Cloudflare: the index is ours, so no third party sees the query.
  *
  * Headers and blocks are kept in this isolate's memory (a small LRU, nothing written anywhere),
@@ -18,7 +20,9 @@ import {
   decodeRecord,
   distanceMeters,
   groupOf,
+  joinedLookupKeys,
   lookupKeys,
+  MIN_JOINED_REST,
   parseDirectory,
   parseHeader,
   queryTokens,
@@ -230,22 +234,52 @@ async function readBlocks(
 // --- Matching and ranking -----------------------------------------------------------------------
 
 /**
- * How well a normalised name matches the query words (each must start a word of the name): 1 for
- * the whole name, 0.85 when the name starts with the query, 0.7 when its first word starts with
- * the first query word, 0.5 for words elsewhere in the name, 0 when some query word starts no
- * word of it. Stop words are left out on both sides.
+ * Whether `token` starts the name at word `i`: starts that word, or is that word and the ones
+ * after it written together ("wholefoods" at `whole` in "whole foods market"), at least as far as
+ * it goes.
+ */
+function startsAt(words: readonly string[], i: number, token: string): boolean {
+  let rest = token;
+  for (let j = i; j < words.length; j++) {
+    const word = words[j]!;
+    if (rest.length <= word.length) return word.startsWith(rest);
+    if (!rest.startsWith(word)) return false;
+    rest = rest.slice(word.length);
+  }
+  return false;
+}
+
+/**
+ * How well a normalised name matches the query words (each must start a word of the name, or be
+ * that word and the next ones written together): 1 for the whole name, 0.85 when the name starts
+ * with the query, 0.7 when its first word starts with the first query word, 0.5 for words elsewhere
+ * in the name, 0 when some query word starts no word of it. Stop words are left out on both sides.
+ * Written together, "wholefoods" is the whole of "Whole Foods".
  */
 export function textScore(tokens: readonly string[], norm: string): number {
-  const words = norm.split(' ').filter((w) => w && !STOP_WORDS.has(w));
-  const all = words.length > 0 ? words : norm.split(' ');
+  const raw = norm.split(' ').filter(Boolean);
+  const words = raw.filter((w) => !STOP_WORDS.has(w));
+  const all = words.length > 0 ? words : raw;
+  // Written together, a name keeps its stop words: "barnesandnoble", "chickfila".
+  const at = (i: number, t: string) => startsAt(all, i, t);
+  const atRaw = (i: number, t: string) => startsAt(raw, i, t);
   for (const t of tokens) {
-    if (!all.some((w) => w.startsWith(t))) return 0;
+    if (!all.some((w, i) => w.startsWith(t) || at(i, t)) && !raw.some((_, i) => atRaw(i, t))) {
+      return 0;
+    }
   }
   const name = all.join(' ');
   const query = tokens.join(' ');
   if (name === query) return 1;
-  if (name.startsWith(query)) return 0.85;
-  if (all[0]!.startsWith(tokens[0]!)) return 0.7;
+  const together = tokens.join('');
+  if (
+    (all.join('') === together && at(0, tokens[0]!)) ||
+    (raw.join('') === together && atRaw(0, tokens[0]!))
+  ) {
+    return 1;
+  }
+  if (name.startsWith(query) || at(0, together) || atRaw(0, together)) return 0.85;
+  if (at(0, tokens[0]!) || atRaw(0, tokens[0]!)) return 0.7;
   return 0.5;
 }
 
@@ -306,21 +340,63 @@ async function searchCell(
       heads.delete(fileKey);
       continue;
     }
-    let best: { dir: Directory; keys: string[]; count: number } | null = null;
+    let best: { dir: Directory; keys: string[]; joined: string[]; count: number } | null = null;
     for (let i = 0; i < weighed.length; i++) {
       const dir = dirs[i] as Directory | null;
       if (!dir) return [];
-      const keys = lookupKeys(weighed[i]!, new Set(dir.keys));
-      if (keys.length === 0) return [];
-      const count = keys.reduce((n, k) => n + dir.blocks.get(k)!.count, 0);
-      if (!best || count < best.count) best = { dir, keys, count };
+      const present = new Set(dir.keys);
+      const keys = lookupKeys(weighed[i]!, present);
+      // Only when the word finds no block of its own: it may be two words of a name written as one
+      // ("wholefoods"), whose first word has a block of its own (`whole_`). Read the most specific
+      // such block, and not one too big to read, so a word costs at most this one extra read.
+      const joined =
+        keys.length > 0
+          ? []
+          : joinedLookupKeys(weighed[i]!, present)
+              .slice(-1)
+              .filter((k) => dir.blocks.get(k)!.bytes <= MAX_SPAN_BYTES);
+      if (keys.length === 0 && joined.length === 0) return [];
+      const count = [...keys, ...joined].reduce((n, k) => n + dir.blocks.get(k)!.count, 0);
+      if (!best || count < best.count) best = { dir, keys, joined, count };
     }
     if (!best) return [];
-    const texts = await readBlocks(bucket, fileKey, cached, best.dir, spanOf(best.keys, best.dir));
+    const { dir } = best;
+    const texts = await readBlocks(
+      bucket,
+      fileKey,
+      cached,
+      dir,
+      best.keys.length > 0 ? spanOf(best.keys, dir) : best.joined,
+    );
     if (texts !== 'stale') return texts;
     heads.delete(fileKey);
   }
   return [];
+}
+
+/** Whether `token` appears in `norm` with its spaces left out, without building that string. */
+function joinedIncludes(norm: string, token: string): boolean {
+  // A joined match starts at a word that the token starts with in full, followed by a space.
+  const head = token.slice(0, 2);
+  let at = norm.indexOf(head);
+  while (at !== -1) {
+    if (at === 0 || norm[at - 1] === ' ') {
+      let i = at;
+      let j = 0;
+      while (j < token.length && i < norm.length) {
+        if (norm[i] === ' ') {
+          i++;
+          continue;
+        }
+        if (norm[i] !== token[j]) break;
+        i++;
+        j++;
+      }
+      if (j === token.length) return true;
+    }
+    at = norm.indexOf(head, at + 1);
+  }
+  return false;
 }
 
 interface Candidate {
@@ -345,9 +421,14 @@ function scoreLine(
   const t0 = line.indexOf('\t');
   if (t0 <= 0) return null;
   const norm = line.slice(0, t0);
-  // Cheap test first: every query word must start a word of the name.
+  // Cheap test first: every query word must start a word of the name, or, written together with
+  // the next word, at least appear in it.
   const spaced = ` ${norm}`;
-  for (const t of tokens) if (!spaced.includes(` ${t}`)) return null;
+  for (const t of tokens) {
+    if (!spaced.includes(` ${t}`) && !(t.length > MIN_JOINED_REST && joinedIncludes(norm, t))) {
+      return null;
+    }
+  }
   const text = textScore(tokens, norm);
   if (text === 0) return null;
   const t1 = line.indexOf('\t', t0 + 1);

@@ -45,16 +45,10 @@ import { usePlaces } from '../state/places';
 import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
+import { businessCategoryName } from '../i18n/businessCategories';
 import { useLanguage } from '../i18n/language';
 
 const t = routingStrings.search;
-
-/** "mexican_restaurant" → "Mexican restaurant": business search categories are data keys. */
-function categoryName(category: string | undefined): string | undefined {
-  if (!category) return undefined;
-  const words = category.replace(/[_.]+/g, ' ').trim();
-  return words ? words[0]!.toUpperCase() + words.slice(1) : undefined;
-}
 
 /** Widest the list gets on large screens, so rows stay easy to scan. */
 const MAX_CONTENT_WIDTH = 640;
@@ -231,7 +225,7 @@ export default function SearchScreen() {
     if (place.source !== undefined) {
       const distance = near ? formatDistance(haversineMeters(near, place), units) : undefined;
       const line = t.businessResultLabel(
-        categoryName(place.category),
+        businessCategoryName(place.category),
         distance,
         place.address ?? (place.label !== place.name ? place.label : undefined),
       );
