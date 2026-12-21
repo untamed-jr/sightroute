@@ -90,6 +90,7 @@ export default function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="settings" />
                 <Stack.Screen name="about" />
+                <Stack.Screen name="offline-speed-limits" />
                 <Stack.Screen name="search" />
                 <Stack.Screen name="route" />
                 <Stack.Screen name="navigate" />
