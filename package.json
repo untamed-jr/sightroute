@@ -1,6 +1,6 @@
 {
   "name": "sightroute",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Free, privacy-first navigation that shows license plate reader, speed and red-light cameras and plans Privacy routes around plate readers.",
   "license": "Apache-2.0",

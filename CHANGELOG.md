@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/untamed-jr/sightroute/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **relay:** interpolate the smoke test's I-5 trace and print 502 detail ([186a2d7](https://github.com/untamed-jr/sightroute/commit/186a2d7cf7bc3f9719c052641fc5c66ed193a978))
+* **relay:** say why /v1/speedlimit answered 502 ([b93d077](https://github.com/untamed-jr/sightroute/commit/b93d077b859ae33c4a083642e922a1d36449906c))
+
 ## [0.4.0](https://github.com/untamed-jr/sightroute/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 
