@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runManifest } from '../src/cli';
 import { PackBuilder } from '../src/encode';
 import { roadClassCode } from '../src/format';
-import { buildManifest, packBbox, PACK_MANIFEST_VERSION } from '../src/manifest';
+import {
+  buildManifest,
+  mergeManifest,
+  packBbox,
+  PACK_MANIFEST_VERSION,
+  type ManifestState,
+} from '../src/manifest';
 import { US_STATES, stateBySlug } from '../src/states';
 
 function packBytes(coords: [number, number][]): Uint8Array {
@@ -102,6 +108,74 @@ describe('manifest', () => {
   });
 });
 
+const OLD: ManifestState = {
+  id: 'new-york',
+  code: 'NY',
+  name: 'New York',
+  version: '2026-11-03',
+  format: 1,
+  bytes: 4000,
+  gzipBytes: 3200,
+  sha256: 'a'.repeat(64),
+  bbox: [-79.8, 40.45, -71.8, 45.05],
+};
+
+function previousManifest(states: unknown[], manifestVersion = PACK_MANIFEST_VERSION) {
+  return {
+    manifestVersion,
+    generatedAt: '2026-11-03T06:00:00.000Z',
+    license: 'ODbL-1.0',
+    attribution: '© OpenStreetMap contributors',
+    states,
+  };
+}
+
+describe('manifest of a partial run', () => {
+  const built = () =>
+    buildManifest([{ slug: 'delaware', raw: DE, gzip: gzipSync(DE) }], {
+      version: '2026-12-21',
+      generatedAt: '2026-12-21T03:00:00.000Z',
+    });
+
+  it('keeps the previous entry, unchanged, of a state not built in this run', () => {
+    const m = mergeManifest(built(), previousManifest([OLD]));
+    expect(m.states.map((s) => s.id)).toEqual(['delaware', 'new-york']);
+    expect(m.states[1]).toEqual(OLD);
+    expect(m.generatedAt).toBe('2026-12-21T03:00:00.000Z');
+  });
+
+  it('prefers this run’s pack over the previous entry', () => {
+    const oldDelaware = { ...OLD, id: 'delaware', code: 'DE', name: 'Delaware' };
+    const m = mergeManifest(built(), previousManifest([oldDelaware]));
+    expect(m.states).toHaveLength(1);
+    expect(m.states[0]?.version).toBe('2026-12-21');
+  });
+
+  it('drops previous entries that are malformed, duplicated or not a state', () => {
+    const m = mergeManifest(
+      built(),
+      previousManifest([
+        { ...OLD, id: 'atlantis' },
+        { ...OLD, sha256: 'not hex' },
+        { ...OLD, bbox: [1, 2, 3] },
+        null,
+        OLD,
+        { ...OLD, version: 'duplicate' },
+      ]),
+    );
+    expect(m.states.map((s) => `${s.id} ${s.version}`)).toEqual([
+      'delaware 2026-12-21',
+      'new-york 2026-11-03',
+    ]);
+  });
+
+  it('ignores a previous manifest of another version, or none', () => {
+    expect(mergeManifest(built(), previousManifest([OLD], 99)).states).toHaveLength(1);
+    expect(mergeManifest(built(), null).states).toHaveLength(1);
+    expect(mergeManifest(built(), 'garbage').states).toHaveLength(1);
+  });
+});
+
 describe('manifest command', () => {
   let dir: string;
   beforeEach(async () => {
@@ -122,5 +196,27 @@ describe('manifest command', () => {
     await expect(
       runManifest(['--dir', dir, '--version', 'v', '--require-all'], '/'),
     ).rejects.toThrow(/missing 50 states: alabama/);
+  });
+
+  it('with --previous, keeps the entries of states not built', async () => {
+    const prev = join(dir, 'previous.json');
+    await writeFile(prev, JSON.stringify(previousManifest([OLD])));
+    await runManifest(['--dir', dir, '--version', 'v', '--previous', prev], '/');
+    const m = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+    expect(m.states.map((s: { id: string }) => s.id)).toEqual(['delaware', 'new-york']);
+  });
+
+  it('with --previous, treats a missing file as no previous manifest', async () => {
+    await runManifest(['--dir', dir, '--version', 'v', '--previous', join(dir, 'nope.json')], '/');
+    const m = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+    expect(m.states.map((s: { id: string }) => s.id)).toEqual(['delaware']);
+  });
+
+  it('with --previous, fails on a file that is not JSON', async () => {
+    const prev = join(dir, 'previous.json');
+    await writeFile(prev, '<html>');
+    await expect(
+      runManifest(['--dir', dir, '--version', 'v', '--previous', prev], '/'),
+    ).rejects.toThrow();
   });
 });

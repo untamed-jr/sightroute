@@ -9,15 +9,16 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
 import { buildPack } from './build';
-import { ROAD_CLASSES } from './format';
-import { buildManifest, type BuiltPack } from './manifest';
+import { fetchState, nodeFetchDeps, OSMIUM_FILTER } from './fetch';
+import { buildManifest, mergeManifest, type BuiltPack } from './manifest';
 import { US_STATES } from './states';
 import { formatBytes, formatSummary, type StateReport } from './summary';
 
 export const USAGE = `Usage:
   npm run build -w tools/speed-limits -- build --state <name> --out <dir> (--pbf <file> | --input <file|->)
   npm run build -w tools/speed-limits -- summary --dir <dir> [--us-pbf-bytes <n>]
-  npm run build -w tools/speed-limits -- manifest --dir <dir> --version <YYYY-MM-DD> [--require-all]
+  npm run build -w tools/speed-limits -- manifest --dir <dir> --version <YYYY-MM-DD> [--require-all] [--previous <file>]
+  npm run build -w tools/speed-limits -- fetch --state <name> --out <file.osm.pbf> --cache <dir>
 
 build    Builds <dir>/<state>.srsl (raw), <state>.srsl.gz and <state>.stats.json.
          --pbf <file>        OSM extract; runs osmium tags-filter + export (osmium-tool must be installed)
@@ -28,11 +29,16 @@ summary  Prints a Markdown summary of every *.stats.json in <dir>, with a whole-
          when --us-pbf-bytes (size of us-latest.osm.pbf) is given.
 manifest Writes <dir>/manifest.json for every <state>.srsl (+ .srsl.gz) in <dir>: sizes, the raw
          SHA-256, bbox and format. --require-all fails unless all 50 states and DC are there.
+         --previous <file>   The manifest now in the bucket: states not built in <dir> keep
+                             their entry from it (a missing file counts as no previous manifest).
+fetch    Downloads the state's OSM extract to <file>: Geofabrik, then openstreetmap.fr's state
+         extract, then a padded-bbox cut of openstreetmap.fr's region (see src/sources.ts).
+         <dir> is kept for the whole run (region downloads, Geofabrik failure count). Prints
+         "<state><TAB><source>" on success.
 
 Relative paths resolve against the directory npm was run from.`;
 
-/** osmium tags-filter expression for the road classes we read. */
-export const OSMIUM_FILTER = `w/highway=${ROAD_CLASSES.join(',')}`;
+export { OSMIUM_FILTER };
 
 function waitFor(child: ReturnType<typeof spawn>, what: string): Promise<void> {
   return new Promise((res, rej) => {
@@ -168,6 +174,7 @@ export async function runManifest(args: string[], cwd: string): Promise<void> {
       dir: { type: 'string' },
       version: { type: 'string' },
       'require-all': { type: 'boolean' },
+      previous: { type: 'string' },
     },
   });
   if (!values.dir || !values.version) throw new Error(USAGE);
@@ -189,9 +196,41 @@ export async function runManifest(args: string[], cwd: string): Promise<void> {
       gzip: await readFile(join(dir, `${slug}.srsl.gz`)),
     })),
   );
-  const manifest = buildManifest(packs, { version: values.version });
+  let manifest = buildManifest(packs, { version: values.version });
+  if (values.previous) {
+    let previous: unknown = null;
+    try {
+      previous = JSON.parse(await readFile(resolve(cwd, values.previous), 'utf8'));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+    const built = manifest.states.length;
+    manifest = mergeManifest(manifest, previous);
+    const carried = manifest.states.length - built;
+    if (carried > 0) console.log(`manifest: ${carried} states kept from the previous manifest`);
+  }
   await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   console.log(`manifest: ${manifest.states.length} states`);
+}
+
+export async function runFetch(args: string[], cwd: string): Promise<string> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      state: { type: 'string' },
+      out: { type: 'string' },
+      cache: { type: 'string' },
+    },
+  });
+  if (!values.state || !values.out || !values.cache) throw new Error(USAGE);
+  const cache = resolve(cwd, values.cache);
+  await mkdir(cache, { recursive: true });
+  const result = await fetchState(
+    values.state,
+    { out: resolve(cwd, values.out), cache },
+    nodeFetchDeps,
+  );
+  return `${values.state}\t${result.description}\n`;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -201,6 +240,7 @@ export async function main(argv: string[]): Promise<number> {
     if (command === 'build') await runBuild(rest, cwd);
     else if (command === 'summary') process.stdout.write(await runSummary(rest, cwd));
     else if (command === 'manifest') await runManifest(rest, cwd);
+    else if (command === 'fetch') process.stdout.write(await runFetch(rest, cwd));
     else {
       console.log(USAGE);
       return command === '--help' || command === undefined ? 0 : 1;

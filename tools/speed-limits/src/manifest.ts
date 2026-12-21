@@ -77,6 +77,53 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+const byName = (a: ManifestState, b: ManifestState) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+function isManifestState(v: unknown): v is ManifestState {
+  if (typeof v !== 'object' || v === null) return false;
+  const s = v as Record<string, unknown>;
+  return (
+    typeof s.id === 'string' &&
+    stateBySlug(s.id) !== undefined &&
+    typeof s.code === 'string' &&
+    typeof s.name === 'string' &&
+    typeof s.version === 'string' &&
+    typeof s.format === 'number' &&
+    typeof s.bytes === 'number' &&
+    typeof s.gzipBytes === 'number' &&
+    typeof s.sha256 === 'string' &&
+    /^[0-9a-f]{64}$/.test(s.sha256) &&
+    Array.isArray(s.bbox) &&
+    s.bbox.length === 4 &&
+    s.bbox.every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
+/**
+ * The manifest of a partial run: every pack built in this run, plus, for each state that
+ * wasn't, its entry from the previous manifest (the one in the bucket), unchanged, so phones
+ * keep the pack that is still there. Entries of the previous manifest that are not well-formed
+ * or not a US state or DC are dropped, and so is a previous manifest of another version.
+ */
+export function mergeManifest(built: PackManifest, previous: unknown): PackManifest {
+  const prev =
+    typeof previous === 'object' &&
+    previous !== null &&
+    (previous as { manifestVersion?: unknown }).manifestVersion === PACK_MANIFEST_VERSION &&
+    Array.isArray((previous as { states?: unknown }).states)
+      ? ((previous as { states: unknown[] }).states.filter(isManifestState) as ManifestState[])
+      : [];
+  const have = new Set(built.states.map((s) => s.id));
+  const carried: ManifestState[] = [];
+  for (const s of prev) {
+    if (have.has(s.id)) continue;
+    have.add(s.id);
+    carried.push(s);
+  }
+  return { ...built, states: [...built.states, ...carried].sort(byName) };
+}
+
 export function buildManifest(
   packs: readonly BuiltPack[],
   opts: { version: string; generatedAt?: string },
@@ -106,7 +153,7 @@ export function buildManifest(
       bbox: packBbox(raw),
     };
   });
-  states.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  states.sort(byName);
   return {
     manifestVersion: PACK_MANIFEST_VERSION,
     generatedAt: opts.generatedAt ?? new Date().toISOString(),
