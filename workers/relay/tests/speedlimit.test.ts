@@ -11,7 +11,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePolyline } from '../../../packages/core/src/index';
-import { MAX_MATCH_DISTANCE_METERS, TRACE_EPOCH } from '../src/geoapify';
+import { resetFailoverState } from '../src/failover';
+import {
+  MAX_MATCH_DISTANCE_METERS,
+  TRACE_EPOCH,
+  geoapifyMapMatchToSpeedLimit,
+} from '../src/geoapify';
 import worker, { type Env } from '../src/index';
 import {
   MAX_SPEEDLIMIT_BODY_BYTES,
@@ -20,6 +25,7 @@ import {
   MIN_TRACE_POINTS,
 } from '../src/sanitize';
 import fixture from './fixtures/geoapify-mapmatching.json';
+import docsExample from './fixtures/geoapify-mapmatching-docs.json';
 
 const TOKEN = 'test-app-token';
 const KEY = 'secret-geoapify-key';
@@ -88,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  resetFailoverState();
 });
 
 describe('speed limit request', () => {
@@ -393,5 +400,102 @@ describe('speed limit response', () => {
 
     fetchMock.mockResolvedValueOnce(new Response('not json'));
     expect((await worker.fetch(speedLimit(TRACE), makeEnv())).status).toBe(502);
+  });
+});
+
+describe('speed limit failure detail', () => {
+  async function detailOf(
+    env: Env = makeEnv(),
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    const res = await worker.fetch(speedLimit(TRACE), env);
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  }
+
+  it("names Geoapify's status and message, without the key, URLs or coordinates", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: `Request failed at -121.50004,38.5 for https://api.geoapify.com/v1/mapmatching?apiKey=${KEY} (${KEY})`,
+        },
+        500,
+      ),
+    );
+    const { status, body } = await detailOf();
+    expect(status).toBe(502);
+    expect(body.error).toBe('upstream_unavailable');
+    const detail = String(body.detail);
+    expect(detail).toMatch(/^geoapify HTTP 500: Request failed at /);
+    expect(detail).not.toContain(KEY);
+    expect(detail).not.toContain('121.5');
+    expect(detail).not.toContain('38.5');
+    expect(detail).not.toContain('geoapify.com');
+  });
+
+  it('cuts a long message to about 200 characters', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x'.repeat(5000) }, 503));
+    const { body } = await detailOf();
+    expect(String(body.detail).length).toBeLessThanOrEqual(200);
+    expect(String(body.detail)).toMatch(/^geoapify HTTP 503: x+/);
+  });
+
+  it('gives only the status when the error body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(`<html>${KEY} 38.5,-121.5</html>`, { status: 502 }),
+    );
+    const { body } = await detailOf();
+    expect(body.detail).toBe('geoapify HTTP 502');
+  });
+
+  it('says so when Geoapify gave no answer at all', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('network'));
+    expect((await detailOf()).body.detail).toBe(
+      'geoapify: no HTTP answer (network error or timeout)',
+    );
+  });
+
+  it('says so when a 200 answer could not be read, never echoing it', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(`not json ${KEY} 38.5`));
+    const { status, body } = await detailOf();
+    expect(status).toBe(502);
+    expect(body.detail).toBe('geoapify HTTP 200: answer is not a FeatureCollection');
+  });
+
+  it('says so when Geoapify was resting after an earlier quota answer and was not asked', async () => {
+    const env = makeEnv({ LOCATIONIQ_API_KEY: 'liq' } as Partial<Env>);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Quota exceeded' }, 429));
+    const first = await detailOf(env);
+    expect(first.body.detail).toBe('geoapify HTTP 429: Quota exceeded');
+    const calls = fetchMock.mock.calls.length;
+    const second = await detailOf(env);
+    expect(second.status).toBe(502);
+    expect(second.body.detail).toBe('geoapify resting after an earlier failure, not asked');
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it('leaves successful answers and rejections without a detail', async () => {
+    expect((await detailOf()).body.detail).toBeUndefined();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'bad' }, 400));
+    expect((await detailOf()).body).toEqual({ error: 'upstream_rejected' });
+  });
+});
+
+describe("speed limit from the docs' real response example", () => {
+  // `geoapify-mapmatching-docs.json` is the 200 example of Geoapify's Map Matching OpenAPI spec
+  // (apidocs.geoapify.com, Dec 2026): 35 waypoints in Bavaria, one leg of 84 steps. Its last
+  // waypoint (original_index 34) is on step 83, a tertiary road with speed_limit 15 (km/h).
+  it('reads the last waypoint, its step and its stretch', () => {
+    const result = geoapifyMapMatchToSpeedLimit(JSON.stringify(docsExample), 34);
+    expect(result.kind).toBe('ok');
+    const out = JSON.parse((result as { body: string }).body) as Record<string, unknown>;
+    expect(out.unit).toBe('mph');
+    expect(out.road_class).toBe('tertiary');
+    expect(out.speed_limit).toBe(10);
+    const line = docsExample.features[0]!.geometry.coordinates[0]!;
+    const shape = decodePolyline(String(out.shape), 6);
+    expect(shape).toHaveLength(3);
+    expect(shape[0]!.lat).toBeCloseTo(line[244]![1]!, 5);
+    expect(shape[2]!.lon).toBeCloseTo(line[246]![0]!, 5);
   });
 });

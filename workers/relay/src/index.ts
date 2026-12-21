@@ -55,9 +55,12 @@ import {
 } from './sanitize';
 import {
   callUpstream,
+  classifyUpstream,
   geocodeUrl,
   provider,
+  requestUpstream,
   routeUrl,
+  upstreamFailureDetail,
   type GeocodeEndpoint,
   type UpstreamConfig,
   type UpstreamResult,
@@ -326,14 +329,24 @@ async function handleSpeedLimit(request: Request, env: Env): Promise<Response> {
   const trace = sanitizeTrace(await readBodyText(request, MAX_SPEEDLIMIT_BODY_BYTES));
   if (provider(env) !== 'geoapify') return errorResponse('upstream_unavailable', 502);
   const { url, body } = geoapifyMapMatchingRequest(env, trace);
+  // Why a 502 happened, for the smoke test (`upstreamFailureDetail`): never the key, a URL or a
+  // coordinate. Stays as set here when Geoapify was resting and so never asked.
+  let detail = 'geoapify resting after an earlier failure, not asked';
   const result = await withFailover(
     async () => {
-      const r = await callUpstream(url, body);
-      return translated(r, (text) => geoapifyMapMatchToSpeedLimit(text, trace.length - 1));
+      const raw = await requestUpstream(url, body);
+      const r = classifyUpstream(raw);
+      if (r.kind === 'unavailable')
+        detail = upstreamFailureDetail('geoapify', raw, env.UPSTREAM_API_KEY);
+      if (r.kind !== 'ok') return r;
+      const t = geoapifyMapMatchToSpeedLimit(r.body, trace.length - 1);
+      if (t.kind === 'unavailable') detail = 'geoapify HTTP 200: answer is not a FeatureCollection';
+      return t;
     },
     noBackup(env),
     { quotaOnly: true },
   );
+  if (result.kind === 'unavailable') return json({ error: 'upstream_unavailable', detail }, 502);
   return fromUpstream(result);
 }
 

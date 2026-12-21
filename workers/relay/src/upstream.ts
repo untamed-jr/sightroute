@@ -219,7 +219,14 @@ export async function callUpstream(
   readCode: ErrorCodeReader = valhallaErrorCode,
   options?: RequestOptions,
 ): Promise<UpstreamResult> {
-  const raw = await requestUpstream(url, body, options);
+  return classifyUpstream(await requestUpstream(url, body, options), readCode);
+}
+
+/** The {@link callUpstream} outcome of a raw answer. */
+export function classifyUpstream(
+  raw: RawUpstreamResponse,
+  readCode: ErrorCodeReader = valhallaErrorCode,
+): UpstreamResult {
   if (raw.kind === 'failed') return { kind: 'unavailable', failure: 'error' };
   if (raw.status >= 200 && raw.status < 300) return { kind: 'ok', body: raw.text };
   if (raw.status === 400 || raw.status === 422) {
@@ -228,4 +235,38 @@ export async function callUpstream(
     return code === undefined ? { kind: 'rejected' } : { kind: 'rejected', code };
   }
   return { kind: 'unavailable', failure: upstreamFailure(raw.status, raw.text) };
+}
+
+/** A failure detail is cut to this many characters. */
+export const MAX_FAILURE_DETAIL_CHARS = 200;
+
+/**
+ * A short, non-sensitive description of a failed upstream answer, for the one endpoint that
+ * reports it (`/v1/speedlimit`): the HTTP status, plus the `message` (or `error`) string of a
+ * JSON error body. Anything else in the body never leaves the relay. From the message, `secret`
+ * (the API key), any `apiKey=`/`api_key=` value, URLs and decimal numbers (coordinates) are
+ * removed, and the whole is cut to {@link MAX_FAILURE_DETAIL_CHARS}.
+ */
+export function upstreamFailureDetail(
+  name: string,
+  raw: RawUpstreamResponse,
+  secret?: string,
+): string {
+  if (raw.kind === 'failed') return `${name}: no HTTP answer (network error or timeout)`;
+  const head = `${name} HTTP ${raw.status}`;
+  const json = parseJson(raw.text);
+  let message = '';
+  if (typeof json === 'object' && json !== null) {
+    const { message: m, error: e } = json as { message?: unknown; error?: unknown };
+    message = typeof m === 'string' ? m : typeof e === 'string' ? e : '';
+  }
+  if (secret) message = message.split(secret).join('<key>');
+  message = message
+    .replace(/\bhttps?:\/\/\S+/gi, '<url>')
+    .replace(/api_?key=[^\s&"']*/gi, 'apiKey=<key>')
+    .replace(/-?\d+\.\d+/g, '<n>')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .trim();
+  return (message ? `${head}: ${message}` : head).slice(0, MAX_FAILURE_DETAIL_CHARS);
 }
