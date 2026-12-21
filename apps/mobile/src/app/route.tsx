@@ -29,6 +29,8 @@ import { compareRoutes, privacyForPick } from '../routing/compare';
 import { requestForegroundLocation } from '../routing/location';
 import { RoutePreviewMap } from '../routing/RoutePreviewMap';
 import { usePlannedRoutes, type PlanError } from '../routing/usePlannedRoutes';
+import { SCREENSHOT_MODE } from '../screenshot/mode';
+import { takeScreenshotRequest, useScreenshotRequests } from '../screenshot/requests';
 import { roadAvoidsOf, useSettings } from '../state/settings';
 import { stopsKey, useTrip } from '../state/trip';
 import { useTheme } from '../theme/useTheme';
@@ -377,6 +379,18 @@ function RoutePreview({
     }
     start(data, selectedId);
   };
+
+  // App Store screenshots only (src/screenshot): the navigation shot starts the recommended
+  // route as soon as it is planned, as Go does.
+  useEffect(() => {
+    // The Privacy plan only: the planner can show the fastest plan for a render before it.
+    if (!SCREENSHOT_MODE || loading || error || data?.mode !== 'privacy' || !selectedId) return;
+    if (!drivable(data) || !useScreenshotRequests.getState().autoGo) return;
+    takeScreenshotRequest('autoGo');
+    start(data, selectedId);
+    // `start` reads the latest render's values; run only when the plan settles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, error, data, selectedId]);
 
   const mapInsets = {
     top: insets.top,

@@ -19,6 +19,9 @@ import { mapStrings } from '../i18n/map';
 import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
+import { screenshotCamera } from '../screenshot/camera';
+import { SCREENSHOT_MODE } from '../screenshot/mode';
+import { takeScreenshotRequest } from '../screenshot/requests';
 import { useParking, activeSpot, spotToPlace } from '../state/parking';
 import { useSettings } from '../state/settings';
 import { useTrip } from '../state/trip';
@@ -67,6 +70,8 @@ const EASE_MS = 600;
 const NO_HEAT: HeatPointFeature[] = [];
 /** The share of the screen the spot sheet covers; the pin is kept in the part above it. */
 const SPOT_SHEET_SHARE = 0.7;
+/** Zoom of the camera-detail screenshot (screenshot mode only). */
+const SCREENSHOT_CAMERA_ZOOM = 16.5;
 
 interface LatLon {
   lat: number;
@@ -236,6 +241,38 @@ export function MapScreen() {
     centeredOnUser.current = true;
     showUser(USER_ZOOM);
   }, [mapReady, position, showUser]);
+
+  // App Store screenshots only (src/screenshot): the scene asks for a camera to be open, or for
+  // a wider view. Done after the first centering above has settled, once.
+  const screenshotDone = useRef(false);
+  useEffect(() => {
+    if (!SCREENSHOT_MODE || screenshotDone.current || !mapReady || !position || !index) return;
+    screenshotDone.current = true;
+    const at = { lat: position.lat, lon: position.lon };
+    // Not cleared when the position moves on: it must run once whatever happens next.
+    setTimeout(() => {
+      const zoom = takeScreenshotRequest('zoom');
+      if (zoom !== null) {
+        setFollowing(false);
+        cameraRef.current?.easeTo({ center: [at.lon, at.lat], zoom, duration: EASE_MS });
+      }
+      const camera = takeScreenshotRequest('selectCamera')
+        ? screenshotCamera(index, at)
+        : undefined;
+      if (camera) {
+        setFollowing(false);
+        setLayersOpen(false);
+        setSelected(camera);
+        // Keep the pin above the sheet.
+        cameraRef.current?.easeTo({
+          center: [camera.lon, camera.lat],
+          zoom: SCREENSHOT_CAMERA_ZOOM,
+          padding: { bottom: Math.round(window.height * 0.45) },
+          duration: EASE_MS,
+        });
+      }
+    }, EASE_MS * 2);
+  }, [mapReady, position, index, window.height]);
 
   const onViewState = (state: ViewState) =>
     setView({ bbox: bboxFromBounds(state.bounds), zoom: state.zoom });

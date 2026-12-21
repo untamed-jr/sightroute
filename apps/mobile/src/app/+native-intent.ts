@@ -1,3 +1,4 @@
+import { SCREENSHOT_MODE } from '../screenshot/mode';
 import { externalLinkPath } from '../shortcuts/links';
 
 /**
@@ -7,5 +8,5 @@ import { externalLinkPath } from '../shortcuts/links';
  * tap (see `externalLinkPath`).
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
-  return externalLinkPath(path);
+  return externalLinkPath(path, { screenshotMode: SCREENSHOT_MODE });
 }

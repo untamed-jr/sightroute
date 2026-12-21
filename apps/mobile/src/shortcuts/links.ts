@@ -1,6 +1,7 @@
 import type { Place } from '@sightroute/core';
 
 import { shortcutsStrings } from '../i18n/shortcuts';
+import { screenshotLinkPath } from '../screenshot/scenes';
 
 /**
  * What a link into the app can ask for. Siri, the Shortcuts app and the widgets all open one of
@@ -60,8 +61,16 @@ const SAFE_SCREENS: readonly string[] = ['search', 'settings', 'about', 'onboard
  * - anything else (navigation and Drive, the route preview, unknown links) opens the map.
  *
  * Siri's hand-off never comes through here: it navigates inside the app (`watchShortcutLinks`).
+ *
+ * `screenshotMode` (on only in a build made for the App Store screenshots) also lets
+ * `sightroute://screenshot/<scene>` through to the screen that sets that scene up.
  */
-export function externalLinkPath(url: string): string {
+export function externalLinkPath(url: string, options: { screenshotMode?: boolean } = {}): string {
+  // App Store screenshots (`src/screenshot`): only in a screenshot-mode build.
+  if (options.screenshotMode) {
+    const screenshot = screenshotLinkPath(url);
+    if (screenshot) return screenshot;
+  }
   const action = parseShortcutLink(url.startsWith('/') ? `${SCHEME}${url.slice(1)}` : url);
   if (action) return shortcutHref(action);
   if (!url.startsWith('/') && !url.toLowerCase().startsWith(SCHEME)) return '/';

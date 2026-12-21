@@ -33,6 +33,8 @@ import { AdaptiveShell } from '../layout/AdaptiveShell';
 import { computeShellLayout } from '../layout/shellLayout';
 import { useLayoutMode } from '../layout/useLayoutMode';
 import { getSearchBias, requestForegroundLocation } from '../routing/location';
+import { SCREENSHOT_MODE } from '../screenshot/mode';
+import { takeScreenshotRequest } from '../screenshot/requests';
 import { useCategoryPlaces } from '../routing/useCategoryPlaces';
 import { BusinessCredits, PoweredByGeoapify } from '../map/overlays';
 import { hasOverture, hasTomtom } from '../routing/businessSearch';
@@ -120,7 +122,10 @@ export default function SearchScreen() {
   const window = useWindowDimensions();
   const arrangement = computeShellLayout(useLayoutMode(), window, true).arrangement;
   const overlay = arrangement === 'overlay';
-  const [text, setText] = useState('');
+  // App Store screenshots only (src/screenshot): the search shot types its query, with the
+  // keyboard down so the results show.
+  const [seeded] = useState(() => (SCREENSHOT_MODE ? takeScreenshotRequest('query') : null));
+  const [text, setText] = useState(seeded ?? '');
   const [near, setNear] = useState<LatLng | undefined>();
   const input = useRef<TextInputInstance>(null);
   const asStop = useLocalSearchParams<{ stop?: string }>().stop === '1';
@@ -450,7 +455,7 @@ export default function SearchScreen() {
               value={text}
               onChangeText={setText}
               onSubmitEditing={submit}
-              autoFocus
+              autoFocus={seeded === null}
               autoCorrect={false}
               autoCapitalize="none"
               returnKeyType="search"

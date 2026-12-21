@@ -23,3 +23,6 @@ google-services*.json
 
 # Generated camera dataset (published by the Pages workflow)
 site/data/
+
+# Store screenshots made by tools/store-screenshots (raw and framed)
+/store-screenshots/

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { strings } from '../i18n';
 import { useTheme } from '../theme/useTheme';
@@ -17,6 +17,8 @@ export interface ScreenProps {
   footer?: ReactNode;
   edges?: readonly Edge[];
   testID?: string;
+  /** Opens scrolled to the end (the App Store screenshot of Settings' data section). */
+  startAtEnd?: boolean;
 }
 
 /** Standard full-screen page: safe areas, theme background, optional header and footer. */
@@ -28,7 +30,10 @@ export function Screen({
   footer,
   edges = ['top', 'bottom', 'left', 'right'],
   testID,
+  startAtEnd = false,
 }: ScreenProps) {
+  const scrolled = useRef<ScrollViewInstance>(null);
+  const atEnd = useRef(!startAtEnd);
   const { colors, spacing, typography } = useTheme();
   const padding = { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, gap: spacing.md };
 
@@ -63,6 +68,12 @@ export function Screen({
       ) : null}
       {scroll ? (
         <ScrollView
+          ref={scrolled}
+          onContentSizeChange={() => {
+            if (atEnd.current) return;
+            atEnd.current = true;
+            scrolled.current?.scrollToEnd({ animated: false });
+          }}
           style={styles.fill}
           contentContainerStyle={[padding, { paddingTop: spacing.xs }]}
           keyboardShouldPersistTaps="handled"

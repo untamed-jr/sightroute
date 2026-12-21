@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Registers the trip location task and clears any left over from a previous run.
 import '../nav/locationTask';
 import { refreshLanguage } from '../i18n/language';
+import { SCREENSHOT_MODE } from '../screenshot/mode';
 import { useShortcutLinks } from '../shortcuts/useShortcutLinks';
 import { useSettings, useSettingsHydrated } from '../state/settings';
 import { FONT_SOURCES } from '../theme/fonts';
@@ -97,6 +98,11 @@ export default function RootLayout() {
                 {/* Links from Siri, Shortcuts and the widgets: they act, then move on. */}
                 <Stack.Screen name="drive" options={{ animation: 'none' }} />
                 <Stack.Screen name="shortcut/[action]" options={{ animation: 'none' }} />
+              </Stack.Protected>
+              {/* App Store screenshots: only in a build made with EXPO_PUBLIC_SCREENSHOT_MODE=1.
+                  It finishes onboarding itself, so it is outside the onboarding guard. */}
+              <Stack.Protected guard={SCREENSHOT_MODE}>
+                <Stack.Screen name="screenshot/[scene]" options={{ animation: 'none' }} />
               </Stack.Protected>
             </Stack>
           </BottomSheetModalProvider>
