@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.4.0](https://github.com/untamed-jr/sightroute/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* **core:** plan routes with stops as one multi-leg route ([ad4adb8](https://github.com/untamed-jr/sightroute/commit/ad4adb81bf461d9cda5f543752d97e3473f19b8e))
+* **core:** reuse the identical first route request across plans ([384e718](https://github.com/untamed-jr/sightroute/commit/384e71892c16da164492191cb6dd2fbaf25d2e4b))
+* **core:** speak distances in Spanish and ask the router for a language ([141b1c8](https://github.com/untamed-jr/sightroute/commit/141b1c88ca1de322714963ef19a425e15d6a795f))
+* **mobile:** add a camera-density heat map to Map layers ([14d14bb](https://github.com/untamed-jr/sightroute/commit/14d14bbe0af1530829424acfcd1372393f123007))
+* **mobile:** add accessibility settings for large guidance and shaped pins ([dabf2ef](https://github.com/untamed-jr/sightroute/commit/dabf2ef425de9e1f8c361182f1ed8f08376fd7a5))
+* **mobile:** add Settings → Offline speed limits ([2219bdc](https://github.com/untamed-jr/sightroute/commit/2219bdc142bb42dd45455dd6adfd02f4e787823a))
+* **mobile:** add Siri and Shortcuts actions and iOS widgets behind build flags ([4d98c2c](https://github.com/untamed-jr/sightroute/commit/4d98c2c54fec5b8a17cb58746100659b35609261))
+* **mobile:** add Spanish with a language setting and Spanish voice guidance ([061e88f](https://github.com/untamed-jr/sightroute/commit/061e88fcbc92993dbd90d6f3cfb26db6e6132b58))
+* **mobile:** add, reorder and drive through stops on a trip ([cfbf182](https://github.com/untamed-jr/sightroute/commit/cfbf182553957fb90be8237076c0daaf09b23869))
+* **mobile:** carry trip stops through planning and guidance ([c4805d4](https://github.com/untamed-jr/sightroute/commit/c4805d4f1383f67ca48c6d6025f1e8faafbef7d5))
+* **mobile:** compare the fastest and Privacy routes on the route preview ([727d2ac](https://github.com/untamed-jr/sightroute/commit/727d2acb761344e172720b379e9b2efa9027c13c))
+* **mobile:** credit LocationIQ and openrouteservice as the busy-time backups ([05dde7d](https://github.com/untamed-jr/sightroute/commit/05dde7d32c17ee283d2d3ec321939f74a6e59359))
+* **mobile:** draw shape-coded camera pins on the map when the setting is on ([bb92b5e](https://github.com/untamed-jr/sightroute/commit/bb92b5eb7c3c8ffceffa0432058f5fbf23f6f959))
+* **mobile:** find businesses by name when search finds none ([b5c12da](https://github.com/untamed-jr/sightroute/commit/b5c12da05be2e0c3091bebc84af7e9b62ac4c01b))
+* **mobile:** keep a coordinate-free snapshot for the widgets ([40f1f07](https://github.com/untamed-jr/sightroute/commit/40f1f07b4f6e23c539e1def747e840cfb0aa3179))
+* **mobile:** keep the plan's start when the next fix is GPS jitter ([0b1f0c2](https://github.com/untamed-jr/sightroute/commit/0b1f0c2f130027d94694078d2d38b3d251f22451))
+* **mobile:** make the trip guidance much larger with Extra-large guidance text ([92bb14d](https://github.com/untamed-jr/sightroute/commit/92bb14d631ff77a8355ddeddb1cee31fff326299))
+* **mobile:** open Privacy route home, work, Drive and nearby cameras from a link ([e118cf7](https://github.com/untamed-jr/sightroute/commit/e118cf739988ce000fc0ff412b3252a46b612bda))
+* **mobile:** post camera alerts to Apple Watch and the Lock Screen ([b9cf134](https://github.com/untamed-jr/sightroute/commit/b9cf1349581711ad9917bbb509847409ddc52fc2))
+* **mobile:** read speed limits from on-phone packs before the live lookup ([1a2baf6](https://github.com/untamed-jr/sightroute/commit/1a2baf60002063de71e2959fd5a837acf9beeb9c))
+* **mobile:** remember recent search answers for the session ([185a36c](https://github.com/untamed-jr/sightroute/commit/185a36c01718854434fb10146f76fbef6830337c))
+* **mobile:** show the camera pin shapes in lists, sheets, alerts and route cards ([390b07b](https://github.com/untamed-jr/sightroute/commit/390b07b5fde5c414d0d9e54981acbd5423534ec4))
+* **mobile:** speed limit for the road you're on in Drive mode and off route ([245f9de](https://github.com/untamed-jr/sightroute/commit/245f9de6514506ffcd2b240aab15e2763d780f6c))
+* **mobile:** translate the iOS location prompt and declare English and Spanish ([5bc5f97](https://github.com/untamed-jr/sightroute/commit/5bc5f9713646c8821b48351578a3d91644208413))
+* **places:** add Overture business index builder and relay reader ([9c3f1f4](https://github.com/untamed-jr/sightroute/commit/9c3f1f478817f81761a6b374acacd3e2a058b558))
+* **relay:** accept up to 3 stops per route and document their cost ([297efba](https://github.com/untamed-jr/sightroute/commit/297efba775bdacdafd0808d5d47c2b018f2b803a))
+* **relay:** add /v1/business with Overture index and TomTom fallback ([c98cf54](https://github.com/untamed-jr/sightroute/commit/c98cf54a09c3d2dbdc52cb66fd6b6dfe0d0f063d))
+* **relay:** cache search answers at the edge for an hour ([5759530](https://github.com/untamed-jr/sightroute/commit/5759530527e29d42b6ce06341013e7bd0c891937))
+* **relay:** fail over to LocationIQ and openrouteservice when Geoapify is out ([2734ac5](https://github.com/untamed-jr/sightroute/commit/2734ac589dd3cd5685ef2404af28655dbf9cd391))
+* **relay:** pass Spanish through to Geoapify search, reverse and places ([7046cb1](https://github.com/untamed-jr/sightroute/commit/7046cb1c031233c1bdcfcddea8d8c53b61e6a5d6))
+* **relay:** serve speed-limit packs from an optional R2 bucket ([a99690f](https://github.com/untamed-jr/sightroute/commit/a99690f9321c81675bee921523f4559ece6b55a9))
+* **relay:** speed limit from a short trace, and business search by name ([3e50e89](https://github.com/untamed-jr/sightroute/commit/3e50e8920d455e07d5b5eff268a67e4e3e9e6c5e))
+* **search:** show business results from the relay's business search ([3e9f85b](https://github.com/untamed-jr/sightroute/commit/3e9f85b8a7a3deb65413802ad800c17d0f8eb013))
+* **speed-limits:** build per-state speed-limit packs from OpenStreetMap ([75d3c24](https://github.com/untamed-jr/sightroute/commit/75d3c24d16c68e527ee24a82105eafe1a49c0a9f))
+* **speed-limits:** let nearestLimit skip roads off the heading ([a96c034](https://github.com/untamed-jr/sightroute/commit/a96c034eab2f65b5741e87be445daaffc0117a3b))
+* **speed-limits:** write a manifest of all state packs ([59799b9](https://github.com/untamed-jr/sightroute/commit/59799b9bc3993dc3e73b3f2fdff14a6a99485ceb))
+
+
+### Bug Fixes
+
+* catch turns right after a speed-limit answer, and run name search from the search screen ([96cb101](https://github.com/untamed-jr/sightroute/commit/96cb101c072973867f87881b9fa9fa77e36958b4))
+* **core:** say "una milla" and "un kilómetro" in spoken Spanish ([51e859a](https://github.com/untamed-jr/sightroute/commit/51e859a209c6096eadbe2b6661b033d093720e55))
+* **mobile:** build CarPlay and Live Activity strings when used, not at import ([ded9ca4](https://github.com/untamed-jr/sightroute/commit/ded9ca4bd85345c1812284f08399fbdfef03f0e9))
+* **mobile:** camera notifications follow the Sound setting and never double up ([39c5126](https://github.com/untamed-jr/sightroute/commit/39c5126ab474f32e289da17a63fc437c9b419ba7))
+* **mobile:** close screen reader gaps on the 0.3.0 screens ([2f95040](https://github.com/untamed-jr/sightroute/commit/2f95040e29519133b6245d297a310d172cf9d3e3))
+* **mobile:** don't plan routes under a trip being driven ([046b4e5](https://github.com/untamed-jr/sightroute/commit/046b4e55b8521e953ed3db97ed4a7d45b666f71d))
+* **mobile:** follow a language change without remounting the screens ([61e670e](https://github.com/untamed-jr/sightroute/commit/61e670efe350cfaea64f4fa5539ca774db855648))
+* **mobile:** Go never starts the fastest plan with Privacy route on through stops ([c9c1904](https://github.com/untamed-jr/sightroute/commit/c9c1904a5e6416a0c961323bfcb98c4294dda3b3))
+* **mobile:** keep map in view with large guidance, and never shrink text ([9379608](https://github.com/untamed-jr/sightroute/commit/93796081df6ce56d9cd3c3ee49d324b8c0c86a71))
+* **mobile:** keep the fastest route when a comparison can't find a Privacy route ([cbd65d9](https://github.com/untamed-jr/sightroute/commit/cbd65d919c9e7fcd9d67be26af5efd7ed66ed3a5))
+* **mobile:** link expo-notifications on iOS only and clear stale camera notifications ([7ea5333](https://github.com/untamed-jr/sightroute/commit/7ea53333a7a67c7391af3522597468599a880c60))
+* **mobile:** links from outside the app never plan, send or track without a tap ([62d122b](https://github.com/untamed-jr/sightroute/commit/62d122b8ae63b7a9b710550603d79316fc3e02d2))
+* **mobile:** make pack speed limits robust to stops, failures and startup ([b4e9ab2](https://github.com/untamed-jr/sightroute/commit/b4e9ab24096fd0adf77c4d8ac863d5fdb55e1e35))
+* **mobile:** never hold a trip on a stop it drove past, and name each stop ([eca9935](https://github.com/untamed-jr/sightroute/commit/eca99353a185173da4ad90fc77cb6a29847f6646))
+* **mobile:** never save a stop to recent searches ([89b6f05](https://github.com/untamed-jr/sightroute/commit/89b6f0593238a6a5f801aebe7daff183aeaadde7))
+* **mobile:** plan for the trip's current stops, and only the fastest after a stop edit ([168b889](https://github.com/untamed-jr/sightroute/commit/168b8899d48abafdc5b54821a3bbe33fc2122a3b))
+* **mobile:** re-plan the route preview when the app language changes ([4823748](https://github.com/untamed-jr/sightroute/commit/4823748beb5360f97d9c2c011e960e5924b2dcb5))
+* **mobile:** show camera pins fully again when the heat map is turned off ([219896c](https://github.com/untamed-jr/sightroute/commit/219896c4bc276ad10afd2178ef85462822fa9c32))
+* **relay:** rest Geoapify only after quota answers and real errors ([1e8c74d](https://github.com/untamed-jr/sightroute/commit/1e8c74d427a029294eb059ab305b8b7b934f8d84))
+* **search:** keep TomTom results out of storage and CarPlay ([820dc93](https://github.com/untamed-jr/sightroute/commit/820dc933867e7954b214830966553cbe253f4c81))
+* **speed-limits:** clearer point counts, US rate fallback, timeout slack ([8d47e13](https://github.com/untamed-jr/sightroute/commit/8d47e13e5a8515a9bdb7e14e61ca0eb1628cf6ff))
+
+
+### Performance Improvements
+
+* **speed-limits:** skip roads out of reach before their segments ([4c0b9cf](https://github.com/untamed-jr/sightroute/commit/4c0b9cf4acaa8556adb8c20999b778e31b565306))
+
 ## [0.3.0](https://github.com/untamed-jr/sightroute/compare/v0.2.1...v0.3.0) (2026-12-20)
 
 
