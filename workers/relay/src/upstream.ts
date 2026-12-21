@@ -209,6 +209,7 @@ function parseJson(text: string): unknown {
  * - 2xx: `ok` with the body.
  * - 400 or 422 (bad input or no route): `rejected`, with the code `readCode` finds in the body
  *   (by default Valhalla's `error_code`). Only that number leaves this function, never the body.
+ *   (`/v1/route` uses {@link requestUpstream} and {@link upstreamFailureDetail} instead.)
  * - Anything else, including network errors, timeouts, redirects, 401/403/429 (our key or quota)
  *   404 (a misconfigured upstream URL) and 5xx: `unavailable`, with the {@link UpstreamFailure}
  *   that `failover.ts` reads.
@@ -241,8 +242,8 @@ export function classifyUpstream(
 export const MAX_FAILURE_DETAIL_CHARS = 200;
 
 /**
- * A short, non-sensitive description of a failed upstream answer, for the one endpoint that
- * reports it (`/v1/speedlimit`): the HTTP status, plus the `message` (or `error`) string of a
+ * A short, non-sensitive description of a failed upstream answer, for the endpoints that report
+ * it (a `/v1/speedlimit` 502 and a `/v1/route` 400): the HTTP status, plus the `message` (or `error`) string of a
  * JSON error body. Anything else in the body never leaves the relay. From the message, `secret`
  * (the API key), any `apiKey=`/`api_key=` value, URLs and decimal numbers (coordinates) are
  * removed, and the whole is cut to {@link MAX_FAILURE_DETAIL_CHARS}.

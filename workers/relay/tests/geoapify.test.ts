@@ -534,6 +534,9 @@ describe('no route and upstream failures', () => {
       'No path could be found for input',
       'Route not found',
       'Could not find a route between the locations.',
+      // Geoapify's routing how-to and Valhalla's errors 170 and 171.
+      'No suitable edges near location. Please check waypoint coordinate order (lat/lon).',
+      'Locations are in unconnected regions. Go check/edit the map at osm.org',
     ];
     for (const message of messages) {
       fetchMock.mockResolvedValueOnce(
@@ -541,7 +544,11 @@ describe('no route and upstream failures', () => {
       );
       const res = await worker.fetch(route(), makeEnv());
       expect(res.status, message).toBe(400);
-      expect(await res.json()).toEqual({ error: 'upstream_rejected', code: NO_ROUTE_CODE });
+      expect(await res.json()).toEqual({
+        error: 'upstream_rejected',
+        code: NO_ROUTE_CODE,
+        detail: `geoapify HTTP 400: ${message}`,
+      });
     }
     expect(isValhallaNoRouteCode(NO_ROUTE_CODE)).toBe(true);
   });
@@ -556,7 +563,11 @@ describe('no route and upstream failures', () => {
   it('keeps a Valhalla error_code if Geoapify passes one through', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ error_code: 171, message: 'x' }, 400));
     const res = await worker.fetch(route(), makeEnv());
-    expect(await res.json()).toEqual({ error: 'upstream_rejected', code: 171 });
+    expect(await res.json()).toEqual({
+      error: 'upstream_rejected',
+      code: 171,
+      detail: 'geoapify HTTP 400: x',
+    });
   });
 
   it('maps other 400s to upstream_rejected without a code, and never echoes the body or key', async () => {
@@ -573,8 +584,34 @@ describe('no route and upstream failures', () => {
     const res = await worker.fetch(route(), makeEnv());
     expect(res.status).toBe(400);
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ error: 'upstream_rejected' });
+    expect(JSON.parse(text)).toEqual({
+      error: 'upstream_rejected',
+      detail: 'geoapify HTTP 400: "waypoints" is required (<url>',
+    });
     expect(text).not.toContain(KEY);
+  });
+
+  it('keeps the key, URLs and coordinates out of the detail, and cuts it short', async () => {
+    const message = `bad ${KEY} apiKey=${KEY} at 37.79549,-122.39368 ${'x'.repeat(500)}`;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 400, message }, 400));
+    const res = await worker.fetch(route(), makeEnv());
+    const { detail } = (await res.json()) as { detail: string };
+    expect(detail.startsWith('geoapify HTTP 400: bad <key> apiKey=<key> at <n>,<n> x')).toBe(true);
+    expect(detail).toHaveLength(200);
+  });
+
+  it('leaves input errors and distance limits without a no-route code', async () => {
+    const messages = [
+      'Insufficient number of locations provided',
+      'Failed to parse location',
+      '"waypoints[0]" does not match any of the allowed types',
+      'Too long distance between locations. Distance should not exceed 300000 meters.',
+    ];
+    for (const message of messages) {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ statusCode: 400, message }, 400));
+      const res = await worker.fetch(route(), makeEnv());
+      expect(await res.json(), message).not.toHaveProperty('code');
+    }
   });
 
   it('returns 502 when Geoapify is down, times out or refuses our key or quota', async () => {

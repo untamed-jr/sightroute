@@ -73,7 +73,8 @@ jobs:
             echo "$name: HTTP $status"
             if [ "$status" != 200 ]; then
               # The relay's own error body is {error, code}, plus on a /v1/speedlimit 502 a short
-              # `detail` (Geoapify's status and sanitized message: no key, URL or coordinates).
+              # `detail` (Geoapify's status and sanitized message: no key, URL or coordinates), also sent
+              # with a /v1/route 400.
               jq -c 'with_entries(select(.key == "error" or .key == "code" or .key == "detail"))' "$work/$name.json" \
                 2>/dev/null || true
               fail "$name returned HTTP $status"
@@ -231,7 +232,7 @@ jobs:
             -H "X-Sightroute-Client: $RELAY_TOKEN" --data "$noroute" "$base/v1/route")" \
             || status="${status:-000}"
           echo "no_route: HTTP $status"
-          jq -c 'with_entries(select(.key == "error" or .key == "code"))' "$work/noroute.json" \
+          jq -c 'with_entries(select(.key == "error" or .key == "code" or .key == "detail"))' "$work/noroute.json" \
             2>/dev/null || true
           if [ "$status" != 400 ] || ! jq -e '.error == "upstream_rejected"' "$work/noroute.json" >/dev/null; then
             fail "no_route: expected 400 upstream_rejected"
