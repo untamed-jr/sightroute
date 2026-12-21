@@ -25,6 +25,8 @@ import type { InstalledPack, PackStoreState } from './packStore';
 export const MANIFEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** After a failed manifest request (offline, a timeout), ask again after this long. */
 export const MANIFEST_RETRY_MS = 10 * 60 * 1000;
+/** After a 404 (the relay has no packs yet), ask again after this long: they may be published. */
+export const NO_PACKS_RETRY_MS = 60 * 60 * 1000;
 /** Auto mode leaves a pack whose download failed alone for this long. */
 export const FAILED_RETRY_MS = 6 * 60 * 60 * 1000;
 /** Download a neighbouring state's pack within this distance of its bbox. */
@@ -77,7 +79,8 @@ export interface PackManager {
    */
   install(id: string, opts?: { user?: boolean }): Promise<InstallResult>;
   remove(id: string): void;
-  /** Auto mode: the driver is at `point`. Throttled; safe to call on every fix. */
+  /** Auto mode: the driver is at `point`. Throttled; safe to call on every fix, and
+   * called again while parked, since Wi-Fi or new packs can arrive without the phone moving. */
   noteLocation(point: LatLng): Promise<void>;
   /** Auto mode: a route along `shape` is about to be driven. */
   noteRoute(shape: readonly LatLng[]): Promise<void>;
@@ -135,15 +138,18 @@ export function createPackManager(deps: PackManagerDeps): PackManager {
     await deps.ready();
     const state = store.getState();
     const now = deps.now();
-    if (!force && (now - state.manifestCheckedAt < MANIFEST_MAX_AGE_MS || now < manifestRetryAt)) {
-      return state.manifest;
-    }
+    // With no manifest there is nothing to keep for a day, whatever the last answer was.
+    const fresh = state.manifest !== null && now - state.manifestCheckedAt < MANIFEST_MAX_AGE_MS;
+    if (!force && (fresh || now < manifestRetryAt)) return state.manifest;
+    // Asked for in Settings: let auto mode look again at what it brings, without waiting its turn.
+    if (force) lastAuto = null;
     const { url } = deps.relay();
     if (!url) return state.manifest;
     manifestRequest ??= (async () => {
       try {
         const body = await deps.fetchManifest(`${url}/v1/packs/manifest.json`, headers());
         if (body === 'none') {
+          manifestRetryAt = deps.now() + NO_PACKS_RETRY_MS;
           store.setState({ manifestCheckedAt: deps.now(), unavailable: true });
           return store.getState().manifest;
         }

@@ -11,6 +11,7 @@ import {
   MANIFEST_MAX_AGE_MS,
   MANIFEST_RETRY_MS,
   MAX_OPEN_PACKS,
+  NO_PACKS_RETRY_MS,
   type Connection,
   type PackFileSystem,
 } from '../src/speedLimits/packManager';
@@ -307,6 +308,31 @@ describe('pack manager', () => {
     expect(s.downloads).toEqual([]);
     expect(s.store.getState().unavailable).toBe(true);
     expect(s.manager.packsAt(30.27, -97.74)).toEqual([]);
+  });
+
+  it('finds packs published after a 404 within the hour, without waiting a day', async () => {
+    const s = setup({ manifest: 'none' });
+    const austin = { lat: 30.27, lon: -97.74 };
+    await s.manager.noteLocation(austin);
+    s.setManifest(manifestOf([DE, PA, TX]));
+    s.tick(AUTO_CHECK_INTERVAL_MS);
+    await s.manager.noteLocation(austin);
+    expect(s.fetchManifest).toHaveBeenCalledTimes(1);
+    s.tick(NO_PACKS_RETRY_MS);
+    await s.manager.noteLocation(austin);
+    expect(s.downloads).toHaveLength(1);
+    expect(s.store.getState().unavailable).toBe(false);
+  });
+
+  it('downloads the state you are in right after Settings reads the first manifest', async () => {
+    const s = setup({ manifest: 'none' });
+    const austin = { lat: 30.27, lon: -97.74 };
+    await s.manager.noteLocation(austin);
+    s.setManifest(manifestOf([DE, PA, TX]));
+    await s.manager.refreshManifest(true);
+    s.tick(1000);
+    await s.manager.noteLocation(austin);
+    expect(s.downloads).toHaveLength(1);
   });
 
   it('opens installed packs near a point, asynchronously, and only a few at a time', async () => {

@@ -41,7 +41,7 @@ points, 55 KB), the first decode takes about 4 ms and a lookup about 0.2 ms
 
 `apps/mobile/src/speedLimits/`:
 
-- `packManager.ts`: manifest at most once a day (10 minutes after a failed request), downloads,
+- `packManager.ts`: manifest at most once a day (10 minutes after a failed request, an hour after a 404), downloads,
   SHA-256 check, atomic replace, opening packs (at most 4 at a time). It waits for the stored list
   of installed packs to load before deciding anything. A pack whose download failed is left alone
   by auto mode for 6 hours (a tap in Settings still tries). A pack that fails its SHA-256 check

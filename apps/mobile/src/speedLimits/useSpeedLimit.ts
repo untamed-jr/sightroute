@@ -1,5 +1,6 @@
 import type { Fix, LatLng } from '@sightroute/core';
 import { useEffect, useReducer, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { getRelayClient } from '../api/relay';
 import { createLiveSpeedLimit, type LiveSpeedLimitDeps } from '../nav/liveSpeedLimit';
@@ -61,9 +62,14 @@ export function useSpeedLimit(
   return feed.limit();
 }
 
+/** How often a phone that isn't moving is looked at again (the pack manager throttles further). */
+export const PARKED_CHECK_MS = 60_000;
+
 /**
  * Auto mode for the speed-limit packs: tells the pack manager where the driver is (throttled
- * there) and which route they're about to drive, so the packs for those states download.
+ * there) and which route they're about to drive, so the packs for those states download. The place is
+ * passed on again every minute and when the app comes back to the front: at home the phone doesn't
+ * move, but that is where it gets Wi-Fi.
  */
 export function useSpeedLimitPackDownloads(
   point: LatLng | undefined,
@@ -73,9 +79,20 @@ export function useSpeedLimitPackDownloads(
   const lon = point?.lon;
   useEffect(() => {
     if (lat === undefined || lon === undefined) return;
-    void getPackManager()
-      .noteLocation({ lat, lon })
-      .catch(() => undefined);
+    const note = () => {
+      void getPackManager()
+        .noteLocation({ lat, lon })
+        .catch(() => undefined);
+    };
+    note();
+    const timer = setInterval(note, PARKED_CHECK_MS);
+    const active = AppState.addEventListener('change', (state) => {
+      if (state === 'active') note();
+    });
+    return () => {
+      clearInterval(timer);
+      active.remove();
+    };
   }, [lat, lon]);
   useEffect(() => {
     if (!route || route.length === 0) return;
