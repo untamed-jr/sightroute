@@ -81,11 +81,14 @@ jobs:
           for s in $SLUGS; do
             if ! jq -e --arg f "/us/$s-latest.osm.pbf" \
               'any(.features[].properties.urls.pbf // ""; endswith($f))' "$RUNNER_TEMP/index.json" > /dev/null; then
-              echo "::error::Geofabrik has no extract us/$s"
-              missing=1
+              missing=$((missing + 1))
             fi
           done
-          exit $missing
+          # Only a warning: the fetch step falls back to openstreetmap.fr when Geofabrik fails, and
+          # Geofabrik's index has changed shape or served a block page before.
+          if [ "$missing" -gt 0 ]; then
+            echo "::warning::$missing state(s) not found in Geofabrik's index; the fetch step will try the fallbacks"
+          fi
       - name: Previous manifest
         if: ${{ env.UPLOAD == 'true' }}
         working-directory: workers/relay
