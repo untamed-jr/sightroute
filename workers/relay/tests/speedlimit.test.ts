@@ -11,7 +11,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePolyline } from '../../../packages/core/src/index';
-import { noteGeoapifyFailure, resetFailoverState } from '../src/failover';
+import {
+  noteGeoapifyFailure,
+  resetFailoverState,
+  SPEEDLIMIT_RETRY_DELAY_MS,
+} from '../src/failover';
 import {
   MAX_MATCH_DISTANCE_METERS,
   TRACE_EPOCH,
@@ -405,6 +409,36 @@ describe('speed limit response', () => {
   });
 });
 
+describe('speed limit on a burst limit (a plain 429)', () => {
+  const burst = (): Response => jsonResponse({ message: 'Too Many Requests' }, 429);
+
+  it('retries once, after a short wait, and answers with the retry', async () => {
+    fetchMock.mockResolvedValueOnce(burst());
+    const started = Date.now();
+    const res = await worker.fetch(speedLimit(TRACE), makeEnv());
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(SPEEDLIMIT_RETRY_DELAY_MS - 50);
+    expect(upstreamCall(1).body).toEqual(upstreamCall(0).body);
+  });
+
+  it('gives up with 502 when the retry is limited too', async () => {
+    fetchMock.mockResolvedValueOnce(burst()).mockResolvedValueOnce(burst());
+    expect((await worker.fetch(speedLimit(TRACE), makeEnv())).status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [429, { message: 'Daily quota exceeded' }],
+    [503, { message: 'Service Unavailable' }],
+    [401, { message: 'Invalid apiKey' }],
+  ])('does not retry a %i that is not a burst limit', async (status, body) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(body, status));
+    expect((await worker.fetch(speedLimit(TRACE), makeEnv())).status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 const DIAG = 'test-diag-token';
 
 describe('speed limit failure detail', () => {
@@ -475,8 +509,16 @@ describe('speed limit failure detail', () => {
     noteGeoapifyFailure('quota');
     const { status, body } = await detailOf(env);
     expect(status).toBe(502);
-    expect(body.detail).toBe('geoapify resting after an earlier failure, not asked');
+    expect(body.detail).toBe('geoapify out of quota until midnight UTC, not asked');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('still asks Geoapify during a short cool-off after another endpoint failed', async () => {
+    const env = makeEnv({ LOCATIONIQ_API_KEY: 'liq' } as Partial<Env>);
+    noteGeoapifyFailure('error');
+    const res = await worker.fetch(speedLimit(TRACE), env);
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   describe('only with diagnostics', () => {

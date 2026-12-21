@@ -7,9 +7,12 @@
  *
  * After a failure the relay stops asking Geoapify for a while, so a spent quota is not hammered:
  * until the next midnight UTC after a quota answer, and for {@link COOL_OFF_MS} after an error (a
- * 5xx, a timeout). A plain 429 (a burst over Geoapify's 5 a second) fails over that request only. The memory is a module variable, so it lives per Worker isolate (each Cloudflare
- * location runs its own, and a new isolate asks Geoapify again). No binding, nothing stored, and
- * nothing about any user: only a time.
+ * 5xx, a timeout). A plain 429 (a burst over Geoapify's 5 a second) fails over that request only.
+ * The two rests are kept apart: an endpoint with no backup (category search, speed limits) skips
+ * Geoapify only during a quota rest, since during an error cool-off asking costs nothing but the
+ * call, and not asking means a sure 502. The memory is a module variable, so it lives per Worker
+ * isolate (each Cloudflare location runs its own, and a new isolate asks Geoapify again). No
+ * binding, nothing stored, and nothing about any user: only a time.
  *
  * The backups' own rate limits are kept the same way, per isolate (`WindowLimiter`): a best effort
  * that keeps one busy isolate from tripping them. Across isolates their 429 answers still come
@@ -27,6 +30,13 @@ export interface BackupConfig {
 
 /** How long Geoapify is left alone after an error (a 5xx, a timeout, a network failure). */
 export const COOL_OFF_MS = 60_000;
+
+/**
+ * Wait before the one retry of a speed-limit lookup that met a burst limit (a plain 429).
+ * Geoapify's free plan allows 5 requests a second, so this is past the burst; the app asks for a
+ * limit at most 3 times a minute, so the retry cannot pile up.
+ */
+export const SPEEDLIMIT_RETRY_DELAY_MS = 400;
 
 /** LocationIQ free plan: 2 requests a second and 60 a minute (pricing page, Dec 2026). */
 export const LOCATIONIQ_PER_SECOND = 2;
@@ -48,12 +58,20 @@ export function nextMidnightUtc(now: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
 }
 
-/** Geoapify is not asked before this time (ms since the epoch). 0: ask it. */
-let geoapifyRestUntil = 0;
+/** After a quota answer, Geoapify is not asked before this time (ms since the epoch). */
+let quotaRestUntil = 0;
+/** After an error, endpoints with a backup do not ask Geoapify before this time. */
+let errorRestUntil = 0;
 
-/** Whether Geoapify is being left alone right now. */
-export function geoapifyResting(now = Date.now()): boolean {
-  return now < geoapifyRestUntil;
+/** Which rests {@link geoapifyResting} counts: any, or only a quota rest. */
+export type RestKind = 'any' | 'quota';
+
+/**
+ * Whether Geoapify is being left alone right now: after a quota answer or an error (`any`, the
+ * default), or after a quota answer only (`quota`).
+ */
+export function geoapifyResting(now = Date.now(), kind: RestKind = 'any'): boolean {
+  return now < quotaRestUntil || (kind === 'any' && now < errorRestUntil);
 }
 
 /**
@@ -63,8 +81,8 @@ export function geoapifyResting(now = Date.now()): boolean {
  */
 export function noteGeoapifyFailure(failure: UpstreamFailure | undefined, now = Date.now()): void {
   if (failure === undefined || failure === 'rate') return;
-  const until = failure === 'quota' ? nextMidnightUtc(now) : now + COOL_OFF_MS;
-  geoapifyRestUntil = Math.max(geoapifyRestUntil, until);
+  if (failure === 'quota') quotaRestUntil = Math.max(quotaRestUntil, nextMidnightUtc(now));
+  else errorRestUntil = Math.max(errorRestUntil, now + COOL_OFF_MS);
 }
 
 /**
@@ -116,7 +134,8 @@ export function takeOrs(now = Date.now()): boolean {
 
 /** Forgets every failure and count (tests, and a fresh isolate). */
 export function resetFailoverState(): void {
-  geoapifyRestUntil = 0;
+  quotaRestUntil = 0;
+  errorRestUntil = 0;
   for (const l of [...locationiqLimits, ...orsLimits]) l.reset();
 }
 
@@ -132,18 +151,25 @@ export const NO_BACKUP: Backup = async () => ({ kind: 'unavailable' });
  * Geoapify every time, its failure passed on, nothing remembered. A rejection (bad input or no
  * route) is an answer, never a reason to fail over.
  *
- * `remember`: which of this call's failures rest Geoapify. `'quota'` for category search, which has
- * no backup, so one of its 5xx or timeouts does not push routing and search onto the backups for a
- * minute. `'none'` for speed limits: map matching can refuse or limit on its own while routing and
- * search still work. Either way, a rest already running is honoured.
+ * `remember`: which of this call's failures rest Geoapify. `'quota'` for category and place-name
+ * search, so that one of their 5xx or timeouts (Places name search can be slow) does not push
+ * routing, search and speed limits onto the backups, or to a 502, for a minute. `'none'` for speed
+ * limits: map matching can refuse or limit on its own while routing and search still work.
+ *
+ * `skipWhile`: which running rest sends this call straight to `backup`. `'any'` (default) for
+ * endpoints with a real backup; `'quota'` for those with none ({@link NO_BACKUP}), which still ask
+ * Geoapify during an error cool-off rather than answer a sure 502.
  */
 export async function withFailover(
   primary: () => Promise<UpstreamResult>,
   backup: Backup | null,
-  { remember = 'all' }: { remember?: 'all' | 'quota' | 'none' } = {},
+  {
+    remember = 'all',
+    skipWhile = 'any',
+  }: { remember?: 'all' | 'quota' | 'none'; skipWhile?: RestKind } = {},
 ): Promise<UpstreamResult> {
   if (!backup) return primary();
-  if (geoapifyResting()) return backup(UPSTREAM_TIMEOUT_MS);
+  if (geoapifyResting(Date.now(), skipWhile)) return backup(UPSTREAM_TIMEOUT_MS);
   const started = Date.now();
   const result = await primary();
   if (result.kind !== 'unavailable') return result;

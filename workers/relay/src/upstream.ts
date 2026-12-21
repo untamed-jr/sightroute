@@ -42,8 +42,9 @@ export type GeocodeEndpoint = 'autocomplete' | 'search' | 'reverse';
 /**
  * Why an upstream call failed, read from the HTTP status (and, for 429, the wording of the body,
  * which never leaves the relay). `failover.ts` uses it to decide how long to stop asking Geoapify:
- * - `quota`: the key is refused or out of credits (401, 402, 403, or a 429 that says so);
- * - `rate`: a plain 429, most likely a per-second burst limit;
+ * - `quota`: the key is refused or out of credits (401, 402, 403, or a 429 that clearly says the
+ *   daily quota or the credits are spent, {@link isDailyQuotaMessage});
+ * - `rate`: any other 429, most likely a per-second burst limit;
  * - `error`: a network error, a timeout, a redirect, a 404 or a 5xx.
  * Absent when the call itself worked but its answer could not be translated.
  */
@@ -183,14 +184,27 @@ export async function requestUpstream(
   };
 }
 
-/** Wording of an answer that says the account is out of credits or over a daily quota. */
-const QUOTA_WORDING =
-  /quota|credit|daily|per day|\bday\b|exhaust|exceeded your|plan limit|payment/i;
+/** Wording that names the day or the account's credits: a daily quota, never a burst limit. */
+const DAILY_QUOTA_WORDING = /\bdaily\b|\bper[\s-]+day\b|\bcredits?\b|\bpayment\b|\bbilling\b/i;
+/** Wording of a short-term limit: requests per second or minute, a burst, a rate limit. */
+const BURST_WORDING = /\bsecond\b|\bminute\b|\bburst\b|\brate\b|\btoo many requests\b/i;
+/** Quota wording that names no period: counts only without {@link BURST_WORDING}. */
+const QUOTA_WORDING = /\bquota\b|\bexhausted\b/i;
+
+/**
+ * Whether a 429 body clearly says the daily quota or the credits are spent. A 429 that says
+ * nothing, or speaks of a per-second rate, a burst or "too many requests", is a burst limit: it
+ * must not rest Geoapify until midnight.
+ */
+export function isDailyQuotaMessage(text: string): boolean {
+  if (DAILY_QUOTA_WORDING.test(text)) return true;
+  return QUOTA_WORDING.test(text) && !BURST_WORDING.test(text);
+}
 
 /** Classifies a failed status (see {@link UpstreamFailure}); `text` is the cut error body. */
 export function upstreamFailure(status: number, text: string): UpstreamFailure {
   if (status === 401 || status === 402 || status === 403) return 'quota';
-  if (status === 429) return QUOTA_WORDING.test(text) ? 'quota' : 'rate';
+  if (status === 429) return isDailyQuotaMessage(text) ? 'quota' : 'rate';
   return 'error';
 }
 

@@ -79,16 +79,26 @@ jobs:
           # call NAME METHOD PATH [JSON_BODY]: writes the body to $work/NAME.json, the response
           # headers to $work/NAME.headers, and sets $status. No -v or -i, so neither the token nor
           # any header is ever printed; only X-Sightroute-Cache is read from the saved headers.
+          # Also prints how long the call took. A call of 9 s or more most likely met the relay's
+          # 10 s Geoapify timeout and was answered by a backup; the relay may then leave Geoapify
+          # alone for a minute on the endpoints that have a backup, which changes what the next
+          # checks see, so it is flagged.
           call() {
-            local name="$1" method="$2" path="$3" body="${4:-}"
-            local args=(-sS --max-time 30 -o "$work/$name.json" -D "$work/$name.headers" -w '%{http_code}'
+            local name="$1" method="$2" path="$3" body="${4:-}" out seconds
+            local args=(-sS --max-time 30 -o "$work/$name.json" -D "$work/$name.headers"
+              -w '%{http_code} %{time_total}'
               -X "$method" -H 'accept: application/json' -H "X-Sightroute-Client: $RELAY_TOKEN"
               "${diag_args[@]}")
             if [ -n "$body" ]; then
               args+=(-H 'content-type: application/json' --data "$body")
             fi
-            status="$(curl "${args[@]}" "$base$path")" || status="${status:-000}"
-            echo "$name: HTTP $status"
+            out="$(curl "${args[@]}" "$base$path")" || out="${out:-000 0}"
+            status="${out%% *}"
+            seconds="${out##* }"
+            echo "$name: HTTP $status (${seconds}s)"
+            if awk -v s="$seconds" 'BEGIN { exit !(s >= 9) }'; then
+              echo "::warning::$name took ${seconds}s: Geoapify most likely timed out (10 s) and a backup answered."
+            fi
             if [ "$status" != 200 ]; then
               # The relay's own error body is {error, code}, plus, with diagnostics only, on a
               # /v1/speedlimit 502 or a /v1/route 400 a short `detail` (Geoapify's status and
