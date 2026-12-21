@@ -39,8 +39,11 @@ export const DEFAULT_DESTINATION: Place = Object.freeze({
 /** What the search shot types. A civic place, so no business's name is the subject. */
 export const DEFAULT_QUERY = 'library';
 
-/** Zoom of the heat-map shot: the whole city, where the heat map takes over from the pins. */
-export const HEATMAP_ZOOM = 11;
+/**
+ * Zoom of the heat-map shot: the whole metro area, below `HEAT_FADE.start`
+ * (src/map/cameraFeatures.ts), where the heat map is fully drawn and the pins are not.
+ */
+export const HEATMAP_ZOOM = 8.75;
 
 export interface SceneParams {
   language: Language;

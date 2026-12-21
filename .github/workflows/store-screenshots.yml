@@ -111,6 +111,9 @@ jobs:
             echo "::error::No .app in the build products."
             exit 1
           fi
+          # Built with CODE_SIGNING_ALLOWED=NO: sign it ad hoc so the Simulator installs and
+          # launches it like a signed build.
+          codesign --force --deep --sign - "$app"
           echo "Built $app ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"))"
           echo "path=$app" >> "$GITHUB_OUTPUT"
 
