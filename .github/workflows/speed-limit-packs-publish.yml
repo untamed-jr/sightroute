@@ -3,7 +3,10 @@
 #
 # Monthly on a schedule (schedules run only from the default branch) and by hand. Each state's
 # Geofabrik extract is downloaded one at a time, with the project's User-Agent, and deleted after
-# its pack is built: about 11 GB in all, once a month, well within Geofabrik's guidance.
+# its pack is built: about 11 GB in all, once a month, well within Geofabrik's guidance. When
+# Geofabrik refuses, openstreetmap.fr's state extract is used, or the state is cut from its
+# openstreetmap.fr region (tools/speed-limits/src/sources.ts). Up to 5 states may fail: the
+# others are still published, and the failed ones keep their previous manifest entry and pack.
 #
 # Uploading is off until the owner sets it up (docs/speed-limit-packs.md):
 # - repository variable SPEED_LIMIT_PACKS_UPLOAD = true (scheduled runs), or the "upload" input
@@ -37,10 +40,10 @@ jobs:
   publish:
     name: Build all states and publish
     runs-on: ubuntu-latest
-    # 51 sequential downloads (about 11 GB) and builds; usually 1 to 2 hours.
+    # 51 sequential downloads (about 11 GB) and builds; usually 1 to 2 hours. If Geofabrik is down,
+    # up to four openstreetmap.fr regions (2 to 4.6 GB each, 13.3 GB in all) instead.
     timeout-minutes: 330
     env:
-      GEOFABRIK: https://download.geofabrik.de/north-america
       USER_AGENT: Sightroute-speed-limit-packs (github.com/untamed-jr/sightroute)
       UPLOAD: ${{ (github.event_name == 'workflow_dispatch' && inputs.upload) || (github.event_name == 'schedule' && vars.SPEED_LIMIT_PACKS_UPLOAD == 'true') }}
       BUCKET: ${{ vars.SPEED_LIMIT_PACKS_BUCKET || 'sightroute-packs' }}
@@ -69,7 +72,7 @@ jobs:
           SLUGS: ${{ steps.states.outputs.slugs }}
         run: |
           set -euo pipefail
-          if ! curl -fsSL --retry 3 --retry-connrefused --retry-delay 15 -A "$USER_AGENT" -o "$RUNNER_TEMP/index.json" \
+          if ! curl -fsSL --connect-timeout 30 --retry 3 --retry-all-errors --retry-delay 15 -A "$USER_AGENT" -o "$RUNNER_TEMP/index.json" \
             https://download.geofabrik.de/index-v1-nogeom.json; then
             echo "::warning::Geofabrik's index is unreachable; skipping the slug check"
             exit 0
@@ -84,37 +87,103 @@ jobs:
           done
           exit $missing
       - name: Build packs
+        id: build
         env:
           SLUGS: ${{ steps.states.outputs.slugs }}
+        # A state that fails (no source answered, or the build failed) is listed and skipped; the
+        # other states still build and publish. The source chain is in tools/speed-limits/src/sources.ts.
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/osm"
           out="$RUNNER_TEMP/packs"
-          mkdir -p "$work" "$out"
+          cache="$RUNNER_TEMP/osm-cache"
+          mkdir -p "$work" "$out" "$cache"
+          : > "$RUNNER_TEMP/sources.tsv"
+          built=''
+          failed=''
           for state in $SLUGS; do
-            pbf="$work/$state-latest.osm.pbf"
+            pbf="$work/$state.osm.pbf"
             echo "::group::$state"
-            if ! curl -fsSL --retry 3 --retry-connrefused --retry-delay 30 -A "$USER_AGENT" -o "$pbf" "$GEOFABRIK/us/$state-latest.osm.pbf"; then
-              # Geofabrik has refused GitHub runners at times; openstreetmap.fr mirrors the same extracts.
-              echo "::warning::Geofabrik unreachable for $state, using the openstreetmap.fr mirror"
-              curl -fsSL --retry 3 --retry-connrefused --retry-delay 30 -A "$USER_AGENT" -o "$pbf" \
-                "https://download.openstreetmap.fr/extracts/north-america/us/$state-latest.osm.pbf"
+            if line=$(npm run -s build -w tools/speed-limits -- fetch --state "$state" --out "$pbf" --cache "$cache") \
+              && npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"; then
+              printf '%s\n' "$line" >> "$RUNNER_TEMP/sources.tsv"
+              built="$built $state"
+            else
+              echo "::error::$state failed; its previous pack, if any, stays published"
+              failed="$failed $state"
+              rm -f "$out/$state.srsl" "$out/$state.srsl.gz" "$out/$state.stats.json"
             fi
-            ls -l "$pbf"
-            npm run -s build -w tools/speed-limits -- build --pbf "$pbf" --state "$state" --out "$out"
             rm -f "$pbf"
+            df -h "$RUNNER_TEMP" | tail -n 1
             echo "::endgroup::"
             # One download at a time, with a pause between them.
             sleep 5
           done
+          {
+            echo "built=${built# }"
+            echo "failed=${failed# }"
+            echo "failed_count=$(wc -w <<< "$failed")"
+          } >> "$GITHUB_OUTPUT"
+          echo "Built $(wc -w <<< "$built") states; failed: ${failed:- none}"
+      - name: Previous manifest
+        if: ${{ env.UPLOAD == 'true' }}
+        working-directory: workers/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        # States that failed keep their entry from the manifest in the bucket. "Not found" means
+        # the first publish; any other error stops here, before a partial manifest replaces it.
+        run: |
+          set -uo pipefail
+          prev="$RUNNER_TEMP/previous-manifest.json"
+          if npx wrangler r2 object get "$BUCKET/v1/manifest.json" --remote --file "$prev" > "$RUNNER_TEMP/r2-get.log" 2>&1; then
+            jq -e '.states | length' "$prev" > /dev/null || { echo "::error::The manifest in $BUCKET is not valid JSON"; exit 1; }
+            echo "Previous manifest: $(jq '.states | length' "$prev") states"
+          elif grep -q 'The specified key does not exist' "$RUNNER_TEMP/r2-get.log"; then
+            echo "No manifest in $BUCKET yet (first publish)"
+            rm -f "$prev"
+          else
+            cat "$RUNNER_TEMP/r2-get.log"
+            echo "::error::Couldn't read the manifest in $BUCKET; not publishing a manifest that could drop states"
+            exit 1
+          fi
       - name: Manifest
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
+          FAILED: ${{ steps.build.outputs.failed }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/packs"
-          npm run -s build -w tools/speed-limits -- manifest --dir "$out" --version "$(date -u +%F)" --require-all
+          prev="$RUNNER_TEMP/previous-manifest.json"
+          if [ -z "$BUILT" ]; then echo "::error::No state built"; exit 1; fi
+          npm run -s build -w tools/speed-limits -- manifest --dir "$out" --version "$(date -u +%F)" --previous "$prev"
           npm run -s build -w tools/speed-limits -- summary --dir "$out" > "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"\(.states | length) states, \([.states[].bytes] | add) bytes raw, \([.states[].gzipBytes] | add) bytes gzip"' "$out/manifest.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"\(.states | length) states in the manifest, \([.states[].bytes] | add) bytes raw, \([.states[].gzipBytes] | add) bytes gzip"' "$out/manifest.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "### Sources"
+            echo
+            echo "| State | Source |"
+            echo "| --- | --- |"
+            awk -F '\t' '{ printf "| %s | %s |\n", $1, $2 }' "$RUNNER_TEMP/sources.tsv"
+            echo
+            if [ -n "$FAILED" ]; then
+              echo "### Failed states ($(wc -w <<< "$FAILED"))"
+              echo
+              echo "Not rebuilt; the manifest keeps their previous entry where the bucket had one:"
+              for s in $FAILED; do
+                if jq -e --arg s "$s" 'any(.states[]; .id == $s)' "$out/manifest.json" > /dev/null; then
+                  echo "- $s (previous pack kept)"
+                else
+                  echo "- $s (not in the manifest)"
+                fi
+              done
+            else
+              echo "All states built."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: speed-limit-packs-all
@@ -131,19 +200,33 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-          SLUGS: ${{ steps.states.outputs.slugs }}
+          BUILT: ${{ steps.build.outputs.built }}
+        # Only the states built in this run; the others keep what the bucket has.
         # Packs first, the manifest last: a phone never sees a manifest whose packs aren't there
         # yet. A pack replaced under a phone mid-download fails its SHA-256 check and is retried.
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/packs"
           put() { npx wrangler r2 object put "$BUCKET/v1/$1" --remote --file "$2" "${@:3}"; }
-          for state in $SLUGS; do
+          for state in $BUILT; do
             put "$state.srsl" "$out/$state.srsl" --content-type application/octet-stream
             put "$state.srsl.gz" "$out/$state.srsl.gz" --content-type application/octet-stream --content-encoding gzip
           done
           put manifest.json "$out/manifest.json" --content-type 'application/json; charset=utf-8'
-          echo "Uploaded $(wc -w <<< "$SLUGS") states and the manifest to $BUCKET" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded $(wc -w <<< "$BUILT") states and the manifest to $BUCKET" >> "$GITHUB_STEP_SUMMARY"
       - name: Not uploaded
         if: ${{ env.UPLOAD != 'true' }}
         run: echo "Upload is off (see the comment at the top of this workflow); packs kept as an artifact." >> "$GITHUB_STEP_SUMMARY"
+      - name: Failed states
+        env:
+          FAILED: ${{ steps.build.outputs.failed }}
+          FAILED_COUNT: ${{ steps.build.outputs.failed_count }}
+          MAX_FAILED: 5
+        # Last, so the states that did build are published first. A few failures (Alaska and
+        # Hawaii have only Geofabrik) are tolerated; more means something is wrong.
+        run: |
+          if [ "$FAILED_COUNT" -gt "$MAX_FAILED" ]; then
+            echo "::error::$FAILED_COUNT states failed (more than $MAX_FAILED): $FAILED"
+            exit 1
+          fi
+          if [ "$FAILED_COUNT" -gt 0 ]; then echo "::warning::$FAILED_COUNT states failed: $FAILED"; fi
