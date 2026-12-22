@@ -307,7 +307,7 @@ describe('search and saved places', () => {
     await flush();
     expect(s.searchPlaces.mock.calls[0]).toEqual([
       'library',
-      expect.objectContaining({ full: true, fallback: false }),
+      expect.objectContaining({ full: true }),
     ]);
     const list = s.car.last('showList')![1] as { id: string; sections: { items: unknown[] }[] };
     expect(list.id).toBe('results');

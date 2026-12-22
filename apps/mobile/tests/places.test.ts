@@ -33,36 +33,44 @@ describe('places store', () => {
     expect(recents[0]?.label).toBe('Updated label');
   });
 
-  it('keeps only the name, label and point of a TomTom place, and all of an Overture one', () => {
-    const tomtom: Place = {
-      ...place(1),
-      id: 'tomtom:abc',
-      category: 'restaurant',
-      address: '5 Market St',
-      source: 'tomtom',
-    };
+  it('keeps all of a business search result', () => {
     const overture: Place = {
       ...place(2),
       id: 'overture:x',
+      category: 'restaurant',
       address: '1 Main St',
       source: 'overture',
     };
-    const { addRecent, setHome, setWork } = usePlaces.getState();
-    addRecent(tomtom);
+    const { addRecent, setHome } = usePlaces.getState();
     addRecent(overture);
-    setHome(tomtom);
-    setWork(overture);
-    const saved = {
+    setHome(overture);
+    expect(usePlaces.getState().recents).toEqual([overture]);
+    expect(usePlaces.getState().home).toEqual(overture);
+  });
+
+  it('still loads places stored by earlier builds, whatever provider found them', async () => {
+    // Builds up to 7 kept some results under an id of their own, with only name, label and point.
+    const reduced = {
       id: 'saved:40.01000,-105.00000',
       name: 'Place 1',
       label: 'Place 1, Town',
       lat: 40.01,
       lon: -105,
     };
+    // A source this build doesn't know.
+    const unknown = { ...place(3), id: 'retired:9', category: 'shop', source: 'retired' };
+    await AsyncStorage.setItem(
+      PLACES_STORAGE_KEY,
+      JSON.stringify({
+        state: { recents: [reduced, unknown, place(4)], home: reduced, work: unknown },
+        version: 1,
+      }),
+    );
+    await usePlaces.persist.rehydrate();
     const state = usePlaces.getState();
-    expect(state.recents).toEqual([overture, saved]);
-    expect(state.home).toEqual(saved);
-    expect(state.work).toEqual(overture);
+    expect(state.recents).toEqual([reduced, unknown, place(4)]);
+    expect(state.home).toEqual(reduced);
+    expect(state.work).toEqual(unknown);
   });
 
   it('addRecent caps recents at 20', () => {

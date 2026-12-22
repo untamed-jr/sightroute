@@ -54,17 +54,19 @@ describe('about screen', () => {
     expect(a.locationiq).toBe('Search by LocationIQ.com');
     await fireEvent.press(screen.getByRole('link', { name: a.locationiq }));
     expect(openURL).toHaveBeenLastCalledWith('https://locationiq.com');
+    // openrouteservice's terms ask for this exact wording, linked to its site.
+    expect(a.openrouteservice).toBe('© openrouteservice by HeiGIT | Data from OpenStreetMap');
     await fireEvent.press(screen.getByRole('link', { name: a.openrouteservice }));
-    expect(openURL).toHaveBeenLastCalledWith('https://openrouteservice.org/');
+    expect(openURL).toHaveBeenLastCalledWith('https://openrouteservice.org');
   });
 
-  it('credits Overture Maps for business search and TomTom for its fallback', async () => {
+  it('credits Overture Maps for business search, and OpenStreetMap for the data', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<AboutScreen />);
     expect(screen.getByText(a.businesses)).toBeTruthy();
     await fireEvent.press(screen.getByRole('link', { name: a.overture }));
     expect(openURL).toHaveBeenLastCalledWith('https://overturemaps.org/');
-    await fireEvent.press(screen.getByRole('link', { name: a.tomtom }));
-    expect(openURL).toHaveBeenLastCalledWith('https://www.tomtom.com/');
+    await fireEvent.press(screen.getByRole('link', { name: a.osmCopyright }));
+    expect(openURL).toHaveBeenLastCalledWith('https://www.openstreetmap.org/copyright');
   });
 });

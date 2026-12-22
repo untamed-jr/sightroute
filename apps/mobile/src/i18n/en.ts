@@ -160,11 +160,10 @@ export const en = {
     backups:
       'When Geoapify is busy: search by LocationIQ and routes by openrouteservice (HeiGIT), using OpenStreetMap data',
     locationiq: 'Search by LocationIQ.com',
-    openrouteservice: 'openrouteservice by HeiGIT',
+    openrouteservice: '© openrouteservice by HeiGIT | Data from OpenStreetMap',
     businesses:
-      'Business search: places from Overture Maps Foundation open data (CDLA-Permissive-2.0, including data from Meta, Microsoft, Foursquare and others), kept by Sightroute. When that finds too little: search by TomTom.',
+      'Business search: places from Overture Maps Foundation open data (CDLA-Permissive-2.0, including data from Meta, Microsoft, Foursquare and others), kept by Sightroute.',
     overture: 'Overture Maps Foundation',
-    tomtom: 'Search by TomTom',
     privacyPolicy: 'Privacy policy',
     website: 'Website',
     websiteHint: 'Sightroute’s website, with support and ways to help',

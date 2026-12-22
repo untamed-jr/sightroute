@@ -36,8 +36,8 @@ import { getSearchBias, requestForegroundLocation } from '../routing/location';
 import { SCREENSHOT_MODE } from '../screenshot/mode';
 import { takeScreenshotRequest } from '../screenshot/requests';
 import { useCategoryPlaces } from '../routing/useCategoryPlaces';
-import { BusinessCredits, PoweredByGeoapify } from '../map/overlays';
-import { hasOverture, hasTomtom } from '../routing/businessSearch';
+import { SearchCredits } from '../map/overlays';
+import { hasOverture } from '../routing/businessSearch';
 import { SearchMap } from '../routing/SearchMap';
 import { PlaceRow } from '../components/PlaceRow';
 import { MIN_QUERY_LENGTH, usePlaceSearch } from '../routing/usePlaceSearch';
@@ -317,7 +317,7 @@ export default function SearchScreen() {
               />
             ))}
           </Card>
-          <PoweredByGeoapify />
+          <SearchCredits />
         </View>
       );
     } else if (nearby.status === 'ready') {
@@ -383,10 +383,7 @@ export default function SearchScreen() {
     content = (
       <View style={{ gap: spacing.xs }}>
         <Card flush>{placeRows(results, 'place', 'result')}</Card>
-        {/* Geoapify finds these places; its free plan asks for this credit beside them. */}
-        <PoweredByGeoapify />
-        {/* Business results credit where they came from: Overture's data, TomTom's search. */}
-        <BusinessCredits overture={hasOverture(results)} tomtom={hasTomtom(results)} />
+        <SearchCredits locationiq overture={hasOverture(results)} />
       </View>
     );
   } else if (status === 'ready') {

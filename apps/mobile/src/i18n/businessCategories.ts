@@ -4,9 +4,8 @@ import { localize } from './localize';
 /**
  * Names for the kinds of business that business search results carry: Overture Maps Places
  * category ids (`coffee_shop`; the index stores `taxonomy.primary`, and older releases' legacy ids
- * such as `church_cathedral` are kept too), and TomTom's category words (`petrol station`), keyed by
- * {@link businessCategoryKey}. Covers the common kinds; any other is shown as its id in plain
- * English ({@link businessCategoryName}).
+ * such as `church_cathedral` are kept too), keyed by {@link businessCategoryKey}. Covers the
+ * common kinds; any other is shown as its id in plain English ({@link businessCategoryName}).
  */
 export const businessCategoriesEn = {
   restaurant: 'Restaurant',
@@ -29,14 +28,12 @@ export const businessCategoriesEn = {
   breakfast_and_brunch_restaurant: 'Breakfast and brunch',
   diner: 'Diner',
   cafe: 'Café',
-  cafe_pub: 'Café',
   coffee_shop: 'Coffee shop',
   bakery: 'Bakery',
   ice_cream_shop: 'Ice cream',
   bar: 'Bar',
   pub: 'Pub',
   gas_station: 'Gas station',
-  petrol_station: 'Gas station',
   ev_charging_station: 'EV charging',
   electric_vehicle_station: 'EV charging',
   car_wash: 'Car wash',
@@ -51,7 +48,6 @@ export const businessCategoriesEn = {
   pharmacy: 'Pharmacy',
   drugstore: 'Drugstore',
   hospital: 'Hospital',
-  hospital_polyclinic: 'Hospital',
   urgent_care_clinic: 'Urgent care',
   doctor: 'Doctor',
   dentist: 'Dentist',
@@ -63,7 +59,6 @@ export const businessCategoriesEn = {
   credit_union: 'Credit union',
   hotel: 'Hotel',
   motel: 'Motel',
-  hotel_motel: 'Hotel',
   school: 'School',
   elementary_school: 'Elementary school',
   middle_school: 'Middle school',

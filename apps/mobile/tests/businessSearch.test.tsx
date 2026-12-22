@@ -2,11 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { LatLng, Place } from '@sightroute/core';
 import { act, renderHook } from '@testing-library/react-native';
 import { createRelayClient, RelayUnavailableError } from '../src/api/relay';
-import {
-  FALLBACK_BELOW,
-  forgetBusinessSearch,
-  mergeBusinessResults,
-} from '../src/routing/businessSearch';
+import { forgetBusinessSearch, mergeBusinessResults } from '../src/routing/businessSearch';
 import { clearNameMatchCache, hasBusiness, NAME_SEARCH_PAUSE_MS } from '../src/routing/nameMatches';
 import { searchPlaces } from '../src/routing/searchPlaces';
 import { SEARCH_DEBOUNCE_MS, usePlaceSearch } from '../src/routing/usePlaceSearch';
@@ -33,27 +29,18 @@ const WAWA_2 = place('Wawa', {
   source: 'overture',
   lat: 39.7,
 });
-const TOMTOM = place('Wawa Market', { id: 'tomtom:9', category: 'shop', source: 'tomtom' });
+const MARKET = place('Wawa Market', { id: 'overture:9', category: 'shop', source: 'overture' });
+/** What the place-name lookup (Geoapify, or LocationIQ) finds. */
+const NAMED = place('Wawa Fuel', { id: 'geoapify:7', category: 'service.vehicle.fuel' });
 
 type Lookup = (text: string, near?: LatLng, signal?: AbortSignal) => Promise<Place[]>;
-type Businesses = (
-  text: string,
-  near: LatLng,
-  options?: { fallback?: boolean },
-  signal?: AbortSignal,
-) => Promise<Place[] | null>;
+type Businesses = (text: string, near: LatLng, signal?: AbortSignal) => Promise<Place[] | null>;
 
-function fakeClient(
-  geocoded: Place[],
-  answer: (fallback: boolean) => Place[] | null = (fallback) =>
-    fallback ? [WAWA, TOMTOM] : [WAWA],
-) {
+function fakeClient(geocoded: Place[], found: Place[] | null = [WAWA]) {
   const autocomplete = jest.fn<Lookup>(async () => geocoded);
   const search = jest.fn<Lookup>(async () => geocoded);
-  const placesByName = jest.fn<Lookup>(async () => []);
-  const businesses = jest.fn<Businesses>(async (_t, _n, options) =>
-    answer(options?.fallback === true),
-  );
+  const placesByName = jest.fn<Lookup>(async () => [NAMED]);
+  const businesses = jest.fn<Businesses>(async () => found);
   const client = { autocomplete, search, placesByName, businesses };
   return { client, autocomplete, search, placesByName, businesses };
 }
@@ -73,8 +60,8 @@ describe('relay client: businesses', () => {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [-75.55, 39.74] },
         properties: {
-          gid: 'tomtom:9',
-          source: 'tomtom',
+          gid: 'overture:9',
+          source: 'overture',
           name: 'Wawa',
           label: 'Wawa, 5 Market St',
           address: '5 Market St',
@@ -92,21 +79,19 @@ describe('relay client: businesses', () => {
     global.fetch = realFetch;
   });
 
-  it('sends the text and the rounded point, and fallback only when allowed', async () => {
+  it('sends only the text, the rounded point and the language', async () => {
     fetchMock.mockImplementation(async () => respond(FEATURES));
     const client = createRelayClient('https://relay.example', 'token');
     const places = await client.businesses(' Wawa ', NEAR);
     expect(places).toEqual([
-      expect.objectContaining({ name: 'Wawa', source: 'tomtom', address: '5 Market St' }),
+      expect.objectContaining({ name: 'Wawa', source: 'overture', address: '5 Market St' }),
     ]);
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'https://relay.example/v1/business?text=Wawa&lat=39.75&lon=-75.55',
     );
-    await createRelayClient('https://relay.example', 'token', () => 'es').businesses('Wawa', NEAR, {
-      fallback: true,
-    });
+    await createRelayClient('https://relay.example', 'token', () => 'es').businesses('Wawa', NEAR);
     expect(fetchMock.mock.calls[1]![0]).toBe(
-      'https://relay.example/v1/business?text=Wawa&lat=39.75&lon=-75.55&fallback=1&lang=es',
+      'https://relay.example/v1/business?text=Wawa&lat=39.75&lon=-75.55&lang=es',
     );
   });
 
@@ -124,9 +109,9 @@ describe('relay client: businesses', () => {
 describe('mergeBusinessResults', () => {
   it('puts businesses first for a name, without repeats', () => {
     const dup = { ...WAWA, id: 'geoapify:1', source: undefined };
-    expect(mergeBusinessResults('wawa m', [WAWA, TOMTOM], [STREET, dup])).toEqual([
+    expect(mergeBusinessResults('wawa m', [WAWA, MARKET], [STREET, dup])).toEqual([
       WAWA,
-      TOMTOM,
+      MARKET,
       STREET,
     ]);
   });
@@ -147,39 +132,27 @@ describe('hasBusiness', () => {
 });
 
 describe('searchPlaces with business search', () => {
-  it('mixes businesses into suggestions without the fallback or the name lookup', async () => {
+  it('mixes businesses into suggestions without the name lookup', async () => {
     const { client, businesses, placesByName } = fakeClient([STREET]);
     expect(await searchPlaces('wawa', { near: NEAR, client })).toEqual([WAWA, STREET]);
-    expect(businesses).toHaveBeenCalledWith('wawa', NEAR, { fallback: false }, undefined);
+    expect(businesses).toHaveBeenCalledWith('wawa', NEAR, undefined);
     expect(placesByName).not.toHaveBeenCalled();
   });
 
-  it('allows the fallback on a full search with few businesses, and never keeps a TomTom answer', async () => {
-    const { client, businesses } = fakeClient([STREET]);
-    const first = await searchPlaces('wawa', { full: true, near: NEAR, client });
-    expect(first).toEqual([WAWA, TOMTOM, STREET]);
-    expect(businesses.mock.calls.map((c) => c[2])).toEqual([
-      { fallback: false },
-      { fallback: true },
-    ]);
-    await searchPlaces('wawa', { full: true, near: NEAR, client });
-    // The index answer is remembered; the one holding a TomTom place is asked again.
-    expect(businesses.mock.calls.map((c) => c[2])).toEqual([
-      { fallback: false },
-      { fallback: true },
-      { fallback: true },
-    ]);
-  });
-
-  it(`skips the fallback with ${FALLBACK_BELOW} businesses or more`, async () => {
-    const many = [WAWA, WAWA_2, { ...WAWA, id: 'overture:3', lat: 39.6 }];
-    const { client, businesses } = fakeClient([STREET], () => many);
-    await searchPlaces('wawa', { full: true, near: NEAR, client });
+  it('asks for businesses once per search, and remembers the answer', async () => {
+    const { client, businesses, placesByName } = fakeClient([STREET]);
+    for (let i = 0; i < 2; i++) {
+      expect(await searchPlaces('wawa', { full: true, near: NEAR, client })).toEqual([
+        WAWA,
+        STREET,
+      ]);
+    }
     expect(businesses).toHaveBeenCalledTimes(1);
+    expect(placesByName).not.toHaveBeenCalled();
   });
 
   it('falls back to the place-name lookup with a relay that has no business search', async () => {
-    const { client, businesses, placesByName } = fakeClient([STREET], () => null);
+    const { client, businesses, placesByName } = fakeClient([STREET], null);
     await searchPlaces('wawa', { full: true, near: NEAR, client });
     expect(placesByName).toHaveBeenCalledTimes(1);
     await searchPlaces('wawa store', { near: NEAR, client });
@@ -188,16 +161,31 @@ describe('searchPlaces with business search', () => {
     forgetBusinessSearch(client);
   });
 
-  it('keeps the old name lookup when business search finds no business at all', async () => {
-    const { client, placesByName } = fakeClient([STREET], () => []);
-    await searchPlaces('rosas tacos', { full: true, near: NEAR, client });
+  it('looks the text up as a place name when the index finds no business', async () => {
+    const { client, placesByName } = fakeClient([STREET], []);
+    expect(await searchPlaces('wawa fuel', { full: true, near: NEAR, client })).toEqual([
+      NAMED,
+      STREET,
+    ]);
     expect(placesByName).toHaveBeenCalledTimes(1);
   });
 
-  it('never asks the fallback when the caller turns it off (CarPlay)', async () => {
-    const { client, businesses } = fakeClient([STREET]);
-    await searchPlaces('wawa', { full: true, near: NEAR, client, fallback: false });
-    expect(businesses.mock.calls.map((c) => c[2])).toEqual([{ fallback: false }]);
+  it('looks the text up as a place name when business search fails', async () => {
+    const { client, businesses, placesByName } = fakeClient([STREET]);
+    businesses.mockRejectedValue(new RelayUnavailableError(undefined, 502));
+    expect(await searchPlaces('wawa fuel', { full: true, near: NEAR, client })).toEqual([
+      NAMED,
+      STREET,
+    ]);
+    expect(placesByName).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the place-name lookup for a street address that was found', async () => {
+    const { client, placesByName } = fakeClient([STREET], []);
+    expect(await searchPlaces('12 wawa lane', { full: true, near: NEAR, client })).toEqual([
+      STREET,
+    ]);
+    expect(placesByName).not.toHaveBeenCalled();
   });
 
   it('still shows address results when business search fails', async () => {
@@ -227,8 +215,8 @@ describe('usePlaceSearch with business search', () => {
     });
   }
 
-  it('asks for the fallback only once typing pauses, never per keystroke', async () => {
-    const { client, businesses } = fakeClient([STREET]);
+  it('looks up a place name only once typing pauses, never per keystroke', async () => {
+    const { client, businesses, placesByName } = fakeClient([STREET], []);
     const { result, rerender } = await renderHook(
       ({ text }: { text: string }) => usePlaceSearch(text, { client, near: NEAR }),
       { initialProps: { text: 'waw' } },
@@ -236,13 +224,11 @@ describe('usePlaceSearch with business search', () => {
     await advance(SEARCH_DEBOUNCE_MS);
     await rerender({ text: 'wawa' });
     await advance(SEARCH_DEBOUNCE_MS);
-    expect(businesses.mock.calls.map((c) => [c[0], c[2]])).toEqual([
-      ['waw', { fallback: false }],
-      ['wawa', { fallback: false }],
-    ]);
-    expect(result.current.results).toEqual([WAWA, STREET]);
+    expect(result.current.results).toEqual([STREET]);
+    expect(placesByName).not.toHaveBeenCalled();
     await advance(NAME_SEARCH_PAUSE_MS);
-    expect(businesses.mock.calls.at(-1)?.[2]).toEqual({ fallback: true });
-    expect(result.current.results).toEqual([WAWA, TOMTOM, STREET]);
+    expect(placesByName).toHaveBeenCalledTimes(1);
+    expect(businesses.mock.calls.map((c) => c[0])).toEqual(['waw', 'wawa']);
+    expect(result.current.results).toEqual([NAMED, STREET]);
   });
 });

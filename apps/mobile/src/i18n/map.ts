@@ -42,9 +42,15 @@ export const mapEn = {
   placesOverture: 'Places: Overture Maps',
   placesOvertureHint:
     'Opens the Overture Maps Foundation website. Business listings come from its open data.',
-  /** Shown under search results that include a TomTom business. */
-  searchByTomtom: 'Search by TomTom',
-  searchByTomtomHint: 'Opens TomTom’s website. TomTom found some of these businesses.',
+  /** The link LocationIQ's free plan asks for, under search results. */
+  searchByLocationiq: 'Search by LocationIQ.com',
+  searchByLocationiqHint: 'Opens LocationIQ’s website. LocationIQ searches when Geoapify is busy.',
+  /** Under search results, which phones show without a map. */
+  osmData: '© OpenStreetMap contributors',
+  /** The credit openrouteservice asks for, on the route preview. */
+  openrouteservice: '© openrouteservice by HeiGIT | Data from OpenStreetMap',
+  openrouteserviceHint:
+    'Opens openrouteservice’s website. It plans the routes when Geoapify is busy.',
 
   layersSheet: {
     title: 'Map layers',

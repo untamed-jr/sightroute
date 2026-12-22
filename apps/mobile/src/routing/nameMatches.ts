@@ -40,7 +40,7 @@ const BUSINESS_TOP_LEVELS = new Set([
 ]);
 
 function isBusiness(place: Place): boolean {
-  // Business search results (Overture or TomTom) are businesses whatever their category.
+  // Business search results (Overture) are businesses whatever their category.
   if (place.source !== undefined) return true;
   const category = place.category;
   if (!category) return false;

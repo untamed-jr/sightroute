@@ -51,14 +51,11 @@ describe('business category names', () => {
     expect(businessCategoryName('general_hospital')).toBe('Hospital');
   });
 
-  it('reads TomTom’s categories, which are words rather than ids', () => {
-    expect(businessCategoryKey('petrol station')).toBe('petrol_station');
-    expect(businessCategoryKey('café/pub')).toBe('cafe_pub');
-    expect(businessCategoryKey('Hotel/Motel')).toBe('hotel_motel');
+  it('reads a category written as words as well as one written as an id', () => {
+    expect(businessCategoryKey('Gas station')).toBe('gas_station');
+    expect(businessCategoryKey('café')).toBe('cafe');
     setLanguagePreference('es');
-    expect(businessCategoryName('petrol station')).toBe('Gasolinera');
-    expect(businessCategoryName('café/pub')).toBe('Café');
-    expect(businessCategoryName('hospital/polyclinic')).toBe('Hospital');
+    expect(businessCategoryName('Gas station')).toBe('Gasolinera');
   });
 
   it('falls back to the id in plain English when it has no name for it', () => {

@@ -16,7 +16,7 @@ LOCATION: "While Using the App" only. Background modes:
 - location: only during a trip: navigation the user starts, or Drive mode (alerts without a route), which starts while the app is open in the foreground and the phone moves at driving speed (Settings > Alerts > Automatic driving alerts turns this off). Guidance and alerts then continue with the screen locked. iOS shows its location indicator. Stops on End, on arrival, or once the phone has been stopped for 2.5 minutes.
 - audio: alert chimes and spoken guidance during that trip. No recording.
 
-DATA SENT, through our relay, which keeps no logs and removes the user's IP address: route start, stops and destination; search text; location rounded to about 1 km for nearby results; with the speed limit sign on (default) and no route to read, the last few positions. Providers: Geoapify; openrouteservice and LocationIQ when it is busy; TomTom when our own business index finds too little. Map tiles load from OpenFreeMap. No analytics, ads or tracking.
+DATA SENT, through our relay, which keeps no logs and removes the user's IP address: route start, stops and destination; search text; location rounded to about 1 km for nearby results; with the speed limit sign on (default) and no route to read, the last few positions. Providers: Geoapify; openrouteservice and LocationIQ when it is busy. Map tiles load from OpenFreeMap. No analytics, ads or tracking.
 
 HOW TO TEST (US locations; in Simulator use Features > Location > Freeway Drive):
 1. Finish onboarding and allow location.

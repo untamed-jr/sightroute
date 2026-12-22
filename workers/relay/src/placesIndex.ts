@@ -293,18 +293,6 @@ export function rank(text: number, distanceM: number, confidence: number): numbe
   return 0.55 * text + 0.35 / (1 + distanceM / 3000) + 0.1 * confidence;
 }
 
-/** A match good enough to count: the name, or its first word, starts with the query. */
-export const GOOD_TEXT = 0.7;
-
-/**
- * Whether the index answer is thin enough to ask the fallback provider: fewer than 3 good matches
- * and none whose whole name is the query.
- */
-export function needsFallback(hits: readonly IndexHit[]): boolean {
-  if (hits.some((h) => h.text === 1)) return false;
-  return hits.filter((h) => h.text >= GOOD_TEXT).length < 3;
-}
-
 /** How many query words to weigh against each other (each costs a directory read). */
 const WORDS_WEIGHED = 2;
 

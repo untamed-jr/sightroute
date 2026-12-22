@@ -161,7 +161,7 @@ export const PLACE_CATEGORIES: readonly PlaceCategory[] = [
 ];
 
 /** Where a business search result came from, for its credit (relay `/v1/business`). */
-export type PlaceSource = 'overture' | 'tomtom';
+export type PlaceSource = 'overture';
 
 export interface Place {
   id: string;
@@ -170,7 +170,7 @@ export interface Place {
   lat: number;
   lon: number;
   category?: string;
-  /** Set only on business search results: Overture Maps (self-hosted) or TomTom. */
+  /** Set only on business search results: Overture Maps (self-hosted). */
   source?: PlaceSource;
   /** Street address on its own ("1 Main St, Springfield, IL 62701"), when the answer has one. */
   address?: string;

@@ -39,9 +39,14 @@ export const mapEs: Shape<typeof mapEn> = {
   placesOverture: 'Lugares: Overture Maps',
   placesOvertureHint:
     'Abre el sitio web de Overture Maps Foundation. Los negocios vienen de sus datos abiertos.',
-  // The credit TomTom's terms are expected to ask for (not verified): kept in English.
-  searchByTomtom: 'Search by TomTom',
-  searchByTomtomHint: 'Abre el sitio web de TomTom. TomTom encontró algunos de estos negocios.',
+  // These credits are worded as their providers ask: kept in English.
+  searchByLocationiq: 'Search by LocationIQ.com',
+  searchByLocationiqHint:
+    'Abre el sitio web de LocationIQ. LocationIQ busca cuando Geoapify está ocupado.',
+  osmData: '© OpenStreetMap contributors',
+  openrouteservice: '© openrouteservice by HeiGIT | Data from OpenStreetMap',
+  openrouteserviceHint:
+    'Abre el sitio web de openrouteservice, que planifica las rutas cuando Geoapify está ocupado.',
 
   layersSheet: {
     title: 'Capas del mapa',
