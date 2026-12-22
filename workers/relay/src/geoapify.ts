@@ -193,8 +193,8 @@ export interface RouteUrlResult {
  * (maneuver types, street names and spoken instructions), `units`, `lang`, and one `avoid`
  * parameter: the road features from `costing_options` (`tolls|highways|ferries`) first, then
  * `location:lat,lon|...` from `exclude_locations`, joined with `|` as Geoapify's docs show
- * (`avoid=tolls:1|ferries|location:35.234045,-80.836392`). With the app's `speed_limits: true`,
- * `details` also has `route_details` (road attributes, including speed limits), which costs
+ * (`avoid=tolls:1|ferries|location:35.234045,-80.836392`). With the app's `speed_limits: true`
+ * or `road_classes: true`, `details` also has `route_details` (road attributes), which costs
  * Geoapify one more credit per waypoint pair. A trip's stops (intermediate `break` locations)
  * keep Geoapify's default `stopover`, one leg each; every waypoint pair costs a credit, which is
  * why `sanitize.ts` caps the locations at `MAX_LOCATIONS`.
@@ -223,10 +223,12 @@ export function geoapifyRouteUrl(
   const units = routingUnits(body);
   if (units) params.set('units', units);
   params.set('lang', routeLanguage(body));
-  // Road details (speed limits) cost one more credit per waypoint pair: only when asked.
+  // Road details (speed limits, road classes) cost one more credit per waypoint pair: only when asked.
   params.set(
     'details',
-    body.speed_limits === true ? 'instruction_details,route_details' : 'instruction_details',
+    body.speed_limits === true || body.road_classes === true
+      ? 'instruction_details,route_details'
+      : 'instruction_details',
   );
   params.set('format', 'json');
   withKey(url, cfg);
@@ -404,6 +406,26 @@ function legSpeedLimits(steps: Json[], last: number, miles: boolean): Json[] {
 }
 
 /**
+ * Where a leg is on service roads (alleys, driveways, parking aisles), `[[begin, end], ...]` by
+ * shape index, from the `road_class` of its `route_details` steps (`service_other` in the routing
+ * API reference). Neighbouring steps are merged. Null when no step has a class, so the app can
+ * tell "none" from "unknown".
+ */
+function legServiceRoads(steps: Json[], last: number): [number, number][] | null {
+  if (!steps.some((s) => typeof s.road_class === 'string')) return null;
+  const spans: [number, number][] = [];
+  for (const { road_class: roadClass, from_index: begin, to_index: end } of steps) {
+    if (roadClass !== 'service_other' || !isFiniteNumber(begin) || !isFiniteNumber(end)) continue;
+    if (!Number.isInteger(begin) || !Number.isInteger(end)) continue;
+    if (begin < 0 || end > last || end <= begin) continue;
+    const previous = spans[spans.length - 1];
+    if (previous && previous[1] === begin) previous[1] = end;
+    else spans.push([begin, end]);
+  }
+  return spans;
+}
+
+/**
  * With `route_details`, Geoapify splits a leg's steps into road segments, and a segment where no
  * turn is needed has no `instruction`. Such a step is folded into the maneuver before it, so the
  * app gets the same maneuvers as without the details.
@@ -476,6 +498,8 @@ function translateLeg(
   }
   const limits = legSpeedLimits(steps, last, miles);
   if (limits.length > 0) out.speed_limits = limits;
+  const service = legServiceRoads(steps, last);
+  if (service) out.service_roads = service;
   return out;
 }
 
@@ -484,7 +508,8 @@ function translateLeg(
  * id }`, where `trip` has `status`, `units`, `summary` and `legs` with `maneuvers` and a
  * precision-6 `shape`. Distances follow the result's `distance_units`: miles stay miles (trip
  * `units: "miles"`), meters become kilometers. With `route_details`, a leg also gets
- * `speed_limits` (see `legSpeedLimits`), which core reads into `Route.speedLimits`.
+ * `speed_limits` (see `legSpeedLimits`), which core reads into `Route.speedLimits`, and
+ * `service_roads` (see `legServiceRoads`), read into `Route.serviceRoads`.
  *
  * Returns `rejected` with {@link NO_ROUTE_CODE} when there is no route in the result, and
  * `unavailable` for anything it cannot translate, so the app never gets a 200 it can't parse.

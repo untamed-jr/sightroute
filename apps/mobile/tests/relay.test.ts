@@ -108,6 +108,15 @@ describe('relay client', () => {
     expect(body.units).toBe('kilometers');
   });
 
+  it('passes on the request for road classes, and reads the service roads', async () => {
+    const [leg] = VALHALLA_OK.trip.legs;
+    const legs = [{ ...leg, service_roads: [[0, 1]] }];
+    fetchMock.mockResolvedValue(jsonResponse({ trip: { ...VALHALLA_OK.trip, legs } }));
+    const [route] = await createRelayClient(BASE, TOKEN).route({ ...REQ, roadClasses: true });
+    expect(JSON.parse(String(lastCall().init.body))).toMatchObject({ road_classes: true });
+    expect(route?.serviceRoads).toEqual([{ beginShapeIndex: 0, endShapeIndex: 1 }]);
+  });
+
   it('headers include the token and never anything else identifying', async () => {
     fetchMock.mockImplementation(async () => jsonResponse(VALHALLA_OK));
     const client = createRelayClient(BASE, TOKEN);

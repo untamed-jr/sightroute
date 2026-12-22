@@ -7,6 +7,7 @@ import type {
   Route,
   RouteLeg,
   RouteRequest,
+  ServiceRoadSpan,
   SpeedLimitSpan,
   SpeedUnit,
 } from './types';
@@ -105,6 +106,8 @@ export function buildValhallaRequest(req: RouteRequest): Record<string, unknown>
   }
   // Not a Valhalla option: the relay reads it and asks Geoapify for road details.
   if (req.speedLimits) body.speed_limits = true;
+  // Likewise the relay's own; one that doesn't know it ignores it.
+  if (req.roadClasses) body.road_classes = true;
   const auto: Record<string, number> = {};
   for (const feature of req.avoid ?? []) {
     const key = AVOID_COSTING[feature];
@@ -229,6 +232,31 @@ function parseSpeedLimits(value: unknown, offset: number, legLength: number): Sp
   return out;
 }
 
+/**
+ * A leg's `service_roads` (another Sightroute extension the relay adds): `[[begin, end], ...]`,
+ * indexes into the leg's shape. Null when the leg has none, so the road classes are unknown; bad
+ * entries are dropped, never failing the route.
+ */
+function parseServiceRoads(
+  value: unknown,
+  offset: number,
+  legLength: number,
+): ServiceRoadSpan[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: ServiceRoadSpan[] = [];
+  let previousEnd = 0;
+  for (const entry of value) {
+    if (!Array.isArray(entry)) continue;
+    const [begin, end] = entry as unknown[];
+    if (!Number.isInteger(begin) || !Number.isInteger(end)) continue;
+    const [b, e] = [begin as number, end as number];
+    if (b < previousEnd || e <= b || e >= legLength) continue;
+    previousEnd = e;
+    out.push({ beginShapeIndex: b + offset, endShapeIndex: e + offset });
+  }
+  return out;
+}
+
 /** Up to two street names of the longest maneuvers, in route order. */
 function summarize(maneuvers: Maneuver[]): string {
   const byName = new Map<string, { length: number; first: number }>();
@@ -256,6 +284,8 @@ function parseTrip(trip: unknown, id: string): Route {
   const shape: LatLng[] = [];
   const maneuvers: Maneuver[] = [];
   const speedLimits: SpeedLimitSpan[] = [];
+  const serviceRoads: ServiceRoadSpan[] = [];
+  let classesKnown = true;
   const legs: RouteLeg[] = [];
 
   for (const leg of trip.legs) {
@@ -276,6 +306,9 @@ function parseTrip(trip: unknown, id: string): Route {
       const prev = speedLimits[speedLimits.length - 1];
       if (!prev || span.beginShapeIndex >= prev.endShapeIndex) speedLimits.push(span);
     }
+    const service = parseServiceRoads(leg.service_roads, offset, legShape.length);
+    if (service) serviceRoads.push(...service);
+    else classesKnown = false;
     let legLength = 0;
     let legTime = 0;
     for (const m of leg.maneuvers) {
@@ -324,6 +357,7 @@ function parseTrip(trip: unknown, id: string): Route {
     summary: summarize(maneuvers),
   };
   if (speedLimits.length > 0) route.speedLimits = speedLimits;
+  if (classesKnown) route.serviceRoads = serviceRoads;
   if (legs.length > 1) route.legs = legs;
   return route;
 }

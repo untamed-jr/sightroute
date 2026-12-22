@@ -258,8 +258,8 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       return fromUpstream(result, undefined, detail);
     }
     case 'valhalla': {
-      // Sightroute's speed-limit flag is not a Valhalla option.
-      const { speed_limits: _speedLimits, ...valhallaBody } = body;
+      // Sightroute's speed-limit and road-class flags are not Valhalla options.
+      const { speed_limits: _speedLimits, road_classes: _roadClasses, ...valhallaBody } = body;
       return fromUpstream(await callUpstream(routeUrl(env), JSON.stringify(valhallaBody)));
     }
     default:

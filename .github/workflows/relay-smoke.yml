@@ -2,7 +2,7 @@ name: Relay smoke test
 
 # Manual only: calls the deployed relay the way the app does and checks that the answers still
 # parse as the Valhalla and Pelias shapes the app reads. Run it after deploying the relay or
-# changing its upstream key. Each run should cost a few Geoapify credits (under 10 of the free
+# changing its upstream key. Each run should cost a few Geoapify credits (under 20 of the free
 # plan's 3,000 a day, if Geoapify charges a request's avoid points as one batch).
 #
 # Needs the repository variable EXPO_PUBLIC_RELAY_URL and the secret EXPO_PUBLIC_RELAY_TOKEN (the
@@ -244,6 +244,19 @@ jobs:
           if [ -s "$work/limits_miles.json" ] && jq -e '[.trip.legs[0].speed_limits[]?.speed_limit] | max > 85' \
               "$work/limits_miles.json" >/dev/null; then
             fail "limits_miles: a limit over 85 mph on I-5 means Geoapify answered in km/h"
+          fi
+
+          echo "== service roads (alleys, parking aisles)"
+          # From the parking lots of Dodger Stadium to Los Angeles City Hall: the start is on service
+          # roads, so the relay should report some. 2 credits. Without them the app can't steer
+          # routes off alleys, but routes still work, so this only warns.
+          body='{"locations":[{"lat":34.0739,"lon":-118.24,"type":"break"},{"lat":34.0537,"lon":-118.2428,"type":"break"}],"costing":"auto","directions_options":{"units":"miles","language":"en-US"},"id":"sightroute","road_classes":true}'
+          if call service_roads POST /v1/route "$body"; then
+            jq -r '.trip.legs[0].service_roads
+              | if . == null then "  no road classes came back" else "  service stretches: \(length) \(.)" end' \
+              "$work/service_roads.json"
+            jq -e '(.trip.legs[0].service_roads // []) | length > 0' "$work/service_roads.json" >/dev/null \
+              || echo "::warning::service_roads: none reported from a parking lot; the app can't steer routes off alleys"
           fi
 
           echo "== road avoids mixed with location avoids"
