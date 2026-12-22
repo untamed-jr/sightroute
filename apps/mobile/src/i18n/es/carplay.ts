@@ -58,5 +58,16 @@ export const carplayEs: Shape<typeof carplayEn> = {
     unavailable: ['Sightroute no puede obtener tu ubicación ahora.', 'Ubicación no disponible'],
   },
 
-  setup: ['Sightroute aún no está configurado.', 'Sin configurar'],
+  location: {
+    needed: [
+      'Sightroute necesita acceso a la ubicación para las rutas y los avisos de cámaras. El mapa y la búsqueda sí funcionan.',
+      'Falta acceso a la ubicación para rutas y avisos.',
+      'Falta acceso a la ubicación',
+    ],
+    off: [
+      'La ubicación está desactivada para Sightroute. El mapa y la búsqueda funcionan, pero no las rutas ni los avisos de cámaras.',
+      'Ubicación desactivada: sin rutas ni avisos.',
+      'Ubicación desactivada',
+    ],
+  },
 };

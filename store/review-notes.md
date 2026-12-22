@@ -27,7 +27,7 @@ HOW TO TEST (US locations; in Simulator use Features > Location > Freeway Drive)
 6. Settings: alert types, voice, language (English/Spanish), clear data. About: data credits and privacy policy.
 
 ALSO IN THIS BUILD:
-- CarPlay (navigation entitlement): finish iPhone onboarding, connect CarPlay, search, pick a route, tap Go.
+- CarPlay (navigation entitlement): connect CarPlay, open Sightroute, search, pick a route, tap Go. Works before iPhone onboarding; only the iOS location prompt appears on the iPhone.
 - Live Activity: start a trip and lock the phone.
 - Widgets: add Sightroute from the Home or Lock Screen widget gallery.
 - Siri/Shortcuts: actions are listed in the Shortcuts app.

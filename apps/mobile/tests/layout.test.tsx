@@ -10,6 +10,8 @@ import RootLayout from '../src/app/_layout';
 import About from '../src/app/about';
 import { strings } from '../src/i18n';
 import { useLanguage } from '../src/i18n/language';
+import { useTripHub } from '../src/nav/tripHub';
+import { useCarTripScreen } from '../src/nav/useCarTripScreen';
 import Onboarding from '../src/app/onboarding';
 import { SETTINGS_STORAGE_KEY, useSettings } from '../src/state/settings';
 
@@ -50,6 +52,23 @@ describe('root layout', () => {
     await act(async () => useSettings.getState().set({ onboarded: true }));
     expect(router.getPathname()).toBe('/');
     expect(screen.getByText('map home')).toBeTruthy();
+  });
+
+  it('keeps setup on the phone during a trip started in the car, then shows that trip', async () => {
+    function Home() {
+      useCarTripScreen();
+      return <Text>map home</Text>;
+    }
+    useTripHub.getState().startCarTrip();
+    try {
+      const router = await renderRouter({ ...routes, index: Home }, { initialUrl: '/' });
+      expect(router.getPathname()).toBe('/onboarding');
+      await act(async () => useSettings.getState().set({ onboarded: true }));
+      expect(router.getPathnameWithParams()).toBe('/navigate?mode=carplay');
+      expect(useTripHub.getState().carTrip).not.toBeNull();
+    } finally {
+      await act(async () => useTripHub.getState().endCarTrip());
+    }
   });
 
   it.each(['/about', '/search', '/navigate'])(

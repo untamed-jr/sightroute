@@ -5,6 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { navStrings } from '../i18n/nav';
 import { palette } from '../theme/tokens';
 import { toFix, type LocationLike } from './fix';
+import { requestLocationAccess } from './locationRequest';
 import { requestTripNotificationPermission } from './notificationPermission';
 
 /**
@@ -107,11 +108,11 @@ export function whenStaleTrackingStopped(): Promise<void> {
 
 async function ensureForegroundPermission(): Promise<void> {
   // Foreground ("When In Use") only. requestBackgroundPermissionsAsync must never be called.
-  let permission = await Location.getForegroundPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain) {
-    permission = await Location.requestForegroundPermissionsAsync();
-  }
-  if (!permission.granted) throw new TripTrackingError('permission');
+  const permission = await Location.getForegroundPermissionsAsync();
+  if (permission.granted) return;
+  // Shared with CarPlay's own request: one left unanswered here would hold up every later trip.
+  if (permission.canAskAgain && (await requestLocationAccess())) return;
+  throw new TripTrackingError('permission');
 }
 
 function taskOptions(mode: TripMode): Location.LocationTaskOptions {

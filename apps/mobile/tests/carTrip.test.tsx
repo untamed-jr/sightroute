@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { Place } from '@sightroute/core';
+import { CameraIndex, type Camera, type Place } from '@sightroute/core';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
@@ -20,12 +20,15 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default,
 );
+/** The latest props of each map part, by its id (or its name). */
+const mockMapProps: Record<string, Record<string, unknown>> = {};
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const stub = (name: string) => {
-    const Stub = (props: { children?: React.ReactNode; testID?: string }) => (
-      <View testID={props.testID ?? name}>{props.children}</View>
-    );
+    const Stub = (props: { children?: React.ReactNode; testID?: string; id?: string }) => {
+      mockMapProps[props.id ?? name] = props;
+      return <View testID={props.testID ?? name}>{props.children}</View>;
+    };
     Stub.displayName = name;
     return Stub;
   };
@@ -66,9 +69,10 @@ jest.mock('../src/alerts/sounds', () => ({
 }));
 // Keep camera data in its loading state: the real loader would read the bundled snapshot and
 // fetch the manifest.
+const mockCameras: { index: CameraIndex | null } = { index: null };
 jest.mock('../src/data/useCameraIndex', () => ({
-  useCameraIndex: () => ({ index: null, cameras: [], status: 'loading' }),
-  getCameraIndex: () => null,
+  useCameraIndex: () => ({ index: mockCameras.index, cameras: [], status: 'loading' }),
+  getCameraIndex: () => mockCameras.index,
 }));
 jest.mock('expo-task-manager', () => ({
   defineTask: jest.fn(),
@@ -77,7 +81,7 @@ jest.mock('expo-task-manager', () => ({
 }));
 const mockLocation = { started: false, permission: { granted: true, canAskAgain: true } };
 jest.mock('expo-location', () => ({
-  Accuracy: { BestForNavigation: 6 },
+  Accuracy: { BestForNavigation: 6, High: 4 },
   ActivityType: { AutomotiveNavigation: 2 },
   getForegroundPermissionsAsync: jest.fn(async () => mockLocation.permission),
   requestForegroundPermissionsAsync: jest.fn(async () => mockLocation.permission),
@@ -89,11 +93,14 @@ jest.mock('expo-location', () => ({
   stopLocationUpdatesAsync: jest.fn(async () => {
     mockLocation.started = false;
   }),
-  watchPositionAsync: jest.fn(),
+  getLastKnownPositionAsync: jest.fn(async () => null),
+  watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { router } = require('expo-router') as { router: Record<string, jest.Mock> };
+const Speech = require('expo-speech') as { speak: jest.Mock };
+const Location = require('expo-location') as Record<string, jest.Mock>;
 const TaskManager = require('expo-task-manager') as { defineTask: jest.Mock };
 /* eslint-enable @typescript-eslint/no-require-imports */
 type Executor = (body: { data: unknown; error: unknown }) => Promise<void>;
@@ -142,6 +149,7 @@ describe('a trip started in the car', () => {
     jest.clearAllMocks();
     mockLocation.started = false;
     mockLocation.permission = { granted: true, canAskAgain: true };
+    mockCameras.index = null;
     delete mockParams.mode;
     useSettings.getState().resetAll();
     const trip = useTrip.getState();
@@ -300,6 +308,88 @@ describe('a trip started in the car', () => {
       pathname: '/navigate',
       params: { mode: 'carplay' },
     });
+  });
+});
+
+describe('before setup on the phone', () => {
+  const camera: Camera = { id: 'cam-1', type: 'alpr', lat: 0, lon: 1300 / 111_195 };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockLocation.started = false;
+    mockLocation.permission = { granted: true, canAskAgain: true };
+    mockCameras.index = new CameraIndex([camera]);
+    useSettings.getState().resetAll();
+    useTrip.getState().clear();
+    useTripHub.setState({ view: null, carTrip: null });
+    useCarPlayUi.getState().recenter();
+    useCarPlayUi.setState({ connected: true, preview: null, locationAccess: null });
+  });
+
+  it('guides aloud and warns about cameras, with no phone screen and setup left undone', async () => {
+    expect(useSettings.getState().onboarded).toBe(false);
+    planTrip();
+    await render(<CarPlayRoot />);
+    await act(async () => useTripHub.getState().startCarTrip());
+    await settle();
+    await deliver(fixAt(0));
+    expect(Speech.speak).toHaveBeenCalledWith(
+      expect.stringContaining('First Street'),
+      expect.anything(),
+    );
+    // The first instruction has been said; the queue speaks one line at a time.
+    await act(async () => (Speech.speak.mock.calls[0]![1] as { onDone(): void }).onDone());
+    await deliver(fixAt(1000));
+    await deliver(fixAt(1010));
+    expect(useTripHub.getState().view?.alert?.camera.id).toBe('cam-1');
+    // The spoken line waits for the chime (0.7 s) to finish.
+    await act(async () => new Promise<void>((r) => setTimeout(r, 900)));
+    expect(Speech.speak).toHaveBeenCalledWith(
+      expect.stringMatching(/license plate/i),
+      expect.anything(),
+    );
+    expect(useSettings.getState().onboarded).toBe(false);
+  });
+
+  it('without location, shows the country and the cameras in view, or the place picked', async () => {
+    mockLocation.permission = { granted: false, canAskAgain: true };
+    await render(<CarPlayRoot />);
+    await settle();
+    expect(Location.watchPositionAsync).not.toHaveBeenCalled();
+    expect(mockMapProps.Camera).toMatchObject({ zoom: 3 });
+    await act(async () => useCarPlayUi.getState().zoomBy(1));
+    expect(mockMapProps.Camera).toMatchObject({ zoom: 4 });
+
+    const show = (zoom: number) =>
+      act(async () =>
+        (mockMapProps['Map'] as { onRegionDidChange(e: object): void }).onRegionDidChange({
+          nativeEvent: { center: [0, 0], zoom, bounds: [-0.1, -0.1, 0.1, 0.1] },
+        }),
+      );
+    const drawn = () =>
+      (mockMapProps['carplay-cameras-points'] as { data: { features: unknown[] } }).data.features;
+    expect(drawn()).toHaveLength(0);
+    await show(12);
+    expect(drawn()).toHaveLength(1);
+    await show(4);
+    expect(drawn()).toHaveLength(1);
+
+    await act(async () => useCarPlayUi.setState({ place: { lat: 0, lon: 0.01 } }));
+    expect(mockMapProps.Camera).toMatchObject({ center: [0.01, 0], zoom: 14.5 });
+  });
+
+  it('starts following when location is granted later', async () => {
+    mockLocation.permission = { granted: false, canAskAgain: true };
+    await render(<CarPlayRoot />);
+    await settle();
+    mockLocation.permission = { granted: true, canAskAgain: true };
+    Location.getLastKnownPositionAsync!.mockImplementationOnce(async () => ({
+      coords: { latitude: 0, longitude: 0.02, heading: -1 },
+    }));
+    await act(async () => useCarPlayUi.setState({ locationAccess: 'granted' }));
+    await settle();
+    expect(Location.watchPositionAsync).toHaveBeenCalledTimes(1);
+    expect(mockMapProps.Camera).toMatchObject({ center: [0.02, 0], zoom: 14.5 });
   });
 });
 

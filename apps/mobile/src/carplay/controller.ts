@@ -12,6 +12,11 @@ import type {
 } from '../../modules/carplay';
 import { getCameraIndex } from '../data/useCameraIndex';
 import { carplayStrings } from '../i18n/carplay';
+import {
+  getLocationAccess,
+  requestLocationAccess,
+  type LocationAccess,
+} from '../nav/locationRequest';
 import { useTripHub, type TripView } from '../nav/tripHub';
 import { getSearchBias } from '../routing/location';
 import { planTrip, type PlanError } from '../routing/planTrip';
@@ -43,11 +48,17 @@ export interface CarPlayControllerDeps {
   planTrip: typeof planTrip;
   getSearchBias: () => Promise<LatLng | undefined>;
   getCameraIndex: () => CameraIndex | null;
+  /** Location access as it stands; never asks. */
+  getLocationAccess: () => Promise<LocationAccess>;
+  /** The system's location prompt, which iOS shows on the phone. It may never be answered. */
+  requestLocationAccess: () => Promise<unknown>;
   /** Resolves when stored settings have been read. */
   whenReady: () => Promise<void>;
   now: () => Date;
   /** Typing pause before a search is sent, as on the phone. */
   searchDelayMs: number;
+  /** How often to look again while location isn't granted: iOS doesn't say when that changes. */
+  locationCheckMs: number;
 }
 
 export const defaultCarPlayDeps: Omit<CarPlayControllerDeps, 'native'> = {
@@ -55,9 +66,12 @@ export const defaultCarPlayDeps: Omit<CarPlayControllerDeps, 'native'> = {
   planTrip,
   getSearchBias,
   getCameraIndex,
+  getLocationAccess,
+  requestLocationAccess,
   whenReady: whenSettingsHydrated,
   now: () => new Date(),
   searchDelayMs: 300,
+  locationCheckMs: 5000,
 };
 
 const BUTTON = {
@@ -97,26 +111,28 @@ function previewMap(): CarPlayMapConfig {
   };
 }
 
-const SETUP_MAP: CarPlayMapConfig = { leadingButtons: [], trailingButtons: [], mapButtons: [] };
-
-function planErrorText(error: PlanError): readonly string[] {
+/** What went wrong, in words. `access` tells location being off from no position right now. */
+function planErrorText(error: PlanError, access: LocationAccess): readonly string[] {
   switch (error) {
     case 'unavailable':
       return t.planning.unavailable;
     case 'no_route':
       return t.planning.noRoute;
     case 'no_location':
-      return t.planning.noLocation;
+      if (access === 'granted') return t.trip.unavailable;
+      return access === 'undetermined' ? t.location.needed : t.planning.noLocation;
   }
 }
 
 /**
  * - `off`: no car connected (or settings not read yet).
- * - `setup`: the app was never set up on the phone; the car shows a note and the map.
  * - `browse`: the map with Search and Places, and the trip preview.
  * - `trip`: a trip is running, on either display.
  */
-type Mode = 'off' | 'setup' | 'browse' | 'trip';
+type Mode = 'off' | 'browse' | 'trip';
+
+/** The alert that says location isn't available. */
+const LOCATION_NOTICE = 'location';
 
 function isRunning(view: TripView): boolean {
   return view.nav.status === 'starting' || view.nav.status === 'active';
@@ -130,6 +146,9 @@ function notice(id: string, titleVariants: readonly string[]): CarPlayAlert {
  * Drives the CarPlay display. It owns no trip logic: search, planning, the trip itself, guidance
  * and camera alerts are the phone's own code and stores. This turns the car's buttons and
  * templates into calls on them, and their state into what CarPlay's templates show.
+ *
+ * It works the same before the app has been set up on the phone: everything runs on the default
+ * settings, and setup stays waiting on the phone (nothing here marks it as done).
  *
  * Not a React component, because it has to work with no phone screen mounted (the app was
  * launched by the car) and its output is native templates, not views.
@@ -148,6 +167,11 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
   let ready = false;
   let syncing = false;
   let syncAgain = false;
+
+  // Alerts, and location access.
+  let alertUp: string | undefined;
+  let locationNoticeShown = false;
+  let locationTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Search.
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -194,16 +218,55 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     if (useCarPlayUi.getState().preview) useCarPlayUi.setState({ preview: null });
   }
 
-  function enterSetup(): void {
-    mode = 'setup';
-    run(native.configureMap(SETUP_MAP));
-    run(native.presentAlert(notice('setup', t.setup)));
+  function showNotice(id: string, titleVariants: readonly string[]): void {
+    alertUp = id;
+    run(native.presentAlert(notice(id, titleVariants)));
+  }
+
+  function closeNotice(): void {
+    if (alertUp === undefined) return;
+    alertUp = undefined;
+    run(native.dismissAlert());
+  }
+
+  /**
+   * Asks for location. Never waited on: with the phone out of sight the prompt can stay
+   * unanswered, and the car's screen has to work meanwhile.
+   */
+  function askForLocation(): void {
+    deps.requestLocationAccess().then(
+      () => void checkLocation(),
+      () => undefined,
+    );
+  }
+
+  /**
+   * Reads location access for the map, and looks again until it is granted. If it isn't, says so
+   * once per run of the app, in words that ask nothing of the driver (Apple's CarPlay guide:
+   * say what the condition is, never to use the iPhone).
+   */
+  async function checkLocation({ ask = false } = {}): Promise<void> {
+    const access = await deps.getLocationAccess();
+    if (!connected) return;
+    if (locationTimer !== undefined) clearTimeout(locationTimer);
+    locationTimer = undefined;
+    if (useCarPlayUi.getState().locationAccess !== access) {
+      useCarPlayUi.setState({ locationAccess: access });
+    }
+    if (access === 'granted') {
+      if (alertUp === LOCATION_NOTICE) closeNotice();
+      return;
+    }
+    locationTimer = setTimeout(() => void checkLocation(), deps.locationCheckMs);
+    if (mode === 'browse' && !locationNoticeShown) {
+      locationNoticeShown = true;
+      showNotice(LOCATION_NOTICE, access === 'undetermined' ? t.location.needed : t.location.off);
+    }
+    if (ask && access === 'undetermined') askForLocation();
   }
 
   function enterBrowse(): void {
-    const from = mode;
     mode = 'browse';
-    if (from === 'setup') run(native.dismissAlert());
     run(native.configureMap(browseMap()));
   }
 
@@ -250,7 +313,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     if (mode !== 'trip' || tripKey !== key) {
       // A trip begins (or a different one replaces it): clear the car's screen for guidance.
       if (mode === 'trip') leaveTrip(null);
-      if (mode === 'setup') run(native.dismissAlert());
+      closeNotice();
       mode = 'trip';
       tripKey = key;
       stopSearching();
@@ -338,17 +401,13 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     }
 
     if (mode === 'trip') leaveTrip(view);
-    if (!useSettings.getState().onboarded) {
-      if (mode !== 'setup') enterSetup();
-    } else if (mode !== 'browse') {
-      enterBrowse();
-    }
+    if (mode !== 'browse') enterBrowse();
 
     // A trip the car was running is over: say why if it could not run, and let its host go.
     if (hub.carTrip && view?.host === 'carplay') {
       if (view.nav.status === 'error') {
         const text = view.nav.error === 'permission' ? t.trip.permission : t.trip.unavailable;
-        run(native.presentAlert(notice('trip-error', text)));
+        showNotice('trip-error', text);
       }
       hub.endCarTrip();
     }
@@ -381,6 +440,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     void deps.whenReady().then(() => {
       ready = true;
       sync();
+      void checkLocation({ ask: true });
     });
   }
 
@@ -389,9 +449,13 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     mode = 'off';
     stopSearching();
     stopPlanning();
+    if (locationTimer !== undefined) clearTimeout(locationTimer);
+    locationTimer = undefined;
+    alertUp = undefined;
     preview = null;
     resetTripRecord();
-    useCarPlayUi.setState({ connected: false, preview: null, following: true, zoomOffset: 0 });
+    useCarPlayUi.getState().recenter();
+    useCarPlayUi.setState({ connected: false, preview: null });
   }
 
   async function answerSearch(text: string, requestId: number): Promise<void> {
@@ -481,12 +545,23 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
       signal: abort.signal,
     });
     if (abort.signal.aborted || mode !== 'browse') return;
-    planAbort = undefined;
-
     if (result.error) {
-      run(native.presentAlert(notice('plan-error', planErrorText(result.error))));
+      // Read again: access can have changed since the car connected.
+      const access = await deps.getLocationAccess();
+      if (abort.signal.aborted || mode !== 'browse') return;
+      planAbort = undefined;
+      const locationOff = result.error === 'no_location' && access !== 'granted';
+      showNotice(locationOff ? LOCATION_NOTICE : 'plan-error', planErrorText(result.error, access));
+      if (locationOff) {
+        locationNoticeShown = true;
+        // No route without a start, but the map can still show the place and its cameras.
+        useCarPlayUi.getState().recenter();
+        useCarPlayUi.setState({ place: { lat: place.lat, lon: place.lon } });
+        void checkLocation({ ask: true });
+      }
       return;
     }
+    planAbort = undefined;
     const plan = result.data;
     const trip = useTrip.getState();
     trip.setPlanned(plan, plan.mode === 'privacy');
@@ -593,11 +668,14 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
         const view = useTripHub.getState().view;
         if (e.reason === 'user' && view?.alert?.camera.id === e.id) view.dismissAlert();
       }),
-      native.addListener('onAlertAction', () => run(native.dismissAlert())),
+      native.addListener('onAlertAction', () => {
+        alertUp = undefined;
+        run(native.dismissAlert());
+      }),
     ];
     const unsubscribeHub = useTripHub.subscribe(sync);
     const unsubscribeSettings = useSettings.subscribe((now, before) => {
-      if (now.onboarded !== before.onboarded || now.units !== before.units) {
+      if (now.units !== before.units) {
         // Units are part of what was sent: send guidance again in the new ones.
         guidanceKey = undefined;
         sync();

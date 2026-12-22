@@ -3,14 +3,17 @@ import {
   Map,
   type CameraProps,
   type CameraRef,
+  type MapRef,
   type ViewState,
 } from '@maplibre/maplibre-react-native';
-import { useEffect, useMemo, useRef } from 'react';
+import type { BBox } from '@sightroute/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useCameraIndex } from '../data/useCameraIndex';
 import { mapStrings } from '../i18n/map';
 import { CameraLayer } from '../map/CameraLayer';
+import { bboxFromBounds, needsRefeed, selectViewport } from '../map/cameraFeatures';
 import { PuckLayer } from '../map/PuckLayer';
 import { RouteLayer } from '../map/RouteLayer';
 import { StopsLayer } from '../map/StopsLayer';
@@ -23,9 +26,9 @@ import { useSettings } from '../state/settings';
 import { useReduceMotion } from '../theme/useReduceMotion';
 import { pannedCenter } from './mapMoves';
 import { useCarLocation } from './useCarLocation';
-import { useCarPlayUi } from './uiStore';
+import { MAX_ZOOM_OFFSET, useCarPlayUi } from './uiStore';
 
-/** The contiguous United States, shown until the first position arrives. */
+/** The contiguous United States, shown until the first position arrives (or without location). */
 const US_CENTER: [number, number] = [-98.5, 39.5];
 const US_ZOOM = 3;
 
@@ -54,6 +57,8 @@ export function CarPlayMap() {
   const preview = useCarPlayUi((s) => s.preview);
   const move = useCarPlayUi((s) => s.move);
   const connected = useCarPlayUi((s) => s.connected);
+  const locationAccess = useCarPlayUi((s) => s.locationAccess);
+  const place = useCarPlayUi((s) => s.place);
   const mapCameraTypes = useSettings((s) => s.mapCameraTypes);
   const { index } = useCameraIndex();
 
@@ -61,7 +66,7 @@ export function CarPlayMap() {
   const nav = view?.nav;
   const tripRunning = nav !== undefined && (nav.status === 'starting' || nav.status === 'active');
   // A running trip brings its own fixes; otherwise watch the position while the car is connected.
-  const idle = useCarLocation(connected && !tripRunning);
+  const idle = useCarLocation(connected && !tripRunning, locationAccess);
 
   const position = tripRunning ? (nav.progress?.snapped ?? nav.fix) : idle.position;
   const heading = tripRunning ? nav.heading : undefined;
@@ -82,8 +87,24 @@ export function CarPlayMap() {
       reduceMotion,
     }) + CAR_ZOOM_SHIFT;
 
-  const cameras = useNearbyCameras(index, position, mapCameraTypes);
+  const nearby = useNearbyCameras(index, position, mapCameraTypes);
 
+  // Without a position (location is off, or no fix yet) there is no "around the car": show the
+  // cameras of whatever the map shows, counted per area when zoomed out, as the phone's map does.
+  const unplaced = !tripRunning && !position;
+  const [visible, setVisible] = useState<{ bbox: BBox; zoom: number } | null>(null);
+  const inView = useMemo(
+    () =>
+      unplaced && index && visible
+        ? selectViewport(index, visible.bbox, visible.zoom, mapCameraTypes)
+        : null,
+    [unplaced, index, visible, mapCameraTypes],
+  );
+  const center = position ?? (unplaced ? (place ?? undefined) : undefined);
+  const overview = unplaced && !place;
+  useEffect(() => useCarPlayUi.getState().setOverview(overview), [overview]);
+
+  const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const viewState = useRef<ViewState | null>(null);
 
@@ -145,11 +166,21 @@ export function CarPlayMap() {
         easing: 'ease',
       };
     }
-    if (!following || !position) return {};
-    const center: [number, number] = [position.lon, position.lat];
+    if (!following) return {};
+    if (overview) {
+      return {
+        center: US_CENTER,
+        bearing: 0,
+        pitch: 0,
+        zoom: US_ZOOM + zoomOffset,
+        duration: MOVE_MS,
+      };
+    }
+    if (!center) return {};
+    const lngLat: [number, number] = [center.lon, center.lat];
     if (tripRunning) {
       return {
-        center,
+        center: lngLat,
         bearing: heading ?? 0,
         pitch: TRIP_PITCH,
         zoom: tripZoom + zoomOffset,
@@ -160,10 +191,11 @@ export function CarPlayMap() {
       };
     }
     return {
-      center,
+      center: lngLat,
       bearing: 0,
       pitch: 0,
-      zoom: BROWSE_ZOOM + zoomOffset,
+      // An offset from the overview can still be larger, until it is reset.
+      zoom: BROWSE_ZOOM + Math.min(zoomOffset, MAX_ZOOM_OFFSET),
       padding,
       duration: 1000,
       easing: 'linear',
@@ -172,7 +204,8 @@ export function CarPlayMap() {
     previewRoutes,
     previewDestination,
     following,
-    position,
+    overview,
+    center,
     tripRunning,
     tripZoom,
     heading,
@@ -186,19 +219,32 @@ export function CarPlayMap() {
   );
   const selectedId = preview ? preview.selectedId : route?.id;
 
+  const onViewState = (state: ViewState) => {
+    viewState.current = state;
+    if (!unplaced) return;
+    const bbox = bboxFromBounds(state.bounds);
+    // As on the phone's map: select again only when the view leaves the area already selected.
+    if (!inView || needsRefeed(inView, bbox, state.zoom)) setVisible({ bbox, zoom: state.zoom });
+  };
+
   const showsRoutes = routes.length > 0;
   return (
     <View style={styles.fill} pointerEvents="none">
       <Map
+        ref={mapRef}
         style={styles.fill}
         mapStyle={MAP_STYLES[scheme]}
         compass={false}
         logo={false}
         scaleBar={false}
         attribution={false}
-        onRegionDidChange={(e) => {
-          viewState.current = e.nativeEvent;
+        onDidFinishLoadingMap={() => {
+          mapRef.current
+            ?.getViewState()
+            .then(onViewState)
+            .catch(() => undefined);
         }}
+        onRegionDidChange={(e) => onViewState(e.nativeEvent)}
         testID="carplay-map"
       >
         <Camera
@@ -215,7 +261,8 @@ export function CarPlayMap() {
 
         <CameraLayer
           id="carplay-cameras"
-          cameras={cameras}
+          cameras={inView?.cameras ?? nearby}
+          aggregates={inView?.aggregates}
           visibleTypes={mapCameraTypes}
           highlightedId={view?.alert?.camera.id}
         />
