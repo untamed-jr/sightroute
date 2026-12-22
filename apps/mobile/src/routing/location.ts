@@ -1,6 +1,8 @@
 import type { LatLng } from '@sightroute/core';
 import * as Location from 'expo-location';
 
+import { requestLocationPermission } from '../nav/locationRequest';
+
 /** How old a last-known fix may be to plan from it. */
 const ORIGIN_MAX_AGE_MS = 2 * 60_000;
 /** A last-known fix less accurate than this is replaced by a fresh one. */
@@ -82,8 +84,8 @@ export async function requestForegroundLocation(
       await openSettings();
       return false;
     }
-    const next = await Location.requestForegroundPermissionsAsync();
-    return next.status === Location.PermissionStatus.GRANTED;
+    const next = await requestLocationPermission();
+    return next?.status === Location.PermissionStatus.GRANTED;
   } catch {
     return false;
   }

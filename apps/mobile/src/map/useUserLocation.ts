@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
 import { toFix } from '../nav/fix';
+import { requestLocationPermission } from '../nav/locationRequest';
 
 export type LocationPermission = 'unknown' | 'granted' | 'denied';
 
@@ -59,7 +60,8 @@ export function useUserLocation(options: { speed?: boolean } = {}): UserLocation
       try {
         let res = await Location.getForegroundPermissionsAsync();
         if (!res.granted && res.status === 'undetermined') {
-          res = await Location.requestForegroundPermissionsAsync();
+          const answer = await requestLocationPermission();
+          if (answer) res = answer;
         }
         if (cancelled) return;
         if (!apply(res)) setPermission('denied');
@@ -111,11 +113,9 @@ export function useUserLocation(options: { speed?: boolean } = {}): UserLocation
       await Linking.openSettings().catch(() => undefined);
       return;
     }
-    try {
-      apply(await Location.requestForegroundPermissionsAsync());
-    } catch {
-      setPermission('denied');
-    }
+    const answer = await requestLocationPermission();
+    if (answer) apply(answer);
+    else setPermission('denied');
   }, [apply]);
 
   return { permission, position, fix, request };
