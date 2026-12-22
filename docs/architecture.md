@@ -196,6 +196,18 @@ flowchart TD
   shows "Routing temporarily unavailable" while the map and alerts keep working.
 - On reroute (off the route for 2 consecutive fixes beyond 40 m plus GPS accuracy, and at least
   10 s since the last reroute), the same loop runs again with the same Privacy route setting.
+- **Alleys and parking aisles** (`packages/core/src/serviceRoads.ts`). Geoapify has no option to
+  penalise service roads, so the planner checks for them: every request carries
+  `road_classes: true`, and the relay returns the stretches whose class is `service_other` as
+  `Route.serviceRoads`. Up to 150 m at the start or end of a leg is fine, and under 60 m in
+  between. If the fastest route has more, it is asked for again with avoid points in the middle of
+  the blocks past the first 60 m; if that doesn't help, once more with points only past 200 m. The
+  answer replaces the route if it is clearly less on service roads, at most 2 minutes longer (less
+  for a small gain) and adds no U-turn; otherwise the route stays, as it does when the service
+  road is the only access. Privacy rounds keep the points that worked, after the camera points,
+  and give them up if they stand in the way; a Privacy pick is never swapped for one with more
+  cameras. The step stops after 6 s and never fails or degrades a plan. Routes from the backup
+  router have no road classes and are left alone. Reroutes and CarPlay use the same planner.
 - **Route options** (Settings → Route options: avoid tolls, highways, ferries; all off by default)
   go on every request of the plan as `RouteRequest.avoid`: the first request, each avoidance
   round and reroutes, which keep the options the trip started with. Core sends them as Valhalla's
@@ -277,7 +289,7 @@ store (`puckStyle`, `showSpeedLimit`, `speedingThreshold`, `speedingChime`).
   CarPlay; the dot while the course is unknown. The home map uses MapLibre's native user location, which the app does not draw.
 - **Speed limits.** With the sign on, route requests carry `speed_limits: true`
   (`RouteRequest.speedLimits`). The relay then adds Geoapify's `route_details` (one more credit
-  per request) and returns per-leg `speed_limits` spans by shape index, which core parses into
+  per request, shared with the road classes above) and returns per-leg `speed_limits` spans by shape index, which core parses into
   `Route.speedLimits`, dropping anything malformed. `speedReadout` (`src/nav/speedReadout.ts`)
   shows the span for the segment the driver is snapped to, only while on the route, and the speed
   only from a valid GPS speed; unknown means no sign, never a guess. Red, and "over the limit" in

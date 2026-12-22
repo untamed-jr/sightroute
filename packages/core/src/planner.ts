@@ -1,6 +1,7 @@
 import { projectToSegment } from './geo';
 import { encodePolyline } from './polyline';
 import { camerasOnRoute, type RouteCameraHit } from './match';
+import { isBetterOffService, serviceAvoidPoints, type ServiceAvoidance } from './serviceRoads';
 import type { CameraIndex } from './spatial';
 import type { CameraType, LatLng, Route, RouteProvider, RouteRequest } from './types';
 import { ValhallaError } from './valhalla';
@@ -77,6 +78,8 @@ export class NoRouteError extends Error {
 const ALTERNATES = 2;
 const MAX_ROUTES = 3;
 const RETRY_DELAY_MS = 1000;
+/** The most time spent looking for a way off service roads: the plan is already good to drive. */
+const SERVICE_TIMEOUT_MS = 6000;
 
 /**
  * Why a provider call failed, from the error alone: core can't see the app's relay error types,
@@ -147,6 +150,16 @@ function shapeKey(r: Route): string {
  *    "fastest" is the fastest route of the first response.
  * 4. Recommends the fewest cameras, ties broken by duration (privacy), or the fastest route.
  *
+ * Alleys, driveways and parking aisles are for leaving the start and reaching a stop or the
+ * destination. When the fastest route of the first response stays on them longer than that (see
+ * `serviceRoads.ts`), it is asked for again with avoid points on them, at most twice, and replaced
+ * if the answer is better and not much longer. The Privacy rounds then keep those points while
+ * they help: they come after every camera point, and are given up when they leave no route, when
+ * nothing else is left to try and in the last round, so an alley that is the only way past the
+ * cameras is still found. A Privacy pick that still ends up on service roads gets at most three
+ * requests of its own, and is only replaced by a route with no more cameras. This step never fails or degrades
+ * a plan: on any error or timeout the route stays as it was.
+ *
  * A trip with stops (`req.stops`) is planned the same way, as one multi-leg route: every request,
  * avoidance rounds included, carries the stops, and cameras are counted and excluded along all of
  * its legs. Routers give no alternates for such routes, so each round returns one route.
@@ -174,10 +187,10 @@ export async function planRoutes(
   const seenShapes = new Set<string>();
   const usedIds = new Set<string>();
 
-  const addRoutes = (routes: Route[], round: number): void => {
-    routes.forEach((route, i) => {
+  const addRoutes = (routes: Route[], round: number | string): ScoredRoute[] =>
+    routes.flatMap((route, i) => {
       const key = shapeKey(route);
-      if (seenShapes.has(key)) return;
+      if (seenShapes.has(key)) return [];
       seenShapes.add(key);
       let id = route.id || `route-${round}-${i}`;
       if (usedIds.has(id)) id = `${id}~${round}-${i}`;
@@ -185,9 +198,10 @@ export async function planRoutes(
       usedIds.add(id);
       const hits =
         avoidTypes.length > 0 ? camerasOnRoute(route.shape, index, { types: avoidTypes }) : [];
-      pool.push({ ...route, id, hits, cameraCount: hits.length });
+      const scored = { ...route, id, hits, cameraCount: hits.length };
+      pool.push(scored);
+      return [scored];
     });
-  };
 
   // Checked here too: a provider may ignore the signal, or settle just as the abort fires.
   const throwIfAborted = (): void => {
@@ -195,7 +209,8 @@ export async function planRoutes(
   };
 
   throwIfAborted();
-  const first = await provider.route({ ...req, alternates: ALTERNATES }, signal);
+  const baseReq: RouteRequest = { ...req, alternates: ALTERNATES, roadClasses: true };
+  const first = await provider.route(baseReq, signal);
   throwIfAborted();
   if (first.length === 0) throw new NoRouteError();
   addRoutes(first, 0);
@@ -204,6 +219,78 @@ export async function planRoutes(
     a.durationSeconds - b.durationSeconds;
   const byCameras = (a: ScoredRoute, b: ScoredRoute): number =>
     a.cameraCount - b.cameraCount || byDuration(a, b);
+
+  const userExcludes = req.excludeLocations ?? [];
+  /** Adds `points` after `excludes`, never in place of one of them. */
+  const withPoints = (excludes: LatLng[], points: LatLng[]): LatLng[] => [
+    ...excludes,
+    ...points.slice(0, Math.max(0, MAX_EXCLUDE_LOCATIONS - excludes.length)),
+  ];
+
+  const cameraPoints = (routes: ScoredRoute[]): LatLng[] =>
+    routes.flatMap((r) => r.hits.map((h) => onRoadPoint(r, h)));
+
+  /**
+   * Looks for a better route than `route` off its service roads, keeping `excludes`: each of
+   * `ways` once, and up to `cameraRounds` more requests around new cameras on the answers. Returns
+   * the avoid points that led off the service roads, or null when none did. The route found takes
+   * the place of `route` in the pool; in privacy mode only if it has no more cameras, and otherwise
+   * both stay for the Privacy rounds to improve on.
+   */
+  const leaveServiceRoads = async (
+    route: ScoredRoute,
+    excludes: LatLng[],
+    ways: ServiceAvoidance[],
+    { cameraRounds = 0, maxSeconds = Infinity } = {},
+  ): Promise<LatLng[] | null> => {
+    const abort = new AbortController();
+    const onAbort = (): void => abort.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(onAbort, SERVICE_TIMEOUT_MS);
+    try {
+      for (const way of ways) {
+        const points = serviceAvoidPoints(route, way);
+        let kept = excludes;
+        for (let round = 0; round <= cameraRounds; round++) {
+          const excludeLocations = withPoints(kept, points);
+          if (excludeLocations.length === kept.length) break; // nothing to avoid, or no room
+          let answer: Route[];
+          try {
+            answer = await provider.route({ ...baseReq, excludeLocations }, abort.signal);
+          } catch (err) {
+            throwIfAborted();
+            if (isRouterAnswer(err)) break; // no way out with these points
+            return null;
+          }
+          throwIfAborted();
+          const found = addRoutes(
+            answer.filter(
+              (r) =>
+                r.durationSeconds <= maxSeconds && isBetterOffService(route, r, req.originHeading),
+            ),
+            `service-${way}-${round}`,
+          );
+          const best = found.sort(opts.privacy ? byCameras : byDuration)[0];
+          if (abort.signal.aborted && !best) return null;
+          if (!best) break;
+          if (!opts.privacy || best.cameraCount <= route.cameraCount) {
+            pool.splice(pool.indexOf(route), 1);
+            return points;
+          }
+          if (round === cameraRounds) return points;
+          kept = mergeExcludes(kept, cameraPoints(found), []);
+        }
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
+  };
+
+  const fastest = [...pool].sort(byDuration)[0]!;
+  const wayOff = await leaveServiceRoads(fastest, userExcludes, ['next_street', 'next_block']);
+  let servicePoints = wayOff ?? [];
 
   const baseline = [...pool].sort(byDuration)[0]!;
   const cap = Math.max(
@@ -214,32 +301,43 @@ export async function planRoutes(
   const bestPrivate = (): ScoredRoute => [...withinCap()].sort(byCameras)[0] ?? baseline;
 
   let degradedReason: DegradedReason | undefined;
+  let excluded: LatLng[] = [];
   if (opts.privacy && avoidTypes.length > 0) {
-    const userExcludes = req.excludeLocations ?? [];
     const userKeys = new Set(userExcludes.map(locKey));
-    let excluded: LatLng[] = [];
+    let pointsGivenUp = false; // since the last request, so the same cameras are worth asking again
     for (let round = 1; round <= maxRounds; round++) {
       const best = bestPrivate();
       if (best.cameraCount === 0) break;
       // Cameras on every route within the cap, the current best route's first.
-      const onRoutes = [
+      const onRoutes = cameraPoints([
         best,
         ...withinCap()
           .filter((r) => r !== best)
           .sort(byCameras),
-      ].flatMap((r) => r.hits.map((h) => onRoadPoint(r, h)));
+      ]);
       const next = mergeExcludes(userExcludes, onRoutes, excluded);
       const prior = new Set([...userExcludes, ...excluded].map(locKey));
-      if (next.every((p) => prior.has(locKey(p)))) break; // nothing new to exclude
+      const nothingNew = next.every((p) => prior.has(locKey(p)));
+      if (nothingNew && servicePoints.length === 0 && !pointsGivenUp) break;
+      if (nothingNew || round === maxRounds) servicePoints = []; // cameras come first
+      pointsGivenUp = false;
       // `next` minus the user's own (which may hold duplicates, so don't slice by length).
       excluded = next.filter((p) => !userKeys.has(locKey(p)));
-      const roundReq: RouteRequest = { ...req, alternates: ALTERNATES, excludeLocations: next };
+      const roundReq: RouteRequest = {
+        ...baseReq,
+        excludeLocations: withPoints(next, servicePoints),
+      };
       let routes: Route[];
       try {
         routes = await provider.route(roundReq, signal);
       } catch (err) {
         if (signal?.aborted) throw err;
         const reason = degradedReasonOf(err);
+        if (isRouterAnswer(err) && servicePoints.length > 0) {
+          servicePoints = []; // they may be what left no route: try the cameras alone
+          pointsGivenUp = true;
+          continue;
+        }
         if (isRouterAnswer(err) || reason === 'rate_limited') {
           degradedReason = reason; // keep what we have
           break;
@@ -260,6 +358,15 @@ export async function planRoutes(
     }
   }
 
+  // A Privacy pick still on service roads: one more try, around every camera seen so far. Not when
+  // it is the fastest route and that had no way off, or after a failed round (busy or offline).
+  if (opts.privacy && !degradedReason && (wayOff || bestPrivate() !== fastest)) {
+    const known = mergeExcludes(userExcludes, excluded, cameraPoints(withinCap()));
+    await leaveServiceRoads(bestPrivate(), known, ['next_street'], {
+      cameraRounds: 2,
+      maxSeconds: cap,
+    });
+  }
   const recommended = opts.privacy ? bestPrivate() : baseline;
   const candidates = withinCap().sort(byDuration);
   const chosen = new Set<ScoredRoute>([recommended, baseline]);

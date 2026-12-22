@@ -66,6 +66,15 @@ export interface SpeedLimitSpan {
 }
 
 /**
+ * A stretch of a route on service roads (alleys, driveways, parking aisles): from shape point
+ * `beginShapeIndex` to `endShapeIndex` (inclusive, indexes into `Route.shape`).
+ */
+export interface ServiceRoadSpan {
+  beginShapeIndex: number;
+  endShapeIndex: number;
+}
+
+/**
  * One leg of a route with stops: from the start (or the stop before) to the next stop (or the
  * destination). `endShapeIndex` indexes into `Route.shape`, where the leg's stop is.
  */
@@ -90,6 +99,11 @@ export interface Route {
    * route was planned without them or the provider knows none.
    */
   speedLimits?: SpeedLimitSpan[];
+  /**
+   * Where the route is on service roads, in route order and not overlapping; empty when it never
+   * is. Absent when the provider gave no road classes (then nothing is known, not "none").
+   */
+  serviceRoads?: ServiceRoadSpan[];
   /**
    * The legs of a route with stops, in order; the last ends at the destination. Absent on a
    * route with a single leg (no stops).
@@ -139,6 +153,12 @@ export interface RouteRequest {
    * Geoapify this costs one more credit per request, so it is opt-in.
    */
   speedLimits?: boolean;
+  /**
+   * Ask where the route is on service roads (`Route.serviceRoads`). `planRoutes` always sets it.
+   * Through the relay it shares Geoapify's road details with `speedLimits`: asking for both costs
+   * the same one more credit as either.
+   */
+  roadClasses?: boolean;
 }
 
 export interface RouteProvider {

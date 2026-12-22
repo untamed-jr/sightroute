@@ -97,9 +97,10 @@ describe('speed limit request', () => {
   it('does not pass the flag to a Valhalla server', async () => {
     respond({ trip: {} });
     const env = makeEnv({ PROVIDER: 'valhalla', UPSTREAM_BASE: 'https://valhalla.example' });
-    await worker.fetch(route({ ...BODY, speed_limits: true }), env);
+    await worker.fetch(route({ ...BODY, speed_limits: true, road_classes: true }), env);
     const init = fetchMock.mock.calls[0]?.[1];
     expect(JSON.parse(String(init?.body))).not.toHaveProperty('speed_limits');
+    expect(JSON.parse(String(init?.body))).not.toHaveProperty('road_classes');
   });
 });
 
