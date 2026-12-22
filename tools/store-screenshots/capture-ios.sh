@@ -15,6 +15,7 @@
 #   DRIVE_PATH        space-separated lat,lon points of the Drive shot's simulated drive
 #   DRIVE_SPEED       meters a second (default 11, about 25 mph)
 #   SETTLE            seconds to wait for a screen (default 20)
+#   ONLY              space-separated scenes to retake, such as "search" (default: all of them)
 set -euo pipefail
 
 set_name=${1:?set name (6.9 or 6.3)}
@@ -32,6 +33,7 @@ SEARCH_QUERY=${SEARCH_QUERY:-library}
 DRIVE_PATH=${DRIVE_PATH:-"37.78862,-122.42208 37.78763,-122.42191 37.785,-122.42135 37.78374,-122.4211 37.78281,-122.42092 37.78017,-122.42041 37.77824,-122.42 37.7773,-122.41979 37.77504,-122.41933 37.77317,-122.41878"}
 DRIVE_SPEED=${DRIVE_SPEED:-11}
 SETTLE=${SETTLE:-20}
+ONLY=${ONLY:-}
 
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out/$set_name"
@@ -83,8 +85,12 @@ capture() {
   log "Captured $1 ($(sips -g pixelWidth -g pixelHeight "$out/$set_name/$1" | awk '/pixel/ {printf "%s ", $2}'))"
 }
 
+# wanted <scene>: whether this run takes it.
+wanted() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
+
 # shot <file name> <scene> [extra query] [wait]
 shot() {
+  wanted "$2" || return 0
   open_scene "$2" "${3:-}"
   sleep "${4:-$SETTLE}"
   capture "$1"
@@ -107,25 +113,27 @@ shot 05-navigate.png navigate "$destination" $((SETTLE + 30))
 # seconds of driving and an answer from the relay (asked again 20 to 60 s later if there was none),
 # and the camera alert shows from 500 m before the reader (about 60 s in). So the frames start late
 # and spread out; 06-drive.png is the middle one. Check that it shows both, or use a spare.
-read -r -a drive_points <<< "$DRIVE_PATH"
-xcrun simctl location "$udid" set "${drive_points[0]}"
-open_scene drive
-sleep 12
-xcrun simctl location "$udid" start --speed="$DRIVE_SPEED" --interval=1 "${drive_points[@]}"
-drive_started=$SECONDS
-# drive_frame <seconds into the drive> <file name>
-drive_frame() {
-  local wait=$((drive_started + $1 - SECONDS))
-  if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
-  capture "$2"
-}
-drive_frame 45 drive-a.png
-drive_frame 55 drive-b.png
-drive_frame 65 06-drive.png
-drive_frame 75 drive-c.png
-drive_frame 90 drive-d.png
-xcrun simctl location "$udid" clear
-xcrun simctl location "$udid" set "$HOME_POINT"
+if wanted drive; then
+  read -r -a drive_points <<< "$DRIVE_PATH"
+  xcrun simctl location "$udid" set "${drive_points[0]}"
+  open_scene drive
+  sleep 12
+  xcrun simctl location "$udid" start --speed="$DRIVE_SPEED" --interval=1 "${drive_points[@]}"
+  drive_started=$SECONDS
+  # drive_frame <seconds into the drive> <file name>
+  drive_frame() {
+    local wait=$((drive_started + $1 - SECONDS))
+    if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+    capture "$2"
+  }
+  drive_frame 45 drive-a.png
+  drive_frame 55 drive-b.png
+  drive_frame 65 06-drive.png
+  drive_frame 75 drive-c.png
+  drive_frame 90 drive-d.png
+  xcrun simctl location "$udid" clear
+  xcrun simctl location "$udid" set "$HOME_POINT"
+fi
 
 shot 07-heatmap.png heatmap "" $((SETTLE + 10))
 shot 08-privacy.png privacy "" 8

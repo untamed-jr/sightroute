@@ -101,7 +101,8 @@ Where the files land (the run's artifacts, kept 30 days):
   these to App Store Connect in this order.
 
 Inputs: `language` (`en`, or `es` for the Spanish app and captions), `home_point`, `destination`
-and `destination_name` (a public place), `search_query` and `drive_path`. Look at every shot
+and `destination_name` (a public place), `search_query`, `drive_path` and `only` (scenes to retake,
+such as `search`). Look at every shot
 before uploading: if the Privacy route doesn't avoid much, pick another destination; if the
 Drive frame misses the alert or the speed limit sign, pick a spare or change `drive_path`.
 

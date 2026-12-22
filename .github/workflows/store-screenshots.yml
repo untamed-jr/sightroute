@@ -32,6 +32,10 @@ on:
         description: Simulated drive for the Drive shot, space-separated lat,lon points that follow a street
         type: string
         default: '37.78862,-122.42208 37.78763,-122.42191 37.785,-122.42135 37.78374,-122.4211 37.78281,-122.42092 37.78017,-122.42041 37.77824,-122.42 37.7773,-122.41979 37.77504,-122.41933 37.77317,-122.41878'
+      only:
+        description: Retake only these scenes, space-separated (map camera search route navigate drive heatmap privacy); empty for all
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -125,6 +129,7 @@ jobs:
           DESTINATION_NAME: ${{ inputs.destination_name }}
           SEARCH_QUERY: ${{ inputs.search_query }}
           DRIVE_PATH: ${{ inputs.drive_path }}
+          ONLY: ${{ inputs.only }}
           APP: ${{ steps.app.outputs.path }}
         run: tools/store-screenshots/capture-ios.sh 6.9 "$APP" "$RAW_DIR"
 
@@ -138,6 +143,7 @@ jobs:
           DESTINATION_NAME: ${{ inputs.destination_name }}
           SEARCH_QUERY: ${{ inputs.search_query }}
           DRIVE_PATH: ${{ inputs.drive_path }}
+          ONLY: ${{ inputs.only }}
           APP: ${{ steps.app.outputs.path }}
         run: tools/store-screenshots/capture-ios.sh 6.3 "$APP" "$RAW_DIR"
 
