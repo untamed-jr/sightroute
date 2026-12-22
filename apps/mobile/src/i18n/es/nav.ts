@@ -12,6 +12,7 @@ export const navEs: Shape<typeof navEn> = {
   guidanceIn: (distance: string, instruction: string) => `En ${distance}, ${instruction}`,
   destinationAhead: (distance: string) => `Tu destino está a ${distance}.`,
   arrivedSpoken: 'Has llegado.',
+  voiceTestSpoken: 'Así suena Sightroute. Las indicaciones usan esta voz.',
   stopReachedSpoken: 'Has llegado a tu parada.',
   stopAhead: (distance: string) => `Tu parada está a ${distance}.`,
   nextStop: (name: string) => `Próxima parada: ${name}`,

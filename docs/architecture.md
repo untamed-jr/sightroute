@@ -45,6 +45,7 @@ apps/mobile/                Expo SDK 58 app (React Native, expo-router)
   modules/fold-posture/     Local Expo module: hinge and posture (Android WindowManager, iOS 27.1 SDK)
   modules/carplay/          Local Expo module: CarPlay templates and scene (iOS)
   plugins/withCarPlay.cjs   Config plugin: CarPlay entitlement and scene, only with SIGHTROUTE_CARPLAY=1
+  modules/trip-audio/       Local Expo module: voice and chime audio session (iOS), "is a call active" (both)
   modules/live-activity/    Local Expo module: the trip's Live Activity, and its widget extension (iOS)
   modules/shortcuts/        Local Expo module: Siri and Shortcuts actions (iOS)
   modules/widgets/          Local Expo module: the widget snapshot, and the widget extension (iOS)

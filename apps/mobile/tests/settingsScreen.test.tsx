@@ -12,6 +12,7 @@ import { usePlaces } from '../src/state/places';
 import { DEFAULT_SETTINGS, useSettings } from '../src/state/settings';
 import { requestLockScreenAlertPermission } from '../src/alerts/lockScreenAlerts';
 import { notificationStrings } from '../src/i18n/notifications';
+import { testVoice } from '../src/nav/voice';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -27,6 +28,8 @@ jest.mock('../src/alerts/lockScreenAlerts', () => ({
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
 }));
+
+jest.mock('../src/nav/voice', () => ({ testVoice: jest.fn() }));
 
 const s = strings.settings;
 
@@ -59,6 +62,19 @@ describe('settings screen', () => {
     expect(useSettings.getState().autoDriveAlerts).toBe(false);
     await fireEvent.press(screen.getByRole('switch', { name: s.autoDriveAlerts }));
     expect(useSettings.getState().autoDriveAlerts).toBe(true);
+  });
+
+  it('Test voice speaks a line and says where it played, or why not', async () => {
+    const test = jest.mocked(testVoice);
+    await render(<SettingsScreen />);
+    expect(screen.getByText(s.testVoiceHint)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('settings-test-voice'));
+    expect(screen.getByText(s.testVoicePlaying)).toBeOnTheScreen();
+    await act(async () => test.mock.lastCall![0]({ outcome: 'spoken', output: 'carplay' }));
+    expect(screen.getByText(s.testVoiceDone.carplay)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('settings-test-voice'));
+    await act(async () => test.mock.lastCall![0]({ outcome: 'call' }));
+    expect(screen.getByText(s.testVoiceCall)).toBeOnTheScreen();
   });
 
   describe('Alert on Apple Watch and Lock Screen', () => {

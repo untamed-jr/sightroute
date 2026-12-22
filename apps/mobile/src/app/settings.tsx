@@ -15,6 +15,7 @@ import { ListRow } from '../components/ListRow';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { useLanguage, type LanguagePreference } from '../i18n/language';
+import { TestVoiceRow } from '../components/TestVoiceRow';
 import { Toggle } from '../components/Toggle';
 import { strings } from '../i18n';
 import { accessibilityStrings } from '../i18n/accessibility';
@@ -137,6 +138,7 @@ export default function SettingsScreen() {
           onValueChange={(v) => set({ alertVoice: v })}
           divider
         />
+        <TestVoiceRow />
         <Toggle
           label={s.alertHaptics}
           value={settings.alertHaptics}

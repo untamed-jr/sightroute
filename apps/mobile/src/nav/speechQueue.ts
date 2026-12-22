@@ -28,6 +28,11 @@ export interface SpeechQueueOptions {
   now?: () => number;
   /** Upper bound for one line when the engine never reports the end. Default: by text length. */
   watchdogMs?: (text: string) => number;
+  /**
+   * True while nothing may be spoken (a phone call). Lines that come up then are dropped, not kept
+   * for later, and a line being spoken is stopped.
+   */
+  isBlocked?: () => boolean;
 }
 
 export interface SpeechQueue {
@@ -44,6 +49,9 @@ function defaultWatchdogMs(text: string): number {
   return 4000 + text.length * 150;
 }
 
+/** How often `isBlocked` is asked while a line is spoken, in case nobody calls `clear`. */
+const BLOCKED_POLL_MS = 500;
+
 /**
  * Serialises speech so two lines never talk over each other.
  *
@@ -51,7 +59,9 @@ function defaultWatchdogMs(text: string): number {
  * - Waiting navigation lines go before waiting camera lines; otherwise first in, first out.
  * - Expired or stale lines are dropped when their turn comes, and text is built at that moment.
  * - If the speech engine never reports the end of a line, a watchdog moves on, so a lost callback
- *   can't silence every later alert.
+ *   can't silence every later alert. It stops the engine first: one left paused by an interruption
+ *   would otherwise keep every later line waiting behind the lost one.
+ * - While blocked (a phone call) lines are dropped, so nothing is spoken in a burst afterwards.
  */
 export function createSpeechQueue(
   driver: SpeechDriver,
@@ -65,8 +75,23 @@ export function createSpeechQueue(
   let generation = 0;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let wake: ReturnType<typeof setTimeout> | undefined;
+  let poll: ReturnType<typeof setInterval> | undefined;
+
+  const isBlocked = options.isBlocked ?? (() => false);
+  const stopDriver = (): void => {
+    try {
+      driver.stop();
+    } catch {
+      // Nothing to stop.
+    }
+  };
+  const stopPolling = (): void => {
+    if (poll !== undefined) clearInterval(poll);
+    poll = undefined;
+  };
 
   const clearTimers = (): void => {
+    stopPolling();
     if (watchdog !== undefined) clearTimeout(watchdog);
     if (wake !== undefined) clearTimeout(wake);
     watchdog = undefined;
@@ -90,11 +115,24 @@ export function createSpeechQueue(
     return { waitMs: Math.max(1, soonest - t) };
   };
 
+  const clear = (): void => {
+    waiting = [];
+    clearTimers();
+    const wasSpeaking = speaking;
+    generation++;
+    speaking = false;
+    if (wasSpeaking) stopDriver();
+  };
+
   const pump = (): void => {
     if (speaking) return;
     if (wake !== undefined) {
       clearTimeout(wake);
       wake = undefined;
+    }
+    if (waiting.length > 0 && isBlocked()) {
+      waiting = [];
+      return;
     }
     for (;;) {
       const { line, waitMs } = takeNext();
@@ -114,9 +152,18 @@ export function createSpeechQueue(
         speaking = false;
         if (watchdog !== undefined) clearTimeout(watchdog);
         watchdog = undefined;
+        stopPolling();
         pump();
       };
-      watchdog = setTimeout(finish, watchdogMs(text));
+      watchdog = setTimeout(() => {
+        stopDriver();
+        finish();
+      }, watchdogMs(text));
+      if (options.isBlocked) {
+        poll = setInterval(() => {
+          if (isBlocked()) clear();
+        }, BLOCKED_POLL_MS);
+      }
       try {
         driver.speak(text, finish);
       } catch {
@@ -132,20 +179,7 @@ export function createSpeechQueue(
       waiting.push(line);
       pump();
     },
-    clear() {
-      waiting = [];
-      clearTimers();
-      const wasSpeaking = speaking;
-      generation++;
-      speaking = false;
-      if (wasSpeaking) {
-        try {
-          driver.stop();
-        } catch {
-          // Nothing to stop.
-        }
-      }
-    },
+    clear,
     get pending() {
       return waiting.length;
     },

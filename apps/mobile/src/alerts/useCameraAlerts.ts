@@ -12,6 +12,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { isCallActive } from '../nav/callState';
 import { isUsableFix } from '../nav/fix';
 import type { SpeechLine } from '../nav/speechQueue';
 import { cameraVoiceLine, voice } from '../nav/voice';
@@ -46,6 +47,8 @@ export interface CameraAlertDeps {
   notify(camera: Camera, distanceMeters: number, units: Units, sound: boolean): boolean;
   /** Takes a camera's notification away. */
   clearNotification(cameraId: string): void;
+  /** A phone call is active: no chime, no voice, no notification sound. */
+  isCallActive(): boolean;
   now(): number;
 }
 
@@ -63,6 +66,7 @@ const defaultDeps: CameraAlertDeps = {
   },
   notify: postCameraNotification,
   clearNotification: dismissCameraNotification,
+  isCallActive,
   now: Date.now,
 };
 
@@ -133,6 +137,8 @@ function pickActive(tracked: Map<string, Tracked>): ActiveAlert | null {
  * - `approach`: chime, then "{Type} camera ahead, {distance}", plus a warning vibration.
  * - `reminder`: a soft chime and a light vibration.
  * - `passed`: the card goes away.
+ *
+ * During a phone call only the card and the vibration remain; the sounds are dropped, not delayed.
  *
  * Nothing here touches the network, and with `index` null (camera data not loaded) it does
  * nothing at all. New camera data during a trip (a background refresh) goes to the same engine,
@@ -254,11 +260,13 @@ export function useCameraAlerts(
         }
       }
 
+      const quiet = isMuted || d.isCallActive();
       if (approach) {
         const camera = approach;
-        const sound = s.alertSound && !isMuted;
+        const sound = s.alertSound && !quiet;
         // The same one alert per camera, on the Lock Screen and the watch (only with the app in
-        // the background). It sounds as the chime would: not with Sound off or the trip muted.
+        // the background). It sounds as the chime would: not with Sound off, the trip muted or a
+        // phone call.
         let posted = false;
         if (s.alertNotifications) {
           const t = map.get(camera.id);
@@ -268,7 +276,7 @@ export function useCameraAlerts(
         // A posted notification already makes its sound: the chime would play over it. The voice
         // is the alert itself, not a second sound, so it still speaks, after either one.
         if (sound && !posted) d.playSound('chime');
-        if (s.alertVoice && !isMuted) {
+        if (s.alertVoice && !quiet) {
           const now = d.now();
           d.say({
             priority: 'camera',
@@ -288,7 +296,7 @@ export function useCameraAlerts(
         }
         if (s.alertHaptics) d.haptic('warning');
       } else if (reminder) {
-        if (s.alertSound && !isMuted) d.playSound('soft');
+        if (s.alertSound && !quiet) d.playSound('soft');
         if (s.alertHaptics) d.haptic('light');
       }
 

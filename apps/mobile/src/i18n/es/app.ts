@@ -74,6 +74,19 @@ export const appEs: Shape<typeof en> = {
     alertSoundHint: 'Un tono suave al acercarte a una cámara',
     alertVoice: 'Voz',
     alertVoiceHint: 'Dice el tipo de cámara y la distancia',
+    testVoice: 'Probar la voz',
+    testVoiceHint:
+      'Dice una frase igual que las indicaciones. Pruébala con el auto estacionado y CarPlay conectado.',
+    testVoicePlaying: 'Hablando…',
+    testVoiceDone: {
+      carplay: 'Sonó por CarPlay. ¿No la oíste? Sube el volumen del auto mientras habla.',
+      bluetooth: 'Sonó por Bluetooth.',
+      phone: 'Sonó en el altavoz del iPhone.',
+      other: 'Ya sonó. ¿No la oíste? Sube el volumen mientras habla.',
+    },
+    testVoiceCall: 'No sonó: las indicaciones no hablan durante las llamadas.',
+    testVoiceFailed:
+      'No terminó de sonar. Puede que otra app o Siri esté usando el sonido. Inténtalo de nuevo.',
     alertHaptics: 'Vibración',
     alertDistance: 'Distancia del aviso',
     alertDistanceHint: 'Más lejos en vías más rápidas',
