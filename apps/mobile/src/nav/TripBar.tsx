@@ -104,6 +104,8 @@ export function TripBar({
               style={[styles.caption, textStyle(sizes.caption), { color: colors.textSecondary }]}
               maxFontSizeMultiplier={sizes.caption.maxFontSizeMultiplier}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
             >
               {stat.label}
             </Text>

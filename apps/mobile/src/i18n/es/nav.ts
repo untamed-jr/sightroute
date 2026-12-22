@@ -35,7 +35,8 @@ export const navEs: Shape<typeof navEn> = {
     arrival: 'Llegada',
     timeLeft: 'Tiempo',
     distanceLeft: 'Distancia',
-    end: 'Terminar',
+    // Short, so the labels beside the button fit; screen readers hear endTripLabel.
+    end: 'Fin',
     endTripLabel: 'Terminar viaje',
     endDriveLabel: 'Terminar modo Conducir',
     endHint: 'Detiene la guía y las actualizaciones de ubicación',
