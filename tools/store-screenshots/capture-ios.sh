@@ -26,9 +26,10 @@ HOME_POINT=${HOME_POINT:-37.7765,-122.4172}
 DESTINATION=${DESTINATION:-37.8029,-122.4484}
 DESTINATION_NAME=${DESTINATION_NAME:-Palace of Fine Arts}
 SEARCH_QUERY=${SEARCH_QUERY:-library}
-# Market Street, heading southwest toward the plate reader at Van Ness (it faces north, so it
-# sees this traffic): about 700 m of approach, straight, so the interpolated drive stays on it.
-DRIVE_PATH=${DRIVE_PATH:-37.77927,-122.41419 37.7712,-122.4243}
+# Van Ness Avenue (US 101), southbound lanes, toward the plate reader north of Market Street (it
+# faces north, so it sees this traffic) about 1.1 km in. The points follow the street's own shape
+# in OpenStreetMap: the speed limit is only found when the simulated car is on a road.
+DRIVE_PATH=${DRIVE_PATH:-"37.78862,-122.42208 37.78763,-122.42191 37.785,-122.42135 37.78374,-122.4211 37.78281,-122.42092 37.78017,-122.42041 37.77824,-122.42 37.7773,-122.41979 37.77504,-122.41933 37.77317,-122.41878"}
 DRIVE_SPEED=${DRIVE_SPEED:-11}
 SETTLE=${SETTLE:-20}
 
@@ -102,19 +103,27 @@ shot 03-search.png search "&q=$(urlencode "$SEARCH_QUERY")"
 shot 04-route.png route "$destination" $((SETTLE + 20))
 shot 05-navigate.png navigate "$destination" $((SETTLE + 30))
 
-# Drive: start at the first point of the path, then drive it. A few frames are kept, since the
-# camera alert and the speed limit sign come and go with the drive; 06-drive.png is the middle.
+# Drive: start at the first point of the path, then drive it. The speed limit sign needs a few
+# seconds of driving and an answer from the relay (asked again 20 to 60 s later if there was none),
+# and the camera alert shows from 500 m before the reader (about 60 s in). So the frames start late
+# and spread out; 06-drive.png is the middle one. Check that it shows both, or use a spare.
 read -r -a drive_points <<< "$DRIVE_PATH"
 xcrun simctl location "$udid" set "${drive_points[0]}"
 open_scene drive
 sleep 12
 xcrun simctl location "$udid" start --speed="$DRIVE_SPEED" --interval=1 "${drive_points[@]}"
-sleep 22
-capture drive-a.png
-sleep 8
-capture 06-drive.png
-sleep 8
-capture drive-c.png
+drive_started=$SECONDS
+# drive_frame <seconds into the drive> <file name>
+drive_frame() {
+  local wait=$((drive_started + $1 - SECONDS))
+  if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+  capture "$2"
+}
+drive_frame 45 drive-a.png
+drive_frame 55 drive-b.png
+drive_frame 65 06-drive.png
+drive_frame 75 drive-c.png
+drive_frame 90 drive-d.png
 xcrun simctl location "$udid" clear
 xcrun simctl location "$udid" set "$HOME_POINT"
 

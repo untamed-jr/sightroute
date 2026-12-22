@@ -83,6 +83,9 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },
+                // On iOS the native stack's screens decide the status bar, not <StatusBar>:
+                // without this they follow the phone's look instead of the app's.
+                statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
               }}
             >
               {/* Until onboarding is done, every screen below redirects to it. Protected only

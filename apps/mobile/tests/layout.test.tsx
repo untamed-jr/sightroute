@@ -19,6 +19,13 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('@gorhom/bottom-sheet', () => jest.requireActual('@gorhom/bottom-sheet/mock'));
 jest.mock('expo-location', () => ({ requestForegroundPermissionsAsync: jest.fn() }));
 
+/** The phone's own look, which a "System" app follows. */
+const mockPhone: { look: 'light' | 'dark' } = { look: 'light' };
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockPhone.look,
+}));
+
 function Home() {
   return <Text>map home</Text>;
 }
@@ -68,6 +75,40 @@ describe('root layout', () => {
     await useSettings.persist.rehydrate();
     const router = await renderRouter(routes, { initialUrl: '/settings' });
     expect(router.getPathname()).toBe('/settings');
+  });
+
+  // iOS asks the native stack's top screen for the status bar style, and a screen without one
+  // follows the phone's look: dark text on a dark map when the app is Dark and the phone Light.
+  describe('status bar', () => {
+    /** The style each native screen is given (react-native-screens' prop). */
+    const styles = () =>
+      screen.container
+        .queryAll((node) => node.props.statusBarStyle !== undefined)
+        .map((node) => node.props.statusBarStyle as string);
+    afterEach(() => {
+      mockPhone.look = 'light';
+    });
+
+    it.each([
+      { app: 'dark', phone: 'light', bar: 'light' },
+      { app: 'light', phone: 'dark', bar: 'dark' },
+      { app: 'system', phone: 'dark', bar: 'light' },
+      { app: 'system', phone: 'light', bar: 'dark' },
+    ] as const)('is $bar with the app $app and the phone $phone', async ({ app, phone, bar }) => {
+      mockPhone.look = phone;
+      useSettings.getState().set({ onboarded: true, theme: app });
+      await renderRouter(routes, { initialUrl: '/navigate' });
+      expect(styles().length).toBeGreaterThan(0);
+      expect(new Set(styles())).toEqual(new Set([bar]));
+    });
+
+    it('changes with the app’s look, while a screen is open', async () => {
+      useSettings.getState().set({ onboarded: true, theme: 'light' });
+      await renderRouter(routes, { initialUrl: '/' });
+      expect(new Set(styles())).toEqual(new Set(['dark']));
+      await act(async () => useSettings.getState().set({ theme: 'dark' }));
+      expect(new Set(styles())).toEqual(new Set(['light']));
+    });
   });
 
   describe('changing the language', () => {

@@ -2,7 +2,7 @@ import { haversineMeters, roundForPrivacy, type LatLng, type Place } from '@sigh
 
 import type { RelayClient } from '../api/relay';
 import { getLanguage } from '../i18n/language';
-import { withNameMatches } from './nameMatches';
+import { nearbyFirst, withNameMatches } from './nameMatches';
 
 /**
  * Business search (relay `/v1/business`): businesses by name from Sightroute's own Overture
@@ -44,12 +44,14 @@ function samePlace(a: Place, b: Place): boolean {
 /**
  * Businesses and address results in one list, without repeats. Businesses come first when the text
  * looks like a name; address results first when it looks like an address. Either way, an address
- * result whose name is exactly the text (a town called what was typed) stays on top.
+ * result whose name is exactly the text (a town called what was typed) stays on top. With `near`,
+ * far-away places that only share the name go below the nearby ones (`nearbyFirst`).
  */
 export function mergeBusinessResults(
   query: string,
   businesses: readonly Place[],
   found: readonly Place[],
+  near?: LatLng,
 ): Place[] {
   const q = query.trim().toLowerCase();
   const exact = found.filter((p) => p.name.trim().toLowerCase() === q);
@@ -61,7 +63,7 @@ export function mergeBusinessResults(
   for (const place of ordered) {
     if (!out.some((kept) => samePlace(kept, place))) out.push(place);
   }
-  return out;
+  return nearbyFirst(query, out, near);
 }
 
 function validPoint(p: LatLng | undefined): p is LatLng {

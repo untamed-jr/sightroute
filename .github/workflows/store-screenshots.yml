@@ -29,9 +29,9 @@ on:
         type: string
         default: library
       drive_path:
-        description: Simulated drive for the Drive shot, space-separated lat,lon points on one straight street
+        description: Simulated drive for the Drive shot, space-separated lat,lon points that follow a street
         type: string
-        default: '37.77927,-122.41419 37.7712,-122.4243'
+        default: '37.78862,-122.42208 37.78763,-122.42191 37.785,-122.42135 37.78374,-122.4211 37.78281,-122.42092 37.78017,-122.42041 37.77824,-122.42 37.7773,-122.41979 37.77504,-122.41933 37.77317,-122.41878'
 
 permissions:
   contents: read

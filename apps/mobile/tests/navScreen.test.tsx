@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { Place } from '@sightroute/core';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Dimensions, type AlertButton } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Alert, Dimensions, Linking, type AlertButton } from 'react-native';
 
 import NavigateScreen from '../src/app/navigate';
 import { mapStrings } from '../src/i18n/map';
@@ -391,5 +391,93 @@ describe('navigate screen with extra-large guidance text', () => {
     await deliver(fixAt(1000));
     expect(screen.getByTestId('maneuver-distance')).toHaveStyle({ fontSize: 34 });
     expect(screen.getByTestId('trip-bar')).toHaveStyle({ flexDirection: 'column' });
+  });
+});
+
+describe('navigate screen: the speed limit sign and the map credits', () => {
+  const original = Dimensions.get('window');
+  const setWindow = (width: number, height: number, fontScale = 1) =>
+    act(async () => {
+      const d = { width, height, scale: 2, fontScale };
+      Dimensions.set({ window: d, screen: d });
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockLocation.started = false;
+    delete mockParams.mode;
+    useSettings.getState().resetAll();
+    const trip = useTrip.getState();
+    trip.setDriving(false);
+    trip.clear();
+    trip.setDestination(destination);
+    trip.setPlanned(planOf(eastRoute()), true);
+  });
+  afterEach(async () => {
+    await act(async () => useSettings.getState().set({ language: 'system' }));
+    await setWindow(original.width, original.height, original.fontScale);
+  });
+
+  // Jest has no layout engine. What it can prove: the sign and the credits are stacked in one
+  // column, in normal flow, so no size of either can make them overlap.
+  it.each([
+    ['a small phone', 375, 667, 1, false, 'en'],
+    ['a small phone, extra-large text', 375, 667, 1.35, true, 'es'],
+    ['a large phone', 440, 956, 1, false, 'es'],
+    ['a large phone, extra-large text', 440, 956, 1, true, 'en'],
+    ['an unfolded foldable', 1000, 800, 1, false, 'en'],
+  ] as const)('%s: stacks the sign over the credits', async (_, w, h, scale, large, language) => {
+    await setWindow(w, h, scale);
+    useSettings.setState({ largeGuidance: large, language, showSpeedLimit: true });
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000, 0, { speed: 13.4 }));
+
+    const column = screen.getByTestId('credits-column');
+    const above = screen.getByTestId('above-credits');
+    expect(within(above).getByTestId('speed-readout')).toBeOnTheScreen();
+    expect(within(column).getByTestId('map-attribution')).toBeOnTheScreen();
+    expect(within(column).getByTestId('routing-attribution')).toBeOnTheScreen();
+    expect(within(above).queryByTestId('map-attribution')).toBeNull();
+    // Neither leaves the column's flow.
+    expect(above).not.toHaveStyle({ position: 'absolute' });
+    expect(column).toHaveStyle({ position: 'absolute' });
+    // The column ends before the buttons at the right (16 + 56, and 8 between).
+    expect(column).toHaveStyle({ right: 80 });
+    // The sign lets touches through to the map; the credits take theirs.
+    expect(above.props.pointerEvents).toBe('none');
+    expect(column.props.pointerEvents).toBe('box-none');
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await fireEvent.press(screen.getByTestId('map-attribution'));
+    await fireEvent.press(screen.getByTestId('routing-attribution'));
+    expect(openURL).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the credits, with no gap for a sign, when the sign is off', async () => {
+    useSettings.setState({ showSpeedLimit: false });
+    await render(<NavigateScreen />);
+    await settle();
+    await deliver(fixAt(1000, 0, { speed: 13.4 }));
+    expect(screen.queryByTestId('speed-readout')).toBeNull();
+    expect(screen.queryByTestId('above-credits')).toBeNull();
+    expect(screen.getByTestId('map-attribution')).toBeOnTheScreen();
+  });
+
+  it('credits openrouteservice on a route where there is room, never on a Drive', async () => {
+    const ors = () => screen.queryByTestId('openrouteservice-attribution');
+    await setWindow(402, 874);
+    const view = await render(<NavigateScreen />);
+    await settle();
+    expect(ors()).toBeOnTheScreen();
+    await setWindow(360, 560);
+    expect(ors()).toBeNull();
+    await view.unmount();
+
+    await setWindow(402, 874);
+    mockParams.mode = 'drive';
+    await render(<NavigateScreen />);
+    await settle();
+    expect(ors()).toBeNull();
+    expect(screen.getByTestId('routing-attribution')).toBeOnTheScreen();
   });
 });

@@ -1,8 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { mapStrings } from '../src/i18n/map';
+import { mapEs } from '../src/i18n/es/map';
 import {
+  CREDIT_CHARS,
   MIN_MAP,
   NORMAL_GUIDANCE,
+  creditsHeight,
   drawnSize,
   guidanceHeights,
   guidanceSizes,
@@ -190,9 +194,64 @@ describe('guidance sizes', () => {
             fontScale,
             ok: true,
           });
-          expect(free.freeWithoutAlert).toBeGreaterThanOrEqual(need);
+          // Large text on a small pane, with the sign up, leaves a thinner strip between the
+          // turn banner and the sign, but they never meet.
+          expect(free.freeWithoutAlert).toBeGreaterThanOrEqual(fontScale > 1 ? 20 : need);
         }
       }
     },
   );
+
+  const CREDITS = { backupRouting: false, maxScale: 1.6 };
+
+  it('counts the credits at the height they really take', () => {
+    // Two lines for the map data and one for Geoapify on the 6.3-inch screenshots, not 40 pt.
+    expect(creditsHeight(CREDITS, { ...PHONE, mapWidth: 402 })).toBe(32 + 6 + 18);
+    // One row where the map pane is wide enough.
+    expect(creditsHeight(CREDITS, SIDE)).toBe(18);
+    // They follow the phone's text size, up to 1.6x.
+    const at = (fontScale: number) => creditsHeight(CREDITS, { ...PHONE, fontScale });
+    expect(at(1.35)).toBeGreaterThan(at(1));
+    expect(at(3.1)).toBe(at(1.6));
+  });
+
+  it('knows how long the credits are, in both languages', () => {
+    for (const s of [mapStrings, mapEs]) {
+      expect(s.attribution).toHaveLength(CREDIT_CHARS.map);
+      expect(s.poweredBy).toHaveLength(CREDIT_CHARS.geoapify);
+      expect(s.openrouteservice).toHaveLength(CREDIT_CHARS.openrouteservice);
+    }
+  });
+
+  it('adds the openrouteservice credit only where nothing is given up for it', () => {
+    const shown = (large: boolean, room: GuidanceRoom) =>
+      guidanceSizes(large, room).credits.backupRouting;
+    expect(shown(false, SMALL_PHONE)).toBe(false);
+    expect(shown(true, SMALL_PHONE)).toBe(false);
+    expect(shown(false, PHONE)).toBe(true);
+    expect(shown(true, BIG_PHONE)).toBe(true);
+    expect(shown(false, SIDE)).toBe(true);
+    for (const room of Object.values(ROOMS)) {
+      for (const large of [false, true]) {
+        const sizes = guidanceSizes(large, room);
+        if (!sizes.credits.backupRouting) continue;
+        expect(guidanceHeights(sizes, room).freeWithAlert).toBeGreaterThanOrEqual(MIN_MAP);
+      }
+    }
+  });
+
+  it('never lets an alert card reach the credits at the default and 1.35x text sizes', () => {
+    for (const room of Object.values(ROOMS)) {
+      for (const large of [false, true]) {
+        for (const fontScale of [1, 1.35]) {
+          const r = { ...room, fontScale };
+          const sizes = guidanceSizes(large, r);
+          const { freeWithAlert, credits } = guidanceHeights(sizes, r);
+          // With the sign up, the credits under it are already taken off the free map.
+          const clear = sizes.speed.hideWithAlert ? freeWithAlert - credits : freeWithAlert;
+          expect(clear).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+  });
 });

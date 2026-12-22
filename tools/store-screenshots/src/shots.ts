@@ -17,8 +17,8 @@ export const SHOTS: readonly Shot[] = [
   {
     scene: 'camera',
     caption: {
-      en: 'Every camera, from open map data',
-      es: 'Cada cámara, de datos de mapa abiertos',
+      en: 'Camera details from open map data',
+      es: 'Detalles de cada cámara, de datos abiertos',
     },
   },
   {

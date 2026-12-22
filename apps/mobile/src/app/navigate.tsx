@@ -52,8 +52,6 @@ const CONTROL_SIZE = 56;
 const DEGRADED_NOTE_MS = 12_000;
 /** How long "Arrived at <stop> · on to <next>" stays up after a stop is reached. */
 const STOP_NOTE_MS = 15_000;
-/** Room kept under the speed limit sign for the map credits. */
-const CREDITS_CLEARANCE = 40;
 
 function leave(): void {
   if (router.canDismiss()) router.dismissTo('/');
@@ -168,6 +166,9 @@ function TripView({
   const mapCameraTypes = useSettings((s) => s.mapCameraTypes);
   const keepAwake = useSettings((s) => s.keepAwake);
   const largeGuidance = useSettings((s) => s.largeGuidance);
+  const creditsLeft = Math.max(insets.left, spacing.xs);
+  // Clear of the mute and recenter column.
+  const creditsRight = Math.max(insets.right, spacing.sm) + CONTROL_SIZE + spacing.xs;
   // The banner, alert and sign float over the map pane; on wide screens the bar is in the panel.
   const panelWidth =
     shell.panel?.type === 'frame' ? shell.panel.rect.width : (shell.panel?.width ?? 0);
@@ -180,6 +181,7 @@ function TripView({
         fontScale: window.fontScale,
         topInset: arrangement === 'stacked' ? 0 : insets.top,
         barCovers: !wide,
+        creditsInset: creditsLeft + creditsRight,
       }),
     [
       largeGuidance,
@@ -190,6 +192,8 @@ function TripView({
       window.fontScale,
       arrangement,
       insets.top,
+      creditsLeft,
+      creditsRight,
     ],
   );
 
@@ -309,6 +313,11 @@ function TripView({
                 : null;
 
   const stats = tripStats(mode, nav, units, nextCamera);
+  // With neither a limit nor a speed there is nothing to draw, and no gap to keep above the credits.
+  const signShown =
+    speed !== undefined &&
+    (speed.limit !== null || speed.speed !== null) &&
+    !(alert && sizes.speed.hideWithAlert);
   const covered = summary != null || nav.status === 'arrived';
   // In the overlay arrangement the trip bar covers the bottom of the map.
   const mapBottomCover = wide ? insets.bottom : barHeight;
@@ -328,11 +337,17 @@ function TripView({
         following={following}
         onUserPan={onUserPan}
         padding={{ top: topHeight + insets.top, bottom: mapBottomCover }}
-        attributionInsets={{
-          left: Math.max(insets.left, spacing.xs),
-          // Clear of the mute and recenter column.
-          right: Math.max(insets.right, spacing.sm) + CONTROL_SIZE + spacing.xs,
-        }}
+        attributionInsets={{ left: creditsLeft, right: creditsRight }}
+        // A Drive has no route, so nothing on its map comes from openrouteservice.
+        creditBackupRouting={mode === 'route' && sizes.credits.backupRouting}
+        creditsMaxScale={sizes.credits.maxScale}
+        aboveCredits={
+          signShown ? (
+            <View style={{ marginLeft: Math.max(insets.left, spacing.sm) - creditsLeft }}>
+              <SpeedLimitSign readout={speed} units={units} sizes={sizes.speed} />
+            </View>
+          ) : null
+        }
         visibleTypes={mapCameraTypes}
         stops={mode === 'route' ? nav.stops : undefined}
         firstStopNumber={nav.stopsReached + 1}
@@ -428,21 +443,6 @@ function TripView({
           <AlertCard alert={alert} units={units} onDismiss={onDismissAlert} sizes={sizes.alert} />
         ) : null}
       </View>
-
-      {speed && !(alert && sizes.speed.hideWithAlert) ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.speed,
-            {
-              left: Math.max(insets.left, spacing.sm),
-              bottom: mapBottomCover + spacing.xs + CREDITS_CLEARANCE,
-            },
-          ]}
-        >
-          <SpeedLimitSign readout={speed} units={units} sizes={sizes.speed} />
-        </View>
-      ) : null}
 
       <View
         pointerEvents="box-none"
@@ -710,7 +710,6 @@ const styles = StyleSheet.create({
   },
   status: { alignSelf: 'center', borderWidth: StyleSheet.hairlineWidth },
   controls: { position: 'absolute', alignItems: 'center' },
-  speed: { position: 'absolute' },
   scrim: {
     position: 'absolute',
     top: 0,
