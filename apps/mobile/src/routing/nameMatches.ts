@@ -64,7 +64,7 @@ export function isFar(place: Place, near: LatLng): boolean {
 }
 
 /** Lower-cased words without accents: "Café-Bar" is `cafe`, `bar`. */
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -85,7 +85,7 @@ const AREAS = new Set([
   'country',
 ]);
 
-function isArea(place: Place): boolean {
+export function isArea(place: Place): boolean {
   return place.source === undefined && AREAS.has(place.category?.split('.')[0] ?? '');
 }
 

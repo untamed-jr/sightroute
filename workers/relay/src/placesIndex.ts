@@ -293,6 +293,20 @@ export function rank(text: number, distanceM: number, confidence: number): numbe
   return 0.55 * text + 0.35 / (1 + distanceM / 3000) + 0.1 * confidence;
 }
 
+/**
+ * Added when the query names the place's kind: "library" should list the public library before the
+ * bar called The Library Bar next door. Just more than the step from a word inside the name to a
+ * name that starts with it (0.55 * 0.35), so a clearly nearer place, or an exact name, still wins.
+ */
+export const KIND_BONUS = 0.2;
+
+/** Whether the query is (words of) the category: `library`, `pizza` for `pizza_restaurant`. */
+function isKind(tokens: readonly string[], category: string): boolean {
+  if (category === '') return false;
+  const words = category.split('_');
+  return tokens.every((t) => words.includes(t));
+}
+
 /** How many query words to weigh against each other (each costs a directory read). */
 const WORDS_WEIGHED = 2;
 
@@ -437,12 +451,13 @@ function scoreLine(
   const e1 = line.lastIndexOf('\t', e2 - 1);
   const e0 = line.lastIndexOf('\t', e1 - 1);
   const confidence = Number(line.slice(e0 + 1, e1)) || 0;
+  const category = line.slice(t3 + 1, line.indexOf('\t', t3 + 1));
   return {
     id: line.slice(e2 + 1),
     line,
     text,
     distanceM,
-    score: rank(text, distanceM, confidence),
+    score: rank(text, distanceM, confidence) + (isKind(tokens, category) ? KIND_BONUS : 0),
   };
 }
 

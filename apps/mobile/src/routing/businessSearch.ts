@@ -2,7 +2,7 @@ import { haversineMeters, roundForPrivacy, type LatLng, type Place } from '@sigh
 
 import type { RelayClient } from '../api/relay';
 import { getLanguage } from '../i18n/language';
-import { nearbyFirst, withNameMatches } from './nameMatches';
+import { isArea, nearbyFirst, withNameMatches, words } from './nameMatches';
 
 /**
  * Business search (relay `/v1/business`): businesses by name from Sightroute's own Overture
@@ -41,11 +41,37 @@ function samePlace(a: Place, b: Place): boolean {
   );
 }
 
+/** Exact-name results farther apart than this are different places that share a common name. */
+const SPREAD_METERS = 10_000;
+
+/** Whether the text is (words of) the place's kind: "library", "pizza" for a pizza restaurant. */
+function isOfKind(place: Place, typed: readonly string[]): boolean {
+  const kind = words(place.category?.replace(/[._]/g, ' ') ?? '');
+  return kind.length > 0 && typed.every((w) => kind.includes(w));
+}
+
+/**
+ * Whether the text is a common name rather than one place's: a kind of place found nearby, or a
+ * name that places far apart from each other have ("Target"). Then a place the address search
+ * found with exactly that name is no likelier than the ones nearby.
+ */
+function isCommonName(
+  typed: readonly string[],
+  businesses: readonly Place[],
+  exact: readonly Place[],
+): boolean {
+  return (
+    businesses.some((p) => isOfKind(p, typed)) ||
+    exact.some((a, i) => exact.slice(i + 1).some((b) => haversineMeters(a, b) > SPREAD_METERS))
+  );
+}
+
 /**
  * Businesses and address results in one list, without repeats. Businesses come first when the text
  * looks like a name; address results first when it looks like an address. Either way, an address
- * result whose name is exactly the text (a town called what was typed) stays on top. With `near`,
- * far-away places that only share the name go below the nearby ones (`nearbyFirst`).
+ * result whose name is exactly the text (a town, a landmark) stays on top, unless the text is a
+ * common name: then towns do and the rest follow the nearby businesses, those of the typed kind
+ * first ("library" lists libraries before The Library Bar). With `near`, far-away places that only share the name go below the nearby ones (`nearbyFirst`).
  */
 export function mergeBusinessResults(
   query: string,
@@ -54,11 +80,20 @@ export function mergeBusinessResults(
   near?: LatLng,
 ): Place[] {
   const q = query.trim().toLowerCase();
-  const exact = found.filter((p) => p.name.trim().toLowerCase() === q);
+  const typed = words(query);
+  const named = found.filter((p) => p.name.trim().toLowerCase() === q);
+  const common =
+    near !== undefined && businesses.length > 0 && isCommonName(typed, businesses, named);
+  const exact = common ? named.filter(isArea) : named;
   const rest = found.filter((p) => !exact.includes(p));
   const ordered = looksLikeAddress(query)
     ? [...exact, ...rest, ...businesses]
-    : [...exact, ...businesses, ...rest];
+    : [
+        ...exact,
+        ...businesses.filter((p) => isOfKind(p, typed)),
+        ...businesses.filter((p) => !isOfKind(p, typed)),
+        ...rest,
+      ];
   const out: Place[] = [];
   for (const place of ordered) {
     if (!out.some((kept) => samePlace(kept, place))) out.push(place);

@@ -58,6 +58,38 @@ describe('far-away places with the typed name', () => {
     ]);
   });
 
+  it('go below nearby ones even within the same region, libraries before a bar', () => {
+    const bar = at('The Library Bar', 37.7851, -122.4158, { category: 'bar', source: 'overture' });
+    const sanJose = at('Library', 37.31, -121.98, { category: 'education.library' });
+    const fremont = at('Library', 37.53, -121.97, { category: 'education.library' });
+    expect(mergeBusinessResults('library', [bar, SF_MAIN], [sanJose, fremont], SF)).toEqual([
+      SF_MAIN,
+      bar,
+      sanJose,
+      fremont,
+    ]);
+  });
+
+  it('a chain found in several towns goes below its nearest store', () => {
+    const store = at('Target', 37.7843, -122.4036, {
+      category: 'department_store',
+      source: 'overture',
+    });
+    const daly = at('Target', 37.67, -122.47, { category: 'commercial' });
+    const oakland = at('Target', 37.83, -122.29, { category: 'commercial' });
+    expect(mergeBusinessResults('target', [store], [daly, oakland], SF)[0]).toBe(store);
+  });
+
+  it('leave a landmark in town on top', () => {
+    const cafe = at('Golden Gate Bridge Cafe', 37.8078, -122.4749, {
+      category: 'cafe',
+      source: 'overture',
+    });
+    expect(mergeBusinessResults('Golden Gate Bridge', [cafe], [GOLDEN_GATE], SF)[0]).toBe(
+      GOLDEN_GATE,
+    );
+  });
+
   it('go below nearby libraries even when the far place is a town called Library', () => {
     expect(mergeBusinessResults('library', [SF_MAIN], [LIBRARY_PA], SF)).toEqual([
       SF_MAIN,

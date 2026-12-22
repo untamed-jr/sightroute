@@ -74,6 +74,18 @@ describe('searchIndex', () => {
     expect(hits[0]!.distanceM).toBeLessThan(200);
   });
 
+  it('lists places of the typed kind before others about as near that share the word', async () => {
+    bucket.put(
+      `v1/${cellId(HERE.lat, HERE.lon)}.srp`,
+      await cellFile([
+        { ...place('bar', 'Library Bar', 39.746, -75.551), category: 'cocktail_bar' },
+        { ...place('main', 'Wilmington Public Library', 39.746, -75.551), category: 'library' },
+      ]),
+    );
+    const hits = await searchIndex(bucket, 'v1/', 'library', HERE.lat, HERE.lon);
+    expect(hits.map((h) => h.record.id)).toEqual(['main', 'bar']);
+  });
+
   it('matches a word anywhere in the name, and & as and', async () => {
     bucket.put(
       `v1/${cellId(HERE.lat, HERE.lon)}.srp`,
