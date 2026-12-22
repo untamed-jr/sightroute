@@ -333,6 +333,18 @@ jobs:
             jq -r '"  partial, lowercase name results: \(.features | length)"' "$work/placename_partial.json"
           fi
 
+          echo "== business search from our own index"
+          # Near San Francisco's Civic Center: common words and names the index must know there.
+          for q in library starbucks "whole foods"; do
+            b="business_${q// /_}"
+            if call "$b" GET "/v1/business?text=${q// /%20}&lat=37.77&lon=-122.42"; then
+              jq -r '"  \(.features | length) found: " + ([.features[:3][].properties.name] | join(", "))' \
+                "$work/$b.json"
+              jq -e '(.features | length) > 0' "$work/$b.json" >/dev/null \
+                || fail "$b: the index found nothing in San Francisco"
+            fi
+          done
+
           echo "== speed limit from a trace on I-5 (posted 70 mph)"
           # Four points 150 m apart along the middle of the I-5 route above, oldest first, 5 s apart.
           # Interpolated along the shape: straight freeway vertices can be far apart, and snapping
