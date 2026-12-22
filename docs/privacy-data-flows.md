@@ -9,6 +9,7 @@ Sources: the design spec (`docs/superpowers/specs/2026-12-18-camera-aware-naviga
 - No accounts, no sign-in, no user IDs, no device IDs, no advertising IDs.
 - No analytics, ads, crash-reporting SDKs, remote config or third-party tracking code, in the app or on the website.
 - Camera alerts are computed on the phone. Your location is never sent anywhere to produce an alert.
+- To stay silent during phone calls, the app asks the phone whether a call is active (`apps/mobile/modules/trip-audio`): yes or no, never who or how long. It is kept in memory only and never sent.
 - The owner's rule (2026-12-21): location may leave the phone only when a feature needs it, and then it is disclosed here and in the privacy policy (what, when, to whom), never stored permanently by us, and never used for anything but that feature. Nothing is sold or used for our own purposes.
 - Anything you save (settings, Home, Work, recent searches, a parking spot) is stored on the phone only. Settings clears searches and favorites; a parking spot is cleared from its "P" marker on the map, and clears itself after 7 days.
 - Our own server, the relay, logs nothing and stores nothing about you. The one thing it keeps is a short-lived shared search cache (see "Shared search cache" below): search text and an area rounded to about 1 km, for up to an hour, not tied to who searched.

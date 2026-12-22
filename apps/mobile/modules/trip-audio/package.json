@@ -1,0 +1,8 @@
+{
+  "name": "sightroute-trip-audio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module: guidance voice and chimes through the audio session Apple requires for CarPlay navigation (iOS), and whether a phone call is active (iOS and Android).",
+  "main": "index.ts",
+  "license": "Apache-2.0"
+}

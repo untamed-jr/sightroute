@@ -74,6 +74,18 @@ export const en = {
     alertSoundHint: 'A soft chime as you approach a camera',
     alertVoice: 'Voice',
     alertVoiceHint: 'Says the camera type and distance',
+    testVoice: 'Test voice',
+    testVoiceHint: 'Speaks one line the way directions are spoken. Try it parked, with CarPlay on.',
+    testVoicePlaying: 'Speaking…',
+    testVoiceDone: {
+      carplay: 'Played through CarPlay. No sound? Turn up the car’s volume while it speaks.',
+      bluetooth: 'Played through Bluetooth.',
+      phone: 'Played on the iPhone speaker.',
+      other: 'Played. No sound? Turn up the volume while it speaks.',
+    },
+    testVoiceCall: 'Not played: directions stay silent during phone calls.',
+    testVoiceFailed:
+      'Didn’t finish playing. Another app or Siri may be using the sound. Try again.',
     alertHaptics: 'Vibration',
     alertDistance: 'Alert distance',
     alertDistanceHint: 'Further on faster roads',

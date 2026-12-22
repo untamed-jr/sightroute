@@ -163,4 +163,58 @@ describe('speech queue', () => {
     q.enqueue({ priority: 'camera', text: 'after mute' });
     expect(d.spoken).toEqual(['speaking', 'after mute']);
   });
+
+  it('stops the engine before moving on from a lost line, so a paused engine starts again', () => {
+    const d = fakeDriver();
+    const q = createSpeechQueue(d.driver, { watchdogMs: () => 3000 });
+    q.enqueue({ priority: 'navigation', text: 'interrupted by Siri' });
+    jest.advanceTimersByTime(3000);
+    expect(d.driver.stop).toHaveBeenCalledTimes(1);
+    q.enqueue({ priority: 'navigation', text: 'next turn' });
+    expect(d.spoken).toEqual(['interrupted by Siri', 'next turn']);
+  });
+
+  describe('during a phone call', () => {
+    function withCall() {
+      const d = fakeDriver();
+      const call = { active: false };
+      return { ...d, call, q: createSpeechQueue(d.driver, { isBlocked: () => call.active }) };
+    }
+
+    it('drops what comes up, and speaks only the next line after the call', () => {
+      const h = withCall();
+      h.call.active = true;
+      h.q.enqueue({ priority: 'navigation', key: 'guidance', text: 'in half a mile' });
+      h.q.enqueue({ priority: 'camera', text: 'camera ahead' });
+      expect(h.q.pending).toBe(0);
+      h.call.active = false;
+      jest.advanceTimersByTime(60_000);
+      expect(h.spoken).toEqual([]);
+      h.q.enqueue({ priority: 'navigation', key: 'guidance', text: 'turn right' });
+      expect(h.spoken).toEqual(['turn right']);
+    });
+
+    it('drops a line that was waiting for its chime when the call started', () => {
+      const h = withCall();
+      h.q.enqueue({ priority: 'camera', text: 'camera ahead', notBefore: 850 });
+      h.call.active = true;
+      jest.advanceTimersByTime(850);
+      h.call.active = false;
+      jest.advanceTimersByTime(60_000);
+      expect(h.spoken).toEqual([]);
+      expect(h.q.pending).toBe(0);
+    });
+
+    it('stops a line being spoken even if no event announced the call', () => {
+      const h = withCall();
+      h.q.enqueue({ priority: 'navigation', text: 'turn right' });
+      h.q.enqueue({ priority: 'camera', text: 'waiting' });
+      h.call.active = true;
+      jest.advanceTimersByTime(500);
+      expect(h.driver.stop).toHaveBeenCalledTimes(1);
+      expect(h.q.speaking).toBe(false);
+      expect(h.q.pending).toBe(0);
+      expect(h.spoken).toEqual(['turn right']);
+    });
+  });
 });

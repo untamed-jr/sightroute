@@ -73,6 +73,7 @@ function harness() {
     haptic: jest.fn(),
     notify: jest.fn<CameraAlertDeps['notify']>(() => false),
     clearNotification: jest.fn(),
+    isCallActive: jest.fn(() => false),
     now: () => 1000,
   } satisfies CameraAlertDeps;
   return {
@@ -135,6 +136,32 @@ describe('useCameraAlerts', () => {
     expect(h.said[0]).toMatchObject({ priority: 'camera', notBefore: 1000 + 700 + 150 });
     expect(textOf(h.said[0]!)).toBe('License plate camera ahead, 500 feet');
     expect(result.current.alert).toMatchObject({ camera, distanceMeters: 152 });
+  });
+
+  it('during a phone call: the card, the vibration and a silent notification, no sound', async () => {
+    const h = harness();
+    const { result } = await renderHook(() =>
+      useCameraAlerts(h.index, { ...settings, alertNotifications: true }, { deps: h.deps }),
+    );
+    h.deps.isCallActive.mockReturnValue(true);
+    const camera = cam('c1', 152);
+    h.emit({ kind: 'approach', camera, distanceMeters: 152 });
+    await act(async () => result.current.handleFix(fixAt(0)));
+    h.emit({ kind: 'reminder', camera, distanceMeters: 150 });
+    await act(async () => result.current.handleFix(fixAt(1)));
+
+    expect(h.deps.playSound).not.toHaveBeenCalled();
+    expect(h.deps.say).not.toHaveBeenCalled();
+    expect(h.deps.notify).toHaveBeenCalledWith(camera, expect.any(Number), 'imperial', false);
+    expect(h.deps.haptic.mock.calls).toEqual([['warning'], ['light']]);
+    expect(result.current.alert).toMatchObject({ camera });
+
+    // After the call the next camera sounds as usual; the first is not announced late.
+    h.deps.isCallActive.mockReturnValue(false);
+    h.emit({ kind: 'approach', camera: cam('c2', 200), distanceMeters: 200 });
+    await act(async () => result.current.handleFix(fixAt(2)));
+    expect(h.deps.playSound.mock.calls).toEqual([['chime']]);
+    expect(h.said.map((line) => line.key)).toEqual(['camera:c2']);
   });
 
   it('the voice line uses the distance at the moment it is spoken, and is stale once passed', async () => {

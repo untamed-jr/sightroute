@@ -45,6 +45,12 @@ requested for `app.sightroute` ([the request](carplay-request.md)), shape the co
 | Navigate    | `CPNavigationSession`, `CPManeuver`, estimates    | The phone's navigation session: progress, voice guidance, rerouting, arrival                                                                                                                                                                      |
 | Cameras     | `CPNavigationAlert`                               | The phone's alert engine, same wording as the spoken line ("License plate camera ahead, 500 ft"); the chime and voice play as usual                                                                                                               |
 
+The voice and chimes play through `modules/trip-audio`, with the audio session Apple's CarPlay
+Developer Guide ("Voice prompts") requires: playback, voice prompt mode, ducking other audio, active
+only while something plays. In the car they use the voice prompt volume, which many cars keep apart
+from the music volume: turn the knob while a line is spoken (Settings → Alerts → "Test voice").
+Nothing plays during a phone call.
+
 During a trip the map follows the car with the phone's follow zoom (wider at speed, closer as a
 turn comes up; whole steps only with Reduce Motion), plus the zoom buttons, and draws the vehicle
 marker chosen on the phone. The speed limit sign, Share and the trip summary are phone-only: the

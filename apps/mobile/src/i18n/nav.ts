@@ -21,6 +21,8 @@ export const navEn = {
   /** Spoken ahead of the end of the trip: "Your destination is a quarter mile ahead." */
   destinationAhead: (distance: string) => `Your destination is ${distance} ahead.`,
   arrivedSpoken: 'You have arrived.',
+  /** Settings → Test voice. */
+  voiceTestSpoken: 'This is how Sightroute sounds. Turn-by-turn directions use this voice.',
   /** Spoken at a stop on the way; guidance to the next stop or the destination follows. */
   stopReachedSpoken: 'You have reached your stop.',
   /** Spoken ahead of a stop: "Your stop is a quarter mile ahead." */
