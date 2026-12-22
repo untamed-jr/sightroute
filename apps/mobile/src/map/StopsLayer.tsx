@@ -16,6 +16,9 @@ export interface StopsLayerProps {
 /**
  * A trip's stops on the map: a dark dot with the stop's number in white, the same marker on the
  * route preview, the trip screen and CarPlay. Drawn over the route line, under the puck.
+ *
+ * Mounted even with no stops: MapLibre draws layers in the order they were added, so one added
+ * later would cover the puck.
  */
 export function StopsLayer({ id, stops, firstNumber = 1 }: StopsLayerProps) {
   const { colors } = useTheme();
@@ -30,7 +33,6 @@ export function StopsLayer({ id, stops, firstNumber = 1 }: StopsLayerProps) {
     }),
     [stops, firstNumber],
   );
-  if (stops.length === 0) return null;
   return (
     <GeoJSONSource id={id} data={data}>
       <Layer

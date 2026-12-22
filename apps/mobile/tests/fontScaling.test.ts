@@ -50,6 +50,9 @@ describe('text follows the system text size', () => {
         // sign and the camera alert off a small phone. NavMap passes the cap from guidanceSizes.
         'map/overlays.tsx',
         'nav/NavMap.tsx',
+        // The CarPlay map: its sign and credit are sized for the car's display, not the phone.
+        'carplay/CarPlayMap.tsx',
+        'carplay/mapLayout.ts',
         'nav/ManeuverBanner.tsx',
         'nav/SpeedLimitSign.tsx',
         'nav/TripBar.tsx',
@@ -64,8 +67,6 @@ describe('text follows the system text size', () => {
       'theme/tokens.ts': 7,
       // The OpenStreetMap credit on the map; scales with the system size like any text.
       'map/overlays.tsx': 1,
-      // The credit on the CarPlay map; scales too, and is one line so it never covers the map.
-      'carplay/CarPlayMap.tsx': 1,
     });
   });
 

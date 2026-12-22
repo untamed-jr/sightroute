@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 import { useSettings, type ThemePreference } from '../state/settings';
 import { themeFor, type ColorScheme, type Theme } from './tokens';
@@ -15,8 +16,15 @@ export function resolveScheme(
   return system === 'light' ? 'light' : 'dark';
 }
 
+/**
+ * A look set by the surface something is drawn on rather than by the phone: CarPlay's map follows
+ * the car's light or dark mode. Null (the default) follows the phone.
+ */
+export const SurfaceScheme = createContext<ColorScheme | null>(null);
+
 export function useTheme(): Theme {
+  const surface = useContext(SurfaceScheme);
   const preference = useSettings((s) => s.theme);
   const system = useColorScheme();
-  return themes[resolveScheme(preference, system)];
+  return themes[surface ?? resolveScheme(preference, system)];
 }

@@ -10,6 +10,7 @@ import {
 
 import type { CarPlayGuidance, CarPlayManeuver } from '../../modules/carplay';
 import { bannerManeuver } from '../nav/guidance';
+import { tripTimes } from '../nav/tripTimes';
 
 /** SF Symbols for each kind of maneuver. CarPlay draws them in its guidance panel. */
 const SYMBOLS: Record<ManeuverType, string> = {
@@ -37,10 +38,10 @@ export function maneuverSymbol(type: ManeuverType): string {
 
 /**
  * The instruction, longest first. CarPlay picks the longest that fits, so the second entry is
- * the street alone for narrow guidance panels.
+ * the street alone for narrow guidance panels. A panel is not a sentence: no period at the end.
  */
 export function instructionVariants(maneuver: Maneuver): string[] {
-  const full = maneuver.instruction.trim();
+  const full = maneuver.instruction.trim().replace(/\s*\.$/, '');
   const street = maneuver.streetNames[0]?.trim();
   const out = full ? [full] : [];
   if (street && street.length < full.length) out.push(street);
@@ -49,7 +50,6 @@ export function instructionVariants(maneuver: Maneuver): string[] {
 
 /** Guidance changes are sent when these change, so times are rounded to what a driver reads. */
 const MANEUVER_TIME_STEP_SECONDS = 5;
-const TRIP_TIME_STEP_SECONDS = 60;
 
 function roundTo(seconds: number, step: number): number {
   return Math.max(0, Math.round(seconds / step) * step);
@@ -65,6 +65,7 @@ export function guidanceFor(
   units: Units,
   /** A trip's stops (see `bannerManeuver`): each stop's arrival is titled with it, as on the phone. */
   tripStops: readonly { name: string }[] = [],
+  nowMs: number = Date.now(),
 ): CarPlayGuidance {
   const maneuvers: CarPlayManeuver[] = upcomingManeuvers(route, progress, 2).map((u) => ({
     key: `${route.id}:${u.index}`,
@@ -79,7 +80,8 @@ export function guidanceFor(
     maneuvers,
     trip: {
       distance: displayDistance(progress.remainingMeters, units),
-      timeSeconds: roundTo(progress.remainingSeconds, TRIP_TIME_STEP_SECONDS),
+      // CarPlay adds this to the clock for the arrival: the same minute as on the phone.
+      timeSeconds: tripTimes(nowMs, progress.remainingSeconds).secondsLeft,
     },
   };
 }

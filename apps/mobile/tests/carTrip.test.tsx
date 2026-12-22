@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { CameraIndex, type Camera, type Place } from '@sightroute/core';
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import NavigateScreen from '../src/app/navigate';
@@ -24,6 +24,7 @@ jest.mock(
 const mockMapProps: Record<string, Record<string, unknown>> = {};
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   const stub = (name: string) => {
     const Stub = (props: { children?: React.ReactNode; testID?: string; id?: string }) => {
       mockMapProps[props.id ?? name] = props;
@@ -34,7 +35,19 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   };
   return {
     Map: stub('Map'),
-    Camera: stub('Camera'),
+    Camera: Object.assign(
+      (props: { ref?: React.Ref<object> }) => {
+        mockMapProps.Camera = props;
+        useImperativeHandle(props.ref, () => ({
+          // `useLiveMap` moves the camera through its ref, between renders.
+          setStop: async (stop: Record<string, unknown>) => {
+            mockMapProps.liveCamera = stop;
+          },
+        }));
+        return null;
+      },
+      { displayName: 'Camera' },
+    ),
     GeoJSONSource: stub('GeoJSONSource'),
     Layer: stub('Layer'),
     Images: () => null,
@@ -389,7 +402,9 @@ describe('before setup on the phone', () => {
     await act(async () => useCarPlayUi.setState({ locationAccess: 'granted' }));
     await settle();
     expect(Location.watchPositionAsync).toHaveBeenCalledTimes(1);
-    expect(mockMapProps.Camera).toMatchObject({ center: [0.02, 0], zoom: 14.5 });
+    await waitFor(() =>
+      expect(mockMapProps.liveCamera).toMatchObject({ center: [0.02, 0], zoom: 14.5, bearing: 0 }),
+    );
   });
 });
 

@@ -71,17 +71,17 @@ describe('maneuvers', () => {
   it('offers the street alone as the short instruction', () => {
     const route = eastRoute();
     expect(instructionVariants(route.maneuvers[0]!)).toEqual([
-      'Drive east on First Street.',
+      'Drive east on First Street',
       'First Street',
     ]);
     expect(instructionVariants(route.maneuvers[1]!)).toEqual([
-      'You have arrived at your destination.',
+      'You have arrived at your destination',
     ]);
   });
 
   it('builds guidance: next maneuver counting down, the one after, and the trip', () => {
     const route = eastRoute('east', 2000);
-    const guidance = guidanceFor(route, progressAt(1, 400, 400, 43), 'imperial');
+    const guidance = guidanceFor(route, progressAt(1, 400, 400, 43), 'imperial', [], 30_000);
     expect(guidance.maneuvers).toHaveLength(1);
     expect(guidance.maneuvers[0]).toMatchObject({
       key: 'east:1',
@@ -90,7 +90,7 @@ describe('maneuvers', () => {
     });
     expect(guidance.trip).toEqual({ distance: { value: 0.2, unit: 'miles' }, timeSeconds: 60 });
 
-    const metric = guidanceFor(route, progressAt(0, 0, 2000, 200), 'metric');
+    const metric = guidanceFor(route, progressAt(0, 0, 2000, 200), 'metric', [], 0);
     expect(metric.maneuvers.map((m) => m.key)).toEqual(['east:0', 'east:1']);
     expect(metric.maneuvers[1]!.distance).toEqual({ value: 2, unit: 'kilometers' });
     expect(metric.trip.timeSeconds).toBe(180);
@@ -104,7 +104,7 @@ describe('maneuvers', () => {
     expect(atStop.maneuvers[0]!.instructionVariants).toEqual(['Stop: Corner Gas']);
     const atEnd = guidanceFor(route, progressAt(3, 300, 300, 30), 'imperial');
     expect(atEnd.maneuvers[0]!.instructionVariants).toEqual([
-      'You have arrived at your destination.',
+      'You have arrived at your destination',
     ]);
   });
 

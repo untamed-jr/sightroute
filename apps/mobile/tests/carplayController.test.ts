@@ -37,6 +37,7 @@ const CAR: CarPlayState = {
 const COMMANDS = [
   'configureMap',
   'setPanning',
+  'setGuidanceColor',
   'showSearch',
   'setSearchResults',
   'showList',
@@ -221,7 +222,8 @@ describe('connecting', () => {
     const s = setup({ whenReady: () => new Promise<void>((resolve) => (ready = resolve)) });
     stop = s.stop;
     await flush();
-    expect(s.car.calls).toEqual([]);
+    // Only the panel's color, which no setting changes.
+    expect(s.car.names()).toEqual(['setGuidanceColor']);
     ready();
     await flush();
     expect(s.car.count('configureMap')).toBe(1);
@@ -325,7 +327,7 @@ describe('location access', () => {
     await flush();
     expect(s.requestLocationAccess).toHaveBeenCalledTimes(1);
     // The map and its buttons come first; the notice goes over them.
-    expect(s.car.names()).toEqual(['configureMap', 'presentAlert']);
+    expect(s.car.names()).toEqual(['setGuidanceColor', 'configureMap', 'presentAlert']);
     expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/needs location access/);
 
     s.car.emit('onAlertAction', { alertId: 'location', actionId: 'ok' });
@@ -450,6 +452,15 @@ describe('map buttons', () => {
     expect(useCarPlayUi.getState().zoomOffset).toBe(8);
     ui.zoomBy(-1);
     expect(useCarPlayUi.getState().zoomOffset).toBe(7);
+  });
+
+  it('colors the guidance panel like the turn banner, in the car’s light or dark', async () => {
+    const s = setup();
+    stop = s.stop;
+    await flush();
+    expect(s.car.last('setGuidanceColor')).toEqual(['setGuidanceColor', '#111925']);
+    s.car.emit('onAppearance', { colorScheme: 'light' });
+    expect(s.car.last('setGuidanceColor')).toEqual(['setGuidanceColor', '#14213D']);
   });
 
   it('zooms, pans and recenters the map through the UI store', async () => {

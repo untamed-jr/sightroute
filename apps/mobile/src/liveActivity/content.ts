@@ -13,6 +13,7 @@ import { liveActivityStrings } from '../i18n/liveActivity';
 import { navStrings } from '../i18n/nav';
 import type { NavSnapshot } from '../nav/navigationSession';
 import { bannerManeuver } from '../nav/guidance';
+import { tripTimes } from '../nav/tripTimes';
 
 /** SF Symbols for the camera warning. */
 const CAMERA_SYMBOLS: Record<CameraType, string> = {
@@ -54,12 +55,6 @@ function shortInstruction(maneuver: Maneuver): string {
   if (text) return text;
   const street = maneuver.streetNames[0]?.trim();
   return street ? navStrings.banner.continueOn(street) : '';
-}
-
-/** The arrival time on a whole minute, so it changes once a minute and not with every fix. */
-function arrivalEpochSeconds(nowMs: number, remainingSeconds: number): number {
-  const seconds = Number.isFinite(remainingSeconds) && remainingSeconds > 0 ? remainingSeconds : 0;
-  return Math.round((nowMs / 1000 + seconds) / 60) * 60;
 }
 
 function cameraWarning(
@@ -112,9 +107,12 @@ export function liveActivityStateFor(
     return { symbol: SYMBOLS.starting, instruction: navStrings.banner.starting, ...camera };
   }
 
+  // The minutes the trip screen and CarPlay show.
+  const times = tripTimes(nowMs, progress.remainingSeconds);
   const eta = {
-    arrivalEpochSeconds: arrivalEpochSeconds(nowMs, progress.remainingSeconds),
-    remaining: formatDuration(progress.remainingSeconds),
+    // On a whole minute, so it changes once a minute and not with every fix.
+    arrivalEpochSeconds: Math.floor(times.arrivalMs / 60_000) * 60,
+    remaining: formatDuration(times.secondsLeft),
   };
   if (trip.rerouting) {
     return {

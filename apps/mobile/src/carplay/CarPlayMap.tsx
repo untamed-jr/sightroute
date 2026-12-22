@@ -6,24 +6,29 @@ import {
   type MapRef,
   type ViewState,
 } from '@maplibre/maplibre-react-native';
-import type { BBox } from '@sightroute/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { BBox, LatLng, Route } from '@sightroute/core';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useCameraIndex } from '../data/useCameraIndex';
 import { mapStrings } from '../i18n/map';
 import { CameraLayer } from '../map/CameraLayer';
 import { bboxFromBounds, needsRefeed, selectViewport } from '../map/cameraFeatures';
-import { PuckLayer } from '../map/PuckLayer';
+import { LivePuckLayer } from '../map/PuckLayer';
 import { RouteLayer } from '../map/RouteLayer';
 import { StopsLayer } from '../map/StopsLayer';
 import { MAP_STYLES } from '../map/styles';
+import { TripLine } from '../map/TripLine';
+import { SpeedLimitSign } from '../nav/SpeedLimitSign';
 import { useTripHub } from '../nav/tripHub';
 import { useFollowZoom } from '../nav/useFollowZoom';
+import { useLiveMap } from '../nav/useLiveMap';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
 import { boundsOf } from '../routing/RoutePreviewMap';
 import { useSettings } from '../state/settings';
 import { useReduceMotion } from '../theme/useReduceMotion';
+import { carFrameClock } from './carFrameClock';
+import { CAR_CREDIT, CAR_MAP_MARGIN, carSpeedSign, clearArea } from './mapLayout';
 import { pannedCenter } from './mapMoves';
 import { useCarLocation } from './useCarLocation';
 import { MAX_ZOOM_OFFSET, useCarPlayUi } from './uiStore';
@@ -39,11 +44,14 @@ const BROWSE_ZOOM = 14.5;
 /** Room between the routes of a preview and CarPlay's panels. */
 const PREVIEW_MARGIN = 24;
 const MOVE_MS = 300;
+const NO_ROUTES: readonly Route[] = [];
+const NO_STOPS: readonly LatLng[] = [];
 
 /**
- * The map CarPlay shows under its templates. A map and nothing else: no buttons, banners or
- * cards (CarPlay draws those itself, and Apple allows only a map in this window). The one line
- * of text is the map data credit, which the map's license requires.
+ * The map CarPlay shows under its templates: no buttons, banners or cards (CarPlay draws those
+ * itself, and Apple's guide wants only a map in this window). Two things are drawn over it: the
+ * map data credit, which the map's license requires, and during a trip the speed limit sign,
+ * which CarPlay has no template for (docs/carplay.md, "The speed limit sign").
  *
  * It draws what the phone's maps draw, with the same style and layers: cameras around the car,
  * the routes of a trip preview, and the route and position of a running trip. It cannot be
@@ -69,7 +77,6 @@ export function CarPlayMap() {
   const idle = useCarLocation(connected && !tripRunning, locationAccess);
 
   const position = tripRunning ? (nav.progress?.snapped ?? nav.fix) : idle.position;
-  const heading = tripRunning ? nav.heading : undefined;
   const speedMps = tripRunning ? nav.fix?.speed : undefined;
   const route = tripRunning ? nav.route : undefined;
   // A trip started on the phone can have stops; the car draws the ones still ahead.
@@ -77,6 +84,7 @@ export function CarPlayMap() {
   const maneuverIndex = nav?.progress?.maneuverIndex ?? -1;
   const maneuver = route && maneuverIndex >= 0 ? route.maneuvers[maneuverIndex] : undefined;
   const puckStyle = useSettings((s) => s.puckStyle);
+  const units = useSettings((s) => s.units);
   const reduceMotion = useReduceMotion();
   // The phone's follow zoom: wider at speed, closer as a turn comes up.
   const tripZoom =
@@ -104,10 +112,6 @@ export function CarPlayMap() {
   const overview = unplaced && !place;
   useEffect(() => useCarPlayUi.getState().setOverview(overview), [overview]);
 
-  const mapRef = useRef<MapRef>(null);
-  const cameraRef = useRef<CameraRef>(null);
-  const viewState = useRef<ViewState | null>(null);
-
   const safe = layout?.safeArea;
   const padding = useMemo(
     () => ({
@@ -117,6 +121,45 @@ export function CarPlayMap() {
       left: safe?.left ?? 0,
     }),
     [safe?.top, safe?.right, safe?.bottom, safe?.left],
+  );
+
+  const followsCar = following && !preview && position !== undefined;
+  const live = useLiveMap({
+    fix: tripRunning ? nav.fix : idle.fix,
+    route,
+    progress: tripRunning ? nav.progress : undefined,
+    offRoute: tripRunning && nav.offRoute,
+    heading: tripRunning ? nav.heading : idle.heading,
+    camera: !followsCar
+      ? null
+      : tripRunning
+        ? { zoom: tripZoom + zoomOffset, pitch: TRIP_PITCH, padding }
+        : {
+            // An offset from the overview can still be larger, until it is reset.
+            zoom: BROWSE_ZOOM + Math.min(zoomOffset, MAX_ZOOM_OFFSET),
+            pitch: 0,
+            padding,
+            northUp: true,
+          },
+    visible: connected,
+    pauseInBackground: false,
+    clock: carFrameClock,
+  });
+
+  const mapRef = useRef<MapRef>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  const viewState = useRef<ViewState | null>(null);
+  const liveCameraRef = live.cameraRef;
+  const setCameraRef = useCallback<RefCallback<CameraRef>>(
+    (ref) => {
+      cameraRef.current = ref;
+      const release = liveCameraRef(ref);
+      return () => {
+        cameraRef.current = null;
+        release?.();
+      };
+    },
+    [liveCameraRef],
   );
 
   // A pan asked for from the car's pan buttons or by dragging.
@@ -166,7 +209,8 @@ export function CarPlayMap() {
         easing: 'ease',
       };
     }
-    if (!following) return {};
+    // The same as while following the car, so that starting to look around moves nothing.
+    if (!following) return { padding };
     if (overview) {
       return {
         center: US_CENTER,
@@ -176,22 +220,11 @@ export function CarPlayMap() {
         duration: MOVE_MS,
       };
     }
-    if (!center) return {};
-    const lngLat: [number, number] = [center.lon, center.lat];
-    if (tripRunning) {
-      return {
-        center: lngLat,
-        bearing: heading ?? 0,
-        pitch: TRIP_PITCH,
-        zoom: tripZoom + zoomOffset,
-        padding,
-        // Fixes arrive about once a second: glide from one to the next.
-        duration: 1000,
-        easing: 'linear',
-      };
-    }
+    // `useLiveMap` moves the map with the car. The padding stays, so letting go of the camera
+    // here doesn't shift the map.
+    if (followsCar || !center) return { padding };
     return {
-      center: lngLat,
+      center: [center.lon, center.lat],
       bearing: 0,
       pitch: 0,
       // An offset from the overview can still be larger, until it is reset.
@@ -205,19 +238,11 @@ export function CarPlayMap() {
     previewDestination,
     following,
     overview,
+    followsCar,
     center,
-    tripRunning,
-    tripZoom,
-    heading,
     zoomOffset,
     padding,
   ]);
-
-  const routes = useMemo(
-    () => previewRoutes ?? (route && route.shape.length > 1 ? [route] : []),
-    [previewRoutes, route],
-  );
-  const selectedId = preview ? preview.selectedId : route?.id;
 
   const onViewState = (state: ViewState) => {
     viewState.current = state;
@@ -227,7 +252,13 @@ export function CarPlayMap() {
     if (!inView || needsRefeed(inView, bbox, state.zoom)) setVisible({ bbox, zoom: state.zoom });
   };
 
-  const showsRoutes = routes.length > 0;
+  const credit =
+    preview || route
+      ? `${mapStrings.attribution} · ${mapStrings.poweredBy}`
+      : mapStrings.attribution;
+  const clear = clearArea(layout);
+  const speed = tripRunning ? view?.speed : undefined;
+  const sign = speed ? carSpeedSign(layout, credit) : null;
   return (
     <View style={styles.fill} pointerEvents="none">
       <Map
@@ -248,16 +279,26 @@ export function CarPlayMap() {
         testID="carplay-map"
       >
         <Camera
-          ref={cameraRef}
+          ref={setCameraRef}
           initialViewState={{ center: US_CENTER, zoom: US_ZOOM }}
           {...cameraStop}
         />
 
-        {showsRoutes ? <RouteLayer routes={routes} selectedId={selectedId} /> : null}
+        {/* In drawing order, and all always mounted: MapLibre puts a layer added later on top,
+            and a route added when a trip starts would cover the car. */}
+        <RouteLayer routes={previewRoutes ?? NO_ROUTES} selectedId={preview?.selectedId} />
+        <TripLine
+          id="carplay-line"
+          track={live.track}
+          fromChunk={live.fromChunk}
+          nearRef={live.nearLineRef}
+        />
 
-        {stops && stops.length > 0 ? (
-          <StopsLayer id="carplay-stops" stops={stops} firstNumber={nav!.stopsReached + 1} />
-        ) : null}
+        <StopsLayer
+          id="carplay-stops"
+          stops={stops ?? NO_STOPS}
+          firstNumber={(nav?.stopsReached ?? 0) + 1}
+        />
 
         <CameraLayer
           id="carplay-cameras"
@@ -267,30 +308,48 @@ export function CarPlayMap() {
           highlightedId={view?.alert?.camera.id}
         />
 
-        <PuckLayer id="carplay-puck" position={position} heading={heading} puckStyle={puckStyle} />
+        <LivePuckLayer
+          id="carplay-puck"
+          // Outside a trip the map is north up and the car is a dot.
+          hasHeading={tripRunning && nav.heading !== undefined}
+          puckStyle={puckStyle}
+          sourceRef={live.puckRef}
+        />
       </Map>
 
-      <Text
+      <View
         style={[
-          styles.credit,
+          styles.corner,
           {
-            left: padding.left + 6,
-            bottom: padding.bottom + 4,
-            color: scheme === 'dark' ? '#C9D1D9' : '#3A4452',
+            left: clear.left + CAR_MAP_MARGIN,
+            right: clear.right + CAR_MAP_MARGIN,
+            bottom: clear.bottom + CAR_MAP_MARGIN,
           },
         ]}
-        numberOfLines={1}
-        testID="carplay-map-credit"
+        testID="carplay-corner"
       >
-        {showsRoutes
-          ? `${mapStrings.attribution} · ${mapStrings.poweredBy}`
-          : mapStrings.attribution}
-      </Text>
+        {speed && sign ? (
+          <SpeedLimitSign
+            readout={sign.arrangement === 'limit-only' ? { ...speed, speed: null } : speed}
+            units={units}
+            sizes={sign.sizes}
+            stacked={sign.arrangement === 'column'}
+          />
+        ) : null}
+        <Text
+          style={[styles.credit, { color: scheme === 'dark' ? '#C9D1D9' : '#3A4452' }]}
+          maxFontSizeMultiplier={CAR_CREDIT.maxFontSizeMultiplier}
+          testID="carplay-map-credit"
+        >
+          {credit}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  credit: { position: 'absolute', fontSize: 9 },
+  corner: { position: 'absolute', alignItems: 'flex-start', gap: CAR_MAP_MARGIN },
+  credit: { fontSize: CAR_CREDIT.fontSize, lineHeight: CAR_CREDIT.lineHeight },
 });

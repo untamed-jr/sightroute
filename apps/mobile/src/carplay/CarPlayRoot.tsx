@@ -1,6 +1,8 @@
 import { useTripHub } from '../nav/tripHub';
 import { useTripSession } from '../nav/useTripSession';
+import { SurfaceScheme } from '../theme/useTheme';
 import { CarPlayMap } from './CarPlayMap';
+import { useCarPlayUi } from './uiStore';
 
 /**
  * Runs a trip started in the car: the same session the phone's trip screen runs (location,
@@ -20,9 +22,13 @@ function CarTripHost() {
  */
 export function CarPlayRoot() {
   const carTrip = useTripHub((s) => s.carTrip);
+  const scheme = useCarPlayUi((s) => s.scheme);
   return (
     <>
-      <CarPlayMap />
+      {/* The car's light or dark, which can differ from the phone's. */}
+      <SurfaceScheme value={scheme}>
+        <CarPlayMap />
+      </SurfaceScheme>
       {carTrip ? <CarTripHost key={carTrip.id} /> : null}
     </>
   );

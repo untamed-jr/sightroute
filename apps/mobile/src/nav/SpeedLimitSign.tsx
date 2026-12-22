@@ -15,6 +15,8 @@ export interface SpeedLimitSignProps {
    * system text size keep the sign from covering too much of the map.
    */
   sizes?: GuidanceSizes['speed'];
+  /** The speed under the sign instead of beside it (a narrow CarPlay map). */
+  stacked?: boolean;
 }
 
 /** A Text's size props for a role. */
@@ -37,6 +39,7 @@ export function SpeedLimitSign({
   readout,
   units,
   sizes = NORMAL_GUIDANCE.speed,
+  stacked = false,
 }: SpeedLimitSignProps) {
   const { colors, spacing, radius } = useTheme();
   const word = sized(sizes.signWord);
@@ -52,7 +55,7 @@ export function SpeedLimitSign({
       accessible
       accessibilityRole="text"
       accessibilityLabel={drivingStrings.speed.label(limit, speed, unit, over)}
-      style={[styles.row, { gap: spacing.xs }]}
+      style={[stacked ? styles.column : styles.row, { gap: spacing.xs }]}
       testID="speed-readout"
     >
       {limit !== null ? (
@@ -131,6 +134,7 @@ const shadow = {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end' },
+  column: { flexDirection: 'column', alignItems: 'flex-start' },
   sign: {
     ...shadow,
     backgroundColor: '#FFFFFF',

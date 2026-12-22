@@ -18,6 +18,7 @@ private let eventNames = [
   "onNavigationCancelled",
   "onNavigationAlertDismissed",
   "onAlertAction",
+  "onFrame",
 ]
 
 /// The JavaScript side of CarPlay: every function is one command for `CarPlayCoordinator`, and
@@ -52,6 +53,16 @@ public final class CarPlayModule: Module {
 
     AsyncFunction("setPanning") { (enabled: Bool) in
       CarPlayCoordinator.shared.setPanning(enabled)
+    }
+    .runOnQueue(.main)
+
+    AsyncFunction("setGuidanceColor") { (hex: String) in
+      CarPlayCoordinator.shared.setGuidanceColor(hex)
+    }
+    .runOnQueue(.main)
+
+    AsyncFunction("setFrameClock") { (enabled: Bool) in
+      CarPlayCoordinator.shared.setFrameClock(enabled)
     }
     .runOnQueue(.main)
 

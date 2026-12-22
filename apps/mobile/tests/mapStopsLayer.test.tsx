@@ -52,8 +52,9 @@ describe('StopsLayer', () => {
     expect(data.features.map((f) => f.properties.label)).toEqual(['2']);
   });
 
-  it('draws nothing without stops', async () => {
+  it('draws nothing without stops, but keeps its place among the layers', async () => {
     await render(<StopsLayer id="none" stops={[]} />);
-    expect(screen.queryByTestId('source-none')).toBeNull();
+    const data = screen.getByTestId('source-none').props.data as FeatureCollection;
+    expect(data.features).toEqual([]);
   });
 });
