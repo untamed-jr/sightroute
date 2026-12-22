@@ -1,14 +1,15 @@
 import type {
   Camera as TrafficCamera,
   CameraType,
+  Fix,
   LatLng,
   ManeuverType,
   Route,
+  RouteProgress,
 } from '@sightroute/core';
 import {
   Camera,
   Map,
-  type LngLat,
   type LngLatBounds,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
@@ -17,14 +18,15 @@ import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 
 import { CameraLayer } from '../map/CameraLayer';
 import { Attribution } from '../map/overlays';
-import { RouteLayer } from '../map/RouteLayer';
-import { PuckLayer } from '../map/PuckLayer';
+import { LivePuckLayer } from '../map/PuckLayer';
 import { StopsLayer } from '../map/StopsLayer';
 import { MAP_STYLES } from '../map/styles';
+import { TripLine } from '../map/TripLine';
 import { useSettings } from '../state/settings';
 import type { ColorScheme } from '../theme/tokens';
 import { useReduceMotion } from '../theme/useReduceMotion';
 import { useFollowZoom } from './useFollowZoom';
+import { useLiveMap } from './useLiveMap';
 
 /** The contiguous United States, shown until the first fix arrives. */
 const US_BOUNDS: LngLatBounds = [-124.8, 24.5, -66.9, 49.4];
@@ -35,14 +37,15 @@ export interface NavMapProps {
   scheme: ColorScheme;
   /** The route line, if navigating. */
   route?: Route;
-  /** Where to draw the driver: the position snapped to the route, or the raw fix. */
-  position?: LatLng;
-  /** Course over ground, degrees from north. The map turns so this points up. */
+  /** The last usable fix, and where it is on the route. The driver is drawn moving between fixes. */
+  fix?: Fix;
+  progress?: RouteProgress;
+  /** Off the route the driver is drawn where the fix is, and the route line stays as it is. */
+  offRoute?: boolean;
+  /** Last known course over ground, degrees from north. The map turns so the way ahead is up. */
   heading?: number;
-  speedMps?: number;
-  /** The upcoming maneuver and how far away it is: the map zooms in as a turn comes up. */
+  /** The upcoming maneuver: the map zooms in as a turn comes up. */
   maneuverType?: ManeuverType;
-  distanceToManeuverMeters?: number;
   /** Cameras to draw (already filtered to the types and area of interest). */
   cameras: readonly TrafficCamera[];
   /** The camera being alerted, drawn larger. */
@@ -75,11 +78,8 @@ export interface NavMapProps {
 }
 
 const NO_TYPES: readonly CameraType[] = [];
+const NO_STOPS: readonly LatLng[] = [];
 const DEFAULT_ATTRIBUTION_INSETS = { left: 8, right: 8 };
-
-function toLngLat(p: LatLng): LngLat {
-  return [p.lon, p.lat];
-}
 
 function routeBounds(route: Route): LngLatBounds | undefined {
   if (route.shape.length === 0) return undefined;
@@ -98,17 +98,18 @@ function routeBounds(route: Route): LngLatBounds | undefined {
 
 /**
  * The trip map: follows the driver course-up with a tilted camera, and draws the route line,
- * nearby cameras and the driver's position. The camera is driven from the trip's own fixes, so
- * the map never starts a second location stream.
+ * nearby cameras and the driver's position. It is driven from the trip's own fixes, so the map
+ * never starts a second location stream; `useLiveMap` moves the driver, the start of the route
+ * line and the camera together between fixes.
  */
 export const NavMap = memo(function NavMap({
   scheme,
   route,
-  position,
+  fix,
+  progress,
+  offRoute,
   heading,
-  speedMps,
   maneuverType,
-  distanceToManeuverMeters,
   cameras,
   highlightedCameraId,
   following,
@@ -123,7 +124,6 @@ export const NavMap = memo(function NavMap({
   firstStopNumber,
 }: NavMapProps) {
   // NavMap re-renders on every fix: keep the layer inputs stable between fixes.
-  const routes = useMemo(() => (route && route.shape.length > 1 ? [route] : []), [route]);
   const cameraTypes = useMemo(
     () =>
       visibleTypes ?? (cameras.length > 0 ? [...new Set(cameras.map((c) => c.type))] : NO_TYPES),
@@ -133,7 +133,27 @@ export const NavMap = memo(function NavMap({
   const puckStyle = useSettings((st) => st.puckStyle);
   const reduceMotion = useReduceMotion();
   // Wider at speed, closer in town and closer still as a turn comes up.
-  const zoom = useFollowZoom({ speedMps, maneuverType, distanceToManeuverMeters, reduceMotion });
+  const zoom = useFollowZoom({
+    speedMps: fix?.speed,
+    maneuverType,
+    distanceToManeuverMeters: progress?.distanceToManeuverMeters,
+    reduceMotion,
+  });
+  const live = useLiveMap({
+    fix,
+    route,
+    progress,
+    offRoute,
+    heading,
+    camera: following
+      ? {
+          zoom,
+          pitch: FOLLOW_PITCH,
+          padding: { top: padding?.top ?? 0, bottom: padding?.bottom ?? 0, left: 0, right: 0 },
+        }
+      : null,
+  });
+  const { releaseCamera } = live;
 
   const initialViewState = useMemo(() => {
     const bounds = route ? routeBounds(route) : undefined;
@@ -144,24 +164,13 @@ export const NavMap = memo(function NavMap({
 
   const handleRegionChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-      if (event.nativeEvent.userInteraction) onUserPan();
+      if (!event.nativeEvent.userInteraction) return;
+      // At once: the next frame would pull the map from under the finger.
+      releaseCamera();
+      onUserPan();
     },
-    [onUserPan],
+    [onUserPan, releaseCamera],
   );
-
-  const follow =
-    following && position
-      ? {
-          center: toLngLat(position),
-          bearing: heading ?? 0,
-          pitch: FOLLOW_PITCH,
-          zoom,
-          padding: { top: padding?.top ?? 0, bottom: padding?.bottom ?? 0 },
-          // Fixes arrive about once a second: glide from one to the next.
-          duration: 1000,
-          easing: 'linear' as const,
-        }
-      : {};
 
   return (
     <View style={styles.fill}>
@@ -175,13 +184,17 @@ export const NavMap = memo(function NavMap({
         onRegionWillChange={handleRegionChange}
         testID="nav-map"
       >
-        <Camera initialViewState={initialViewState} {...follow} />
+        <Camera ref={live.cameraRef} initialViewState={initialViewState} />
 
-        {routes.length > 0 ? <RouteLayer routes={routes} selectedId={route?.id} /> : null}
+        {/* In drawing order, and all always mounted: MapLibre puts a layer added later on top. */}
+        <TripLine
+          id="trip-line"
+          track={live.track}
+          fromChunk={live.fromChunk}
+          nearRef={live.nearLineRef}
+        />
 
-        {stops && stops.length > 0 ? (
-          <StopsLayer id="trip-stops" stops={stops} firstNumber={firstStopNumber} />
-        ) : null}
+        <StopsLayer id="trip-stops" stops={stops ?? NO_STOPS} firstNumber={firstStopNumber} />
 
         <CameraLayer
           id="trip-cameras"
@@ -190,7 +203,12 @@ export const NavMap = memo(function NavMap({
           highlightedId={highlightedCameraId}
         />
 
-        <PuckLayer id="trip-puck" position={position} heading={heading} puckStyle={puckStyle} />
+        <LivePuckLayer
+          id="trip-puck"
+          hasHeading={heading !== undefined}
+          puckStyle={puckStyle}
+          sourceRef={live.puckRef}
+        />
       </Map>
 
       {/* Map data and tiles credit, above the trip bar, with the speed limit sign on top. */}

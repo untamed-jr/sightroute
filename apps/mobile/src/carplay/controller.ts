@@ -24,6 +24,7 @@ import { MIN_QUERY_LENGTH, searchPlaces } from '../routing/searchPlaces';
 import { usePlaces } from '../state/places';
 import { roadAvoidsOf, useSettings, whenSettingsHydrated } from '../state/settings';
 import { useTrip } from '../state/trip';
+import { colors, type ColorScheme } from '../theme/tokens';
 import { cameraAlertFor } from './alerts';
 import { guidanceFor } from './maneuvers';
 import {
@@ -366,6 +367,7 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
             nav.progress,
             useSettings.getState().units,
             nav.tripStops,
+            deps.now().getTime(),
           );
           const nextKey = JSON.stringify(guidance);
           if (guidanceKey !== nextKey) {
@@ -430,12 +432,21 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
     }
   }
 
+  /**
+   * The guidance panel in the app's own turn banner color. Left unset, CarPlay picks one, and it
+   * has been a bright red that reads as a warning.
+   */
+  function colorPanel(scheme: ColorScheme): void {
+    run(native.setGuidanceColor(colors[scheme].banner));
+  }
+
   function connect(state: CarPlayState): void {
     connected = true;
+    colorPanel(state.colorScheme);
     useCarPlayUi.setState({
       connected: true,
       scheme: state.colorScheme,
-      layout: { size: state.size, safeArea: state.safeArea },
+      layout: { size: state.size, safeArea: state.safeArea, clearArea: state.clearArea },
     });
     void deps.whenReady().then(() => {
       ready = true;
@@ -644,7 +655,10 @@ export function createCarPlayController(deps: CarPlayControllerDeps) {
       native.addListener('onConnect', connect),
       native.addListener('onDisconnect', disconnect),
       native.addListener('onLayout', (layout) => useCarPlayUi.setState({ layout })),
-      native.addListener('onAppearance', (e) => useCarPlayUi.setState({ scheme: e.colorScheme })),
+      native.addListener('onAppearance', (e) => {
+        useCarPlayUi.setState({ scheme: e.colorScheme });
+        colorPanel(e.colorScheme);
+      }),
       native.addListener('onBarButton', (e) => onBarButton(e.id)),
       native.addListener('onMapButton', (e) => onMapButton(e.id)),
       native.addListener('onPanning', (e) => {

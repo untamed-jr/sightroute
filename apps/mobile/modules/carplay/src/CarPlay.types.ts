@@ -13,6 +13,11 @@ export interface CarPlayInsets {
 export interface CarPlayLayout {
   size: { width: number; height: number };
   safeArea: CarPlayInsets;
+  /**
+   * The part nothing of CarPlay's covers: also clear of the map buttons. Missing until CarPlay
+   * has laid them out.
+   */
+  clearArea?: CarPlayInsets;
 }
 
 export interface CarPlayState extends CarPlayLayout {
@@ -132,6 +137,8 @@ export type CarPlayEvents = {
   onNavigationCancelled(event: Record<string, never>): void;
   onNavigationAlertDismissed(event: { id: string; reason: 'timeout' | 'user' | 'system' }): void;
   onAlertAction(event: { alertId: string; actionId: string }): void;
+  /** One frame of the car's display, while `setFrameClock(true)` is on and the map can be seen. */
+  onFrame(event: Record<string, never>): void;
 };
 
 export type CarPlayEventName = keyof CarPlayEvents;
@@ -141,6 +148,10 @@ export interface CarPlayCommands {
   getState(): Promise<CarPlayState>;
   configureMap(config: CarPlayMapConfig): Promise<void>;
   setPanning(enabled: boolean): Promise<void>;
+  /** The guidance panel's background, as `#RRGGBB`. CarPlay picks a text color to match. */
+  setGuidanceColor(hex: string): Promise<void>;
+  /** Starts or stops `onFrame`. */
+  setFrameClock(enabled: boolean): Promise<void>;
   showSearch(): Promise<void>;
   /** Answers the `onSearchText` event that carried `requestId`. */
   setSearchResults(requestId: number, items: CarPlayListItem[]): Promise<void>;

@@ -1,19 +1,24 @@
-import type { LatLng } from '@sightroute/core';
+import type { Fix, LatLng } from '@sightroute/core';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 
+import { isUsableFix, toFix } from '../nav/fix';
 import type { LocationAccess } from '../nav/locationRequest';
 
 export interface CarLocation {
   position?: LatLng;
+  /** The same position with its time and speed, for moving the marker between fixes. */
+  fix?: Fix;
   /** Course over ground, degrees from north, when the car is moving. */
   heading?: number;
 }
 
 const WATCH_OPTIONS: Location.LocationOptions = {
+  // Every fix, so the marker moves live here too. Not the trip's accuracy: wireless CarPlay runs
+  // on the phone's battery.
   accuracy: Location.Accuracy.High,
-  distanceInterval: 10,
-  timeInterval: 2000,
+  distanceInterval: 0,
+  timeInterval: 1000,
 };
 
 /**
@@ -32,7 +37,10 @@ export function useCarLocation(enabled: boolean, access: LocationAccess | null):
     const update = (loc: Location.LocationObject) => {
       if (cancelled) return;
       const course = loc.coords.heading;
+      const fix = toFix(loc);
       setLocation({
+        // An inaccurate position still says which area to show; it only isn't one to move from.
+        fix: isUsableFix(fix) ? fix : { ...fix, speed: undefined, heading: undefined },
         position: { lat: loc.coords.latitude, lon: loc.coords.longitude },
         heading: typeof course === 'number' && course >= 0 ? course : undefined,
       });

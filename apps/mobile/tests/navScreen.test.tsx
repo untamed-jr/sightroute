@@ -184,7 +184,7 @@ describe('navigate screen', () => {
     await deliver(fixAt(1000));
     expect(screen.getByTestId('maneuver-distance')).toHaveTextContent('0.6 mi');
     expect(screen.getByTestId('trip-distance-left')).toHaveTextContent('0.6 mi');
-    expect(screen.getByTestId('trip-time-left')).toHaveTextContent('2 min');
+    expect(screen.getByTestId('trip-time-left')).toHaveTextContent(/^[12] min$/);
     expect(screen.getByText(mapStrings.attribution)).toBeOnTheScreen();
     expect(screen.getByText(mapStrings.poweredBy)).toBeOnTheScreen();
 

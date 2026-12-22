@@ -21,7 +21,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const keep =
     (kind: string) =>
-    ({ children, ...props }: MockProps) =>
+    ({ children, ref: _ref, ...props }: MockProps) =>
       React.createElement(
         View,
         { ...props, testID: (props.testID as string | undefined) ?? `${kind}-${props.id}` },
@@ -96,8 +96,8 @@ describe('switching light and dark on an open map', () => {
   }
 
   function expectTripLayers() {
-    expect(screen.getByTestId('layer-routes-selected-casing')).toBeOnTheScreen();
-    expect(screen.getByTestId('layer-routes-selected-line')).toBeOnTheScreen();
+    expect(screen.getByTestId('layer-trip-line-far-casing')).toBeOnTheScreen();
+    expect(screen.getByTestId('layer-trip-line-near-line')).toBeOnTheScreen();
     expect(screen.getByTestId('layer-trip-cameras-camera')).toBeOnTheScreen();
     expect(screen.getByTestId('layer-trip-cameras-camera-glyph')).toBeOnTheScreen();
   }

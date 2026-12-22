@@ -6,6 +6,8 @@ declare class CarPlayNativeModule extends NativeModule<CarPlayEvents> implements
   getState: CarPlayCommands['getState'];
   configureMap: CarPlayCommands['configureMap'];
   setPanning: CarPlayCommands['setPanning'];
+  setGuidanceColor: CarPlayCommands['setGuidanceColor'];
+  setFrameClock: CarPlayCommands['setFrameClock'];
   showSearch: CarPlayCommands['showSearch'];
   setSearchResults: CarPlayCommands['setSearchResults'];
   showList: CarPlayCommands['showList'];

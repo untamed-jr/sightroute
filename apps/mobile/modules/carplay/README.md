@@ -8,7 +8,7 @@ everything. See [docs/carplay.md](../../../../docs/carplay.md) for the whole pic
 ```ts
 import { CarPlayModule, CARPLAY_SURFACE } from '../../modules/carplay';
 
-CarPlayModule?.getState(); // { connected, colorScheme, size, safeArea }
+CarPlayModule?.getState(); // { connected, colorScheme, size, safeArea, clearArea? }
 CarPlayModule?.addListener('onBarButton', ({ id }) => {});
 ```
 

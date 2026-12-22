@@ -7,15 +7,18 @@ phone: a trip started on either display shows on both.
 
 **Status:** the code is in the repository and compiles in CI. Build 1.0.0 (7) was built with the
 CarPlay entitlement (`SIGHTROUTE_CARPLAY=1`) and accepted by App Store Connect on 2026-12-21, so
-the entitlement is in the provisioning profile. CarPlay is still untested in a real car (the owner
-is about to test it) and in the CarPlay simulator (see [What is verified](#what-is-verified)). The
-build flag is off by default. Before submitting to the App Store, run the checks below.
+the entitlement is in the provisioning profile. The owner drove home with build 7 on CarPlay: the
+map, guidance and buttons work, and what was wrong is listed in
+[the feedback](feedback/1.0-testflight.md). The fixes, including new Swift, have not been on a car or
+in the CarPlay simulator yet (see [What is verified](#what-is-verified)). The build flag is off by
+default. Before submitting to the App Store, run the checks below.
 
 Build 7 does not have what [Before setup on the phone](#before-setup-on-the-phone) describes: in it,
 CarPlay works only after onboarding.
 
 - [Apple's conditions](#apples-conditions)
 - [What the driver sees](#what-the-driver-sees)
+- [The speed limit sign](#the-speed-limit-sign)
 - [Before setup on the phone](#before-setup-on-the-phone)
 - [How it is built](#how-it-is-built)
 - [The build flag](#the-build-flag)
@@ -30,8 +33,9 @@ The terms of the **CarPlay Navigation** entitlement (`com.apple.developer.carpla
 requested for `app.sightroute` ([the request](carplay-request.md)), shape the code:
 
 - The CarPlay window may only draw a **map**. No buttons, banners, gauges, video or other UI:
-  everything else is a CarPlay template. `CarPlayMap` draws the map and a one-line map data
-  credit, and nothing else; a test checks it has no buttons.
+  everything else is a CarPlay template. `CarPlayMap` draws the map, the map data credit and,
+  during a trip, [the speed limit sign](#the-speed-limit-sign), which bends this rule. A test
+  checks it has no buttons.
 - Route guidance goes through `CPNavigationSession` and `CPManeuver`.
 - No other CarPlay entitlement is combined with it. The config plugin adds this one only.
 
@@ -47,10 +51,35 @@ requested for `app.sightroute` ([the request](carplay-request.md)), shape the co
 
 During a trip the map follows the car with the phone's follow zoom (wider at speed, closer as a
 turn comes up; whole steps only with Reduce Motion), plus the zoom buttons, and draws the vehicle
-marker chosen on the phone. The speed limit sign, Share and the trip summary are phone-only: the
-CarPlay window may only draw a map.
+marker chosen on the phone. Share and the trip summary are phone-only.
 
 During a trip the bar buttons are **End** and **Mute**.
+
+- **Guidance panel color.** The turn banner's navy (`colors.*.banner`, for the car's light or dark),
+  sent with `setGuidanceColor` and set as `CPMapTemplate.guidanceBackgroundColor` and each
+  `CPManeuver.cardBackgroundColor`. Build 7 set neither, and iOS's own choice was a bright red.
+  CarPlay picks the text color to match (white on it is over 15:1), and ignores a background it
+  finds too low in contrast.
+- **Arrival.** CarPlay takes a time left and adds it to the clock. `tripTimes` gives both displays, and
+  the Lock Screen's Live Activity, the same arrival minute and the same minutes left.
+- **Credit and sign.** Placed in the safe area, less the column of map buttons at the side
+  `CPWindow.mapButtonSafeAreaLayoutGuide` gives (sent as `clearArea`). The view's own safe area leaves
+  out the panels and bars, but not the map buttons.
+
+## The speed limit sign
+
+During a trip the phone's sign and current speed are drawn at the bottom left of the clear part of the
+map, above the credit: same data (`TripView.speed`), "Speed limit" setting and speeding threshold, in
+the car's light or dark. No known limit, no sign. `carSpeedSign` in `carplay/mapLayout.ts` picks the
+phone's size, a smaller one, the speed under the sign, or the limit alone, so that it never reaches
+the car marker or a panel.
+
+**A review risk.** Apple's CarPlay guide (2026-10-13) says the base view "must be used exclusively to
+draw a map" and must not hold "overlays, or user interface elements". It has no template for a speed
+limit: `CPRouteInformation` and `CPManeuver` have no such field, and the only official mention is a map
+in the **instrument cluster** (`CPInstrumentClusterController.speedLimitSetting` says whether the car
+wants one drawn there), which Sightroute doesn't have. If App Review objects, remove the
+`SpeedLimitSign` from `CarPlayMap.tsx`; nothing else depends on it.
 
 ## Before setup on the phone
 
@@ -113,7 +142,19 @@ CarPlayCoordinator     ◀─ commands ──  carplay/controller.ts ──▶ s
   has loaded.
 - **The map** is the JavaScript MapLibre components (`RouteLayer`, `CameraLayer`), so the map,
   style and layers are the phone's. It cannot be touched on CarPlay; zoom, pan and recenter come
-  from template buttons through `carplay/uiStore.ts`.
+  from template buttons through `carplay/uiStore.ts`. MapLibre draws layers in the order they were
+  added, so every layer is mounted from the start, the marker last: one added when a trip begins
+  would cover it.
+- **Live movement** (`src/nav/useLiveMap.ts`, both maps). Fixes come about once a second.
+  `nav/motion.ts` works out where the car is for each frame, and the marker, the start of the route
+  line and the camera are set together from that, without a React render. Guidance, alerts and
+  rerouting use the fixes only. The clock stops while the car stands still, while CarPlay is disconnected
+  and, for the phone's map, while the app is in the background. If the clock gives no frames, the map
+  falls back to one step per fix, as before.
+- **CarPlay's own frame clock.** JavaScript's `requestAnimationFrame` and short timers run on the
+  phone's display, which stops with the phone locked. The coordinator therefore sends `onFrame` from a
+  `CADisplayLink` of the car's screen, only while the map asks for it (`carplay/carFrameClock.ts`) and
+  CarPlay shows Sightroute.
 - **One trip, two displays** (`src/nav/tripHub.ts`). A trip has one host that runs
   `useTripSession` (location, guidance, rerouting, alerts, voice) and publishes it to the hub:
   - started on the phone → the phone's trip screen hosts; CarPlay shows guidance from the hub;
@@ -221,6 +262,13 @@ What to check:
       selecting another route highlights it; **Cancel** returns to the map.
 - [ ] **Go** starts guidance: maneuver panel, distance counting down, arrival estimate; voice
       guidance plays.
+- [ ] The guidance panel is navy in light and in dark, not red, with white text.
+- [ ] The car moves smoothly, also **with the phone locked**, stays above the route line, and stops
+      where it should at a light. The line behind it is gone, with no gap or flicker ahead.
+- [ ] The arrival time and minutes left are the phone's.
+- [ ] The speed limit sign shows on roads with a known limit, clear of panels, buttons, credit and
+      the car marker, on the smallest and widest simulator displays and in light and dark. The whole
+      credit can be read.
 - [ ] The phone shows the same trip. **End** on either display ends both.
 - [ ] Start a trip on the phone instead: CarPlay shows its guidance.
 - [ ] Leaving the route shows "Rerouting…", then new maneuvers.
@@ -244,20 +292,21 @@ What to check:
 
 ## What is verified
 
-| Checked                                                                                  | How                                                                                  |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The Swift module and scene delegate compile against the iOS 27.1 SDK                     | `ci.yml` iOS simulator build with the flag on                                        |
-| The plugin's entitlement, Info.plist scenes and Xcode project changes                    | `expo prebuild` output inspected; plugin unit tests                                  |
-| Search, planning, previews, guidance, alerts, reroute, end, arrival, reconnect           | Controller tests against a fake native module                                        |
-| Before onboarding: search, routes, guidance, voice, camera alert; onboarding left undone | `tests/carplayController.test.ts`, `tests/carTrip.test.tsx`, `tests/layout.test.tsx` |
-| Location granted, denied, not asked, never answered; no wording about the phone          | `tests/carplayController.test.ts`, `tests/navLocationRequest.test.ts`                |
-| Signing with the entitlement                                                             | Build 1.0.0 (7), accepted by App Store Connect on 2026-12-21                         |
-| One trip on both displays, hosted from either; phone takes over; location always stops   | `tests/carTrip.test.tsx`, rendering the real screens and CarPlay root                |
+| Checked                                                                                  | How                                                                                                               |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The Swift module and scene delegate compile against the iOS 27.1 SDK                     | `ci.yml` iOS simulator build with the flag on                                                                     |
+| The plugin's entitlement, Info.plist scenes and Xcode project changes                    | `expo prebuild` output inspected; plugin unit tests                                                               |
+| Search, planning, previews, guidance, alerts, reroute, end, arrival, reconnect           | Controller tests against a fake native module                                                                     |
+| Before onboarding: search, routes, guidance, voice, camera alert; onboarding left undone | `tests/carplayController.test.ts`, `tests/carTrip.test.tsx`, `tests/layout.test.tsx`                              |
+| Location granted, denied, not asked, never answered; no wording about the phone          | `tests/carplayController.test.ts`, `tests/navLocationRequest.test.ts`                                             |
+| Marker, route line and camera between fixes; panel color; sign and credit placement      | `tests/navMotion.test.ts`, `tests/navLiveMap.test.ts`, `tests/navRouteTrack.test.ts`, `tests/carplayMap.test.tsx` |
+| Signing with the entitlement                                                             | Build 1.0.0 (7), accepted by App Store Connect on 2026-12-21                                                      |
+| One trip on both displays, hosted from either; phone takes over; location always stops   | `tests/carTrip.test.tsx`, rendering the real screens and CarPlay root                                             |
 
 **Not verified** (needs the Mac, then a car):
 
-- Anything on screen: template layout, the map rendering inside the CarPlay window, safe-area
-  padding, light/dark switching.
+- What changed on screen after build 7: the panel's color, live movement and its frame clock, the
+  shortened route line, the credit and the speed limit sign; and light/dark switching.
 - The second React Native surface on the shared runtime, including cold start from the car and
   the splash screen staying out of the CarPlay window.
 - Location updates when the app was launched by the car with the phone locked ("While Using"
@@ -284,6 +333,7 @@ What to check:
   destination, not to the next stop.
 - When the car hosts the trip, the phone leaves its trip screen on arrival without the "You've
   arrived" sheet.
-- The route line and camera markers take their colours from the phone's light or dark
-  appearance, while the map style follows the car's. They can differ when the two disagree.
+- Without enough room for both, the car shows the speed limit without the current speed.
+- While CarPlay is in use, iOS counts the app as on screen even if the phone shows another app, so a
+  phone trip map left open keeps being updated.
 - Android Auto is a separate project (see [carplay-request.md](carplay-request.md)).

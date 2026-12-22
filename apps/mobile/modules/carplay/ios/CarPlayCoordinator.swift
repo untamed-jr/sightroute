@@ -32,6 +32,14 @@ public final class CarPlayCoordinator: NSObject {
   private var colorScheme = "dark"
   private var safeArea: [String: Any] = ["top": 0.0, "left": 0.0, "bottom": 0.0, "right": 0.0]
   private var mapSize: [String: Any] = ["width": 0.0, "height": 0.0]
+  /// Insets of the part of the map nothing covers, map buttons included; nil until laid out.
+  private var clearArea: [String: Any]?
+
+  /// Kept across connections, like the map's root view.
+  private var guidanceColor: UIColor?
+
+  private var frameClockEnabled = false
+  private var displayLink: CADisplayLink?
 
   private var searchRequest = 0
   private var searchCompletions: [Int: ([CPListItem]) -> Void] = [:]
@@ -69,8 +77,10 @@ public final class CarPlayCoordinator: NSObject {
     template.mapDelegate = self
     template.automaticallyHidesNavigationBar = false
     mapTemplate = template
+    applyGuidanceColor()
     applyMapConfig()
     interfaceController.setRootTemplate(template, animated: false, completion: nil)
+    updateFrameClock()
     emit("onConnect", state)
   }
 
@@ -79,6 +89,8 @@ public final class CarPlayCoordinator: NSObject {
     interfaceController = nil
     window?.rootViewController = nil
     window = nil
+    clearArea = nil
+    updateFrameClock()
     rootView?.removeFromSuperview()
     mapTemplate = nil
     previewTrip = nil
@@ -94,12 +106,18 @@ public final class CarPlayCoordinator: NSObject {
 
   /// What JavaScript needs to know when it starts or reconnects.
   var state: [String: Any] {
-    [
-      "connected": interfaceController != nil,
-      "colorScheme": colorScheme,
-      "safeArea": safeArea,
-      "size": mapSize,
-    ]
+    var state = layout
+    state["connected"] = interfaceController != nil
+    state["colorScheme"] = colorScheme
+    return state
+  }
+
+  private var layout: [String: Any] {
+    var layout: [String: Any] = ["safeArea": safeArea, "size": mapSize]
+    if let clearArea {
+      layout["clearArea"] = clearArea
+    }
+    return layout
   }
 
   func mapViewDidLayout(size: CGSize, insets: UIEdgeInsets) {
@@ -116,8 +134,52 @@ public final class CarPlayCoordinator: NSObject {
     mapSize = nextSize
     safeArea = nextInsets
     if changed {
-      emit("onLayout", ["safeArea": safeArea, "size": mapSize])
+      emit("onLayout", layout)
     }
+  }
+
+  /// `frame`: the part of the map view that no panel, bar or map button covers.
+  func clearAreaDidLayout(frame: CGRect, in bounds: CGRect) {
+    guard frame.width > 0, frame.height > 0 else { return }
+    let next: [String: Any] = [
+      "top": Double(max(0, frame.minY - bounds.minY)),
+      "left": Double(max(0, frame.minX - bounds.minX)),
+      "bottom": Double(max(0, bounds.maxY - frame.maxY)),
+      "right": Double(max(0, bounds.maxX - frame.maxX)),
+    ]
+    if let clearArea, NSDictionary(dictionary: next).isEqual(to: clearArea) { return }
+    clearArea = next
+    emit("onLayout", layout)
+  }
+
+  // MARK: - Frame clock
+
+  /// Sends `onFrame` for every frame of the car's display while enabled. JavaScript's own timers
+  /// run on the phone's display, which stops when the phone is locked.
+  func setFrameClock(_ enabled: Bool) {
+    frameClockEnabled = enabled
+    updateFrameClock()
+  }
+
+  private func updateFrameClock() {
+    guard frameClockEnabled, let window else {
+      displayLink?.invalidate()
+      displayLink = nil
+      return
+    }
+    guard displayLink == nil else { return }
+    let link =
+      window.screen.displayLink(withTarget: self, selector: #selector(displayLinkDidFire))
+      ?? CADisplayLink(target: self, selector: #selector(displayLinkDidFire))
+    link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 60, preferred: 30)
+    link.add(to: .main, forMode: .common)
+    displayLink = link
+  }
+
+  @objc private func displayLinkDidFire() {
+    // Another app is on the car's display: nobody sees the map.
+    if window?.templateApplicationScene?.activationState == .background { return }
+    emit("onFrame", [:])
   }
 
   /// The light or dark style CarPlay wants map content drawn in (it follows the car's setting,
@@ -158,6 +220,22 @@ public final class CarPlayCoordinator: NSObject {
       return CPBarButton(title: Self.string(item["title"])) { [weak self] _ in
         self?.emit("onBarButton", ["id": id])
       }
+    }
+  }
+
+  /// The guidance panel's background, as `#RRGGBB`. CarPlay picks the text color to match, and
+  /// falls back to its own background if a color is too low in contrast.
+  func setGuidanceColor(_ hex: String) {
+    guard let color = Self.color(hex) else { return }
+    guidanceColor = color
+    applyGuidanceColor()
+  }
+
+  private func applyGuidanceColor() {
+    guard let guidanceColor else { return }
+    mapTemplate?.guidanceBackgroundColor = guidanceColor
+    for item in maneuvers {
+      item.maneuver.cardBackgroundColor = guidanceColor
     }
   }
 
@@ -333,6 +411,7 @@ public final class CarPlayCoordinator: NSObject {
         maneuver.instructionVariants = Self.strings(item["instructionVariants"])
         maneuver.symbolImage = Self.symbol(Self.string(item["symbol"]))
         maneuver.initialTravelEstimates = Self.estimates(item)
+        maneuver.cardBackgroundColor = guidanceColor
         return (key: key, maneuver: maneuver)
       }
       session.upcomingManeuvers = maneuvers.map(\.maneuver)
@@ -470,6 +549,18 @@ public final class CarPlayCoordinator: NSObject {
   /// An SF Symbol by name, or a plain arrow when the system doesn't have that name.
   private static func symbol(_ name: String) -> UIImage? {
     UIImage(systemName: name) ?? UIImage(systemName: "arrow.up")
+  }
+
+  private static func color(_ hex: String) -> UIColor? {
+    guard hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else {
+      return nil
+    }
+    return UIColor(
+      red: CGFloat((value >> 16) & 0xFF) / 255,
+      green: CGFloat((value >> 8) & 0xFF) / 255,
+      blue: CGFloat(value & 0xFF) / 255,
+      alpha: 1
+    )
   }
 
   private static func mapItem(_ value: Any?, name: String?) -> MKMapItem {
@@ -617,7 +708,7 @@ extension CarPlayCoordinator: CPSearchTemplateDelegate {
   }
 }
 
-/// The CarPlay window's only view controller. Its one subview is the map.
+/// The CarPlay window's only view controller. It shows the map, and nothing else can be seen.
 final class CarPlayMapViewController: UIViewController {
   private let contentView: UIView?
 
@@ -639,6 +730,7 @@ final class CarPlayMapViewController: UIViewController {
     contentView.frame = view.bounds
     contentView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(contentView)
+    view.addSubview(ClearAreaProbe())
   }
 
   override func viewDidLayoutSubviews() {
@@ -649,5 +741,52 @@ final class CarPlayMapViewController: UIViewController {
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     CarPlayCoordinator.shared.mapViewDidLayout(size: view.bounds.size, insets: view.safeAreaInsets)
+  }
+}
+
+/// Draws nothing: follows the window's `mapButtonSafeAreaLayoutGuide` and reports where it is, also
+/// when only the buttons move and the map view itself isn't laid out again.
+private final class ClearAreaProbe: UIView {
+  init() {
+    super.init(frame: .zero)
+    translatesAutoresizingMaskIntoConstraints = false
+    isUserInteractionEnabled = false
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) is not used")
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    // The guide belongs to the window, so the constraints have to wait for it. UIKit drops them
+    // when the view leaves it.
+    guard let guide = (window as? CPWindow)?.mapButtonSafeAreaLayoutGuide else { return }
+    NSLayoutConstraint.activate([
+      topAnchor.constraint(equalTo: guide.topAnchor),
+      leftAnchor.constraint(equalTo: guide.leftAnchor),
+      bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+      rightAnchor.constraint(equalTo: guide.rightAnchor),
+    ])
+  }
+
+  // Auto Layout moves a view through these.
+  override var center: CGPoint {
+    didSet { report() }
+  }
+
+  override var bounds: CGRect {
+    didSet { report() }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    report()
+  }
+
+  private func report() {
+    guard window != nil, let superview else { return }
+    CarPlayCoordinator.shared.clearAreaDidLayout(frame: frame, in: superview.bounds)
   }
 }

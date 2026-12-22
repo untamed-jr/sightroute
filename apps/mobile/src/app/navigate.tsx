@@ -33,6 +33,7 @@ import type { SpeedReadout } from '../nav/speedReadout';
 import { NavMap } from '../nav/NavMap';
 import { shareEta } from '../nav/shareEta';
 import { formatArrivalTime, TripBar, type TripStat } from '../nav/TripBar';
+import { tripTimes } from '../nav/tripTimes';
 import { TurnList } from '../nav/TurnList';
 import { useTripHub } from '../nav/tripHub';
 import { useNearbyCameras } from '../nav/useNearbyCameras';
@@ -327,11 +328,11 @@ function TripView({
       <NavMap
         scheme={theme.scheme}
         route={nav.route}
-        position={position}
+        fix={nav.fix}
+        progress={nav.progress}
+        offRoute={nav.offRoute}
         heading={nav.heading}
-        speedMps={nav.fix?.speed}
         maneuverType={maneuver?.type}
-        distanceToManeuverMeters={nav.progress?.distanceToManeuverMeters}
         cameras={mapCameras}
         highlightedCameraId={alert?.camera.id}
         following={following}
@@ -635,13 +636,15 @@ function tripStats(
   }
   const remainingSeconds = nav.progress?.remainingSeconds ?? nav.route?.durationSeconds ?? 0;
   const remainingMeters = nav.progress?.remainingMeters ?? nav.route?.distanceMeters ?? 0;
+  // The same minutes as CarPlay's panel (`tripTimes`).
+  const times = tripTimes(Date.now(), remainingSeconds);
   return [
     {
       label: t.arrival,
-      value: formatArrivalTime(Date.now(), remainingSeconds),
+      value: formatArrivalTime(times.arrivalMs, 0),
       testID: 'trip-eta',
     },
-    { label: t.timeLeft, value: formatDuration(remainingSeconds), testID: 'trip-time-left' },
+    { label: t.timeLeft, value: formatDuration(times.secondsLeft), testID: 'trip-time-left' },
     {
       label: t.distanceLeft,
       value: formatDistance(remainingMeters, units),
