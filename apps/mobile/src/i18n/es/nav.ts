@@ -33,7 +33,7 @@ export const navEs: Shape<typeof navEn> = {
 
   tripBar: {
     arrival: 'Llegada',
-    timeLeft: 'Tiempo restante',
+    timeLeft: 'Tiempo',
     distanceLeft: 'Distancia',
     end: 'Terminar',
     endTripLabel: 'Terminar viaje',

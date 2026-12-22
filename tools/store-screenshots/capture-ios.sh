@@ -83,6 +83,17 @@ open_scene() {
 capture() {
   xcrun simctl io "$udid" screenshot --type=png "$out/$set_name/$1"
   log "Captured $1 ($(sips -g pixelWidth -g pixelHeight "$out/$set_name/$1" | awk '/pixel/ {printf "%s ", $2}'))"
+  check_blank "$1"
+}
+
+# A PNG this small is one flat color: the app is stuck. Record what it is doing, for the artifact.
+BLANK_BYTES=120000
+check_blank() {
+  local file="$out/$set_name/$1" pid
+  [ "$(stat -f %z "$file")" -lt "$BLANK_BYTES" ] || return 0
+  echo "::warning::[$set_name] $1 is blank."
+  pid=$(pgrep -f "$udid.*Sightroute.app/Sightroute" | head -n 1 || true)
+  if [ -n "$pid" ]; then sample "$pid" 3 -file "$out/$set_name/${1%.png}-stuck.txt" >/dev/null 2>&1 || true; fi
 }
 
 # wanted <scene>: whether this run takes it.

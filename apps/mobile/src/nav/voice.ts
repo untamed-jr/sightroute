@@ -1,5 +1,6 @@
 import type { CameraType, Units } from '@sightroute/core';
 import * as Speech from 'expo-speech';
+import { Platform } from 'react-native';
 
 import { getLanguage, subscribeLanguage, type Language } from '../i18n/language';
 import { navStrings } from '../i18n/nav';
@@ -26,7 +27,18 @@ export function cameraVoiceLine(type: CameraType, distanceMeters: number, units:
  */
 const speechTags = new Map<Language, string>();
 
-/** Looks up which voice the phone has for the language in use, ahead of the first spoken line. */
+/**
+ * The Spanish tag on iOS: every iPhone has a Mexican Spanish voice built in, so the voice list isn't
+ * needed. It must not be asked for either. iOS can take minutes over it the first time, and
+ * expo-speech reads it on the one queue every Expo module shares, so in Spanish the app's fonts (and
+ * with them its first screen) waited behind it.
+ */
+export const IOS_SPANISH_VOICE = 'es-MX';
+
+/**
+ * Android: looks up which voice the phone has for the language in use, ahead of the first spoken
+ * line.
+ */
 export async function prepareSpeechLanguage(
   language: Language = getLanguage(),
   listVoices: () => Promise<readonly VoiceInfo[]> = () => Speech.getAvailableVoicesAsync(),
@@ -46,12 +58,14 @@ export async function prepareSpeechLanguage(
 /** The tag to speak in right now. */
 export function currentSpeechLanguage(): string {
   const language = getLanguage();
+  if (language === 'es' && Platform.OS === 'ios') return IOS_SPANISH_VOICE;
   return speechTags.get(language) ?? pickSpeechLanguage(language, undefined);
 }
 
-// Read the voice list when Spanish becomes the language (and at start-up if it already is).
+// Android: read the voice list when Spanish becomes the language (and at start-up if it already is).
 function prepareInBackground(): void {
-  if (getLanguage() !== 'en') prepareSpeechLanguage().catch(() => undefined);
+  if (Platform.OS === 'android' && getLanguage() !== 'en')
+    prepareSpeechLanguage().catch(() => undefined);
 }
 subscribeLanguage(prepareInBackground);
 prepareInBackground();

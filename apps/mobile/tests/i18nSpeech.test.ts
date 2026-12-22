@@ -1,4 +1,6 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import * as Speech from 'expo-speech';
+import { Platform } from 'react-native';
 
 import { setLanguagePreference } from '../src/i18n/language';
 import { pickSpeechLanguage } from '../src/nav/speechLanguage';
@@ -47,6 +49,35 @@ describe('the speech driver', () => {
     mockSpeak.mockClear();
     expoSpeechDriver.speak('Turn right.', () => undefined);
     expect(mockSpeak.mock.calls[0]?.[1]).toMatchObject({ language: 'en-US' });
+  });
+
+  it('never reads the voice list on iOS, where it can hold up the app for minutes', () => {
+    const list = jest.mocked(Speech.getAvailableVoicesAsync);
+    list.mockClear();
+    setLanguagePreference('en');
+    setLanguagePreference('es');
+    expect(list).not.toHaveBeenCalled();
+    mockSpeak.mockClear();
+    expoSpeechDriver.speak('Gira a la derecha.', () => undefined);
+    expect(mockSpeak.mock.calls[0]?.[1]).toMatchObject({ language: 'es-MX' });
+  });
+});
+
+describe('the speech driver on Android', () => {
+  let os: ReturnType<typeof jest.replaceProperty>;
+  beforeEach(() => {
+    os = jest.replaceProperty(Platform, 'OS', 'android');
+  });
+  afterEach(() => {
+    os.restore();
+  });
+
+  it('reads the voice list when Spanish becomes the language', () => {
+    const list = jest.mocked(Speech.getAvailableVoicesAsync);
+    setLanguagePreference('en');
+    list.mockClear();
+    setLanguagePreference('es');
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it('speaks Spanish in the voice found for it, and es-US before the list has been read', async () => {
