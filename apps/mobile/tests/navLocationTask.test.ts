@@ -142,6 +142,26 @@ describe('trip location tracking', () => {
     stop();
   });
 
+  it('starts when CarPlay’s request is the one iOS answers, so later trips are not held up', async () => {
+    const { mod, location } = load((l) => {
+      l.getForegroundPermissionsAsync.mockResolvedValue(denied);
+      // iOS drops the answer to the earlier of two overlapping requests.
+      l.requestForegroundPermissionsAsync.mockReturnValueOnce(new Promise(() => undefined));
+    });
+    const trip = mod.startTripTracking(() => undefined);
+    while (location.requestForegroundPermissionsAsync.mock.calls.length === 0) {
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const shared = require('../src/nav/locationRequest') as {
+      requestLocationAccess(): Promise<boolean>;
+    };
+    expect(await shared.requestLocationAccess()).toBe(true);
+    const stop = await trip;
+    expect(location.startLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
   it('asks for foreground permission when needed and rejects when denied', async () => {
     const { mod, location } = load((l) => {
       l.getForegroundPermissionsAsync.mockResolvedValue(denied);

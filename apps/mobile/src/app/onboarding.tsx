@@ -1,10 +1,10 @@
-import * as Location from 'expo-location';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { strings } from '../i18n';
+import { requestLocationAccess } from '../nav/locationRequest';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/useTheme';
 import { useLanguage } from '../i18n/language';
@@ -36,13 +36,7 @@ export default function Onboarding() {
 
   async function requestLocation() {
     setPhase('requesting');
-    let granted: boolean;
-    try {
-      granted = (await Location.requestForegroundPermissionsAsync()).granted;
-    } catch {
-      granted = false;
-    }
-    if (granted) finish();
+    if (await requestLocationAccess()) finish();
     else setPhase('denied');
   }
 

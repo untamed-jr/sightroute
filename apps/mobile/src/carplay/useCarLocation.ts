@@ -2,6 +2,8 @@ import type { LatLng } from '@sightroute/core';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 
+import type { LocationAccess } from '../nav/locationRequest';
+
 export interface CarLocation {
   position?: LatLng;
   /** Course over ground, degrees from north, when the car is moving. */
@@ -16,10 +18,11 @@ const WATCH_OPTIONS: Location.LocationOptions = {
 
 /**
  * The car's position for the CarPlay map while no trip is running (a trip brings its own fixes).
- * Never asks for permission: a prompt belongs on the phone, not in a moving car. Without
- * permission the map simply doesn't follow. The position stays in memory.
+ * It asks for nothing itself: the controller reads (and on a first run asks for) location access,
+ * and `access` says how that stands, so the position starts as soon as access is granted.
+ * Without it the map simply doesn't follow. The position stays in memory.
  */
-export function useCarLocation(enabled: boolean): CarLocation {
+export function useCarLocation(enabled: boolean, access: LocationAccess | null): CarLocation {
   const [location, setLocation] = useState<CarLocation>({});
 
   useEffect(() => {
@@ -51,7 +54,7 @@ export function useCarLocation(enabled: boolean): CarLocation {
       cancelled = true;
       subscription?.remove();
     };
-  }, [enabled]);
+  }, [enabled, access]);
 
   return location;
 }

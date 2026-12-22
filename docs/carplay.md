@@ -5,15 +5,18 @@ car, destination search, a route preview with the fastest and the Privacy route,
 guidance with camera warnings. It is the same app, the same stores and the same trip as on the
 phone: a trip started on either display shows on both.
 
-**Status:** the code is in the repository and compiles in CI. The CarPlay Navigation entitlement
-was requested from Apple ([the request](carplay-request.md)). It has not been tested
-on a device or in the CarPlay simulator (see [What is verified](#what-is-verified)). The build flag
-is off by default; [the listing notes](../store/app-store.md) say the TestFlight build of
-2026-12-21 was made with it on. Before submitting to the App Store, confirm that the entitlement is
-on the provisioning profile and run the checks below.
+**Status:** the code is in the repository and compiles in CI. Build 1.0.0 (7) was built with the
+CarPlay entitlement (`SIGHTROUTE_CARPLAY=1`) and accepted by App Store Connect on 2026-12-21, so
+the entitlement is in the provisioning profile. CarPlay is still untested in a real car (the owner
+is about to test it) and in the CarPlay simulator (see [What is verified](#what-is-verified)). The
+build flag is off by default. Before submitting to the App Store, run the checks below.
+
+Build 7 does not have what [Before setup on the phone](#before-setup-on-the-phone) describes: in it,
+CarPlay works only after onboarding.
 
 - [Apple's conditions](#apples-conditions)
 - [What the driver sees](#what-the-driver-sees)
+- [Before setup on the phone](#before-setup-on-the-phone)
 - [How it is built](#how-it-is-built)
 - [The build flag](#the-build-flag)
 - [Owner steps: turning CarPlay on](#owner-steps-turning-carplay-on)
@@ -47,11 +50,37 @@ turn comes up; whole steps only with Reduce Motion), plus the zoom buttons, and 
 marker chosen on the phone. The speed limit sign, Share and the trip summary are phone-only: the
 CarPlay window may only draw a map.
 
-During a trip the bar buttons are **End** and **Mute**. If the app was never set up on the phone,
-CarPlay only says that Sightroute isn't set up yet. The car never triggers a permission prompt: if
-location is off, planning and guidance say so. None of these notes tells the driver to pick up the
-phone. Still open: Apple's CarPlay guide asks that every CarPlay flow work without the iPhone, and
-the app does not yet work in the car before onboarding.
+During a trip the bar buttons are **End** and **Mute**.
+
+## Before setup on the phone
+
+Apple's CarPlay guide (2026-10-13): "All CarPlay flows must be possible without interacting with
+iPhone", and messages "must not include wording that asks people to manipulate their iPhone". So
+CarPlay does not wait for onboarding. The map with cameras, search, route choice, guidance (spoken
+too) and camera alerts run on the default settings: Privacy route on, all camera types, sound and
+voice on, miles. Nothing in the car marks onboarding as done: the phone shows it the next time the
+app is opened there, also during a trip started in the car, and then opens that trip.
+
+Onboarding sets no setting except "done", and has no line a driver must see: its three cards (the
+cameras come from OpenStreetMap, what a Privacy route is, privacy) can be skipped, and it has no
+safety text. The map credits OpenStreetMap in the car too. So the car shows no notice of its own
+for it. The one step onboarding can't skip is location, and iOS shows the purpose text, with what
+is sent where, in the system prompt itself.
+
+**Location**, in the car, onboarded or not:
+
+| Access        | What the car does                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Granted       | The map follows the car. No notice                                                                                                                                                               |
+| Not asked yet | Asks iOS for it when the car connects, and again when a place is picked. iOS shows its prompt on the phone. The car says once that location access is needed for routes and alerts; OK closes it |
+| Denied        | Never asks. The car says once per run of the app that location is off, and what still works                                                                                                      |
+
+Without location the map shows the country with camera counts, and zoom and pan work down to a
+street. Search works, without favoring places nearby. Picking a place says that a route can't be
+planned and shows the place and the cameras around it. The app never waits for an answer to the
+prompt; it looks again every 5 seconds, and once location is granted it closes the notice and the
+map follows the car. If location is allowed but there is no position, it says that instead.
+The code is `checkLocation` in `carplay/controller.ts` and `nav/locationRequest.ts`.
 
 ## How it is built
 
@@ -116,7 +145,8 @@ so the app also checks the flag itself: app.config.ts puts it in `extra.carplay`
 `src/carplay/register.ts` starts nothing unless that is `true`.
 
 **Why off by default:** a build with the entitlement fails to sign with a provisioning profile
-that does not include it.
+that does not include it. The production profile has included it since build 1.0.0 (7); a fork, or
+another EAS profile, may not.
 
 Where to set it:
 
@@ -128,7 +158,8 @@ Where to set it:
 
 ## Owner steps: turning CarPlay on
 
-Do these once, in order.
+Do these once, in order. Steps 1 to 3 are done for the production profile: build 1.0.0 (7) was signed
+with the entitlement and accepted on 2026-12-21.
 
 1. **Enable the capability on the App ID.** [developer.apple.com/account](https://developer.apple.com/account)
    → Certificates, Identifiers & Profiles → Identifiers → `app.sightroute` → **Additional
@@ -177,7 +208,8 @@ Then, in the Simulator app:
 1. **I/O → External Displays → CarPlay.** A CarPlay window opens; Sightroute is on its home
    screen.
 2. **Features → Location → Freeway Drive** (or City Run) to move the car.
-3. Finish onboarding on the simulated iPhone first, and allow location "While Using".
+3. For the main checks, allow location "While Using". Do the first-run checks before that, on a
+   fresh install (delete the app from the simulated iPhone to repeat them).
 
 What to check:
 
@@ -197,17 +229,30 @@ What to check:
 - [ ] **Cold start:** quit the app on the phone (swipe it away), then open Sightroute from the
       CarPlay home screen. The map, search and a full trip must work without opening the phone
       app.
+- [ ] **First run:** delete and reinstall the app, don't open it on the phone, connect CarPlay and
+      open Sightroute there. The map and its buttons work at once. The location notice shows once,
+      and OK closes it. Note where and when iOS shows its location prompt: phone unlocked, and
+      phone locked.
+- [ ] First run, prompt left unanswered: search works; picking a place shows the notice and the
+      place on the map. Zoom goes from the country down to a street, with camera counts.
+- [ ] First run, prompt allowed: the notice closes, the map moves to the car, and a full trip with
+      voice works. Then open the app on the phone: onboarding is still there, and finishing it opens
+      the running trip.
+- [ ] First run, prompt denied: the same as unanswered, and a reconnect doesn't repeat the notice.
 - [ ] Disconnect CarPlay during a trip (close the CarPlay window): the trip continues on the
       phone. Reconnect: guidance returns.
 
 ## What is verified
 
-| Checked                                                                                | How                                                                   |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| The Swift module and scene delegate compile against the iOS 27.1 SDK                   | `ci.yml` iOS simulator build with the flag on                         |
-| The plugin's entitlement, Info.plist scenes and Xcode project changes                  | `expo prebuild` output inspected; plugin unit tests                   |
-| Search, planning, previews, guidance, alerts, reroute, end, arrival, reconnect         | Controller tests against a fake native module                         |
-| One trip on both displays, hosted from either; phone takes over; location always stops | `tests/carTrip.test.tsx`, rendering the real screens and CarPlay root |
+| Checked                                                                                  | How                                                                                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The Swift module and scene delegate compile against the iOS 27.1 SDK                     | `ci.yml` iOS simulator build with the flag on                                        |
+| The plugin's entitlement, Info.plist scenes and Xcode project changes                    | `expo prebuild` output inspected; plugin unit tests                                  |
+| Search, planning, previews, guidance, alerts, reroute, end, arrival, reconnect           | Controller tests against a fake native module                                        |
+| Before onboarding: search, routes, guidance, voice, camera alert; onboarding left undone | `tests/carplayController.test.ts`, `tests/carTrip.test.tsx`, `tests/layout.test.tsx` |
+| Location granted, denied, not asked, never answered; no wording about the phone          | `tests/carplayController.test.ts`, `tests/navLocationRequest.test.ts`                |
+| Signing with the entitlement                                                             | Build 1.0.0 (7), accepted by App Store Connect on 2026-12-21                         |
+| One trip on both displays, hosted from either; phone takes over; location always stops   | `tests/carTrip.test.tsx`, rendering the real screens and CarPlay root                |
 
 **Not verified** (needs the Mac, then a car):
 
@@ -218,7 +263,8 @@ What to check:
 - Location updates when the app was launched by the car with the phone locked ("While Using"
   permission is expected to cover an active CarPlay navigation app).
 - Voice guidance and chimes routed to the car's speakers.
-- Signing with the regenerated profile.
+- The iOS location prompt when only the CarPlay scene is active: whether it appears on the phone,
+  and when the phone is locked. Apple's CarPlay guide doesn't say.
 - `extra.carplay` being readable when the car cold-starts the app (it gates `registerCarPlay`;
   if it were missing, CarPlay would stay off).
 

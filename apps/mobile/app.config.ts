@@ -30,7 +30,9 @@ const withoutBackgroundFetch: ConfigPlugin = (cfg) =>
 /**
  * CarPlay is built in only when `SIGHTROUTE_CARPLAY=1`. The flag adds Apple's CarPlay navigation
  * entitlement, and a build that carries it fails to sign unless the provisioning profile has the
- * entitlement too. Off by default until that profile is regenerated (docs/carplay.md).
+ * entitlement too. The production profile has it: build 1.0.0 (7) was made with the flag and
+ * accepted by App Store Connect on 2026-12-21. Still off by default, for profiles without it
+ * (docs/carplay.md).
  */
 const CARPLAY_ENABLED = process.env.SIGHTROUTE_CARPLAY === '1';
 

@@ -55,8 +55,23 @@ export const carplayEn = {
     unavailable: ['Sightroute can’t get your location right now.', 'Location unavailable'],
   },
 
-  /** Shown when the app has never been set up on the phone. */
-  setup: ['Sightroute isn’t set up yet.', 'Not set up'],
+  /**
+   * Shown once when the car connects without location. They state the condition and what still
+   * works; Apple's CarPlay guide forbids asking the driver to use the iPhone.
+   */
+  location: {
+    /** Not answered yet. */
+    needed: [
+      'Sightroute needs location access for routes and camera alerts. The map and search still work.',
+      'Location access is needed for routes and alerts.',
+      'Location access needed',
+    ],
+    off: [
+      'Location is off for Sightroute. The map and search still work, but not routes or camera alerts.',
+      'Location is off: no routes or alerts.',
+      'Location is off',
+    ],
+  },
 } as const;
 
 /** The strings in the language in use (see `localize`). Import this, never the per-language objects. */

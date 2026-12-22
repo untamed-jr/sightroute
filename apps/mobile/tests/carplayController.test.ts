@@ -7,8 +7,11 @@ import {
   type CarPlayControllerDeps,
   type CarPlayNative,
 } from '../src/carplay/controller';
+import { carplayEn } from '../src/i18n/carplay';
+import { carplayEs } from '../src/i18n/es/carplay';
 import { setLanguagePreference } from '../src/i18n/language';
 import { useCarPlayUi } from '../src/carplay/uiStore';
+import type { LocationAccess } from '../src/nav/locationRequest';
 import { useTripHub, type TripHost, type TripView } from '../src/nav/tripHub';
 import type { Navigation } from '../src/nav/useNavigation';
 import type { PlanTripResult } from '../src/routing/planTrip';
@@ -135,9 +138,12 @@ function setup(overrides: Partial<CarPlayControllerDeps> = {}, state: CarPlaySta
     planTrip,
     getSearchBias: async () => undefined,
     getCameraIndex: () => null,
+    getLocationAccess: async () => 'granted',
+    requestLocationAccess: async () => true,
     whenReady: async () => undefined,
     now: () => new Date(2026, 0, 5, 17, 0, 0),
     searchDelayMs: 300,
+    locationCheckMs: 5000,
     ...overrides,
   });
   const stop = controller.start();
@@ -152,7 +158,15 @@ beforeEach(() => {
   usePlaces.setState({ recents: [], home: undefined, work: undefined });
   useTrip.getState().clear();
   useTripHub.setState({ view: null, carTrip: null });
-  useCarPlayUi.setState({ connected: false, preview: null, following: true, zoomOffset: 0 });
+  useCarPlayUi.setState({
+    connected: false,
+    preview: null,
+    following: true,
+    zoomOffset: 0,
+    locationAccess: null,
+    place: null,
+    overview: false,
+  });
 });
 
 afterEach(() => {
@@ -213,23 +227,6 @@ describe('connecting', () => {
     expect(s.car.count('configureMap')).toBe(1);
   });
 
-  it('asks the driver to finish setup on the phone when the app was never set up', async () => {
-    useSettings.setState({ onboarded: false });
-    const s = setup();
-    stop = s.stop;
-    await flush();
-    expect(s.car.last('configureMap')![1]).toMatchObject({ leadingButtons: [], mapButtons: [] });
-    expect(s.car.last('presentAlert')![1]).toMatchObject({ id: 'setup' });
-    s.car.emit('onBarButton', { id: 'search' });
-    expect(s.car.count('showSearch')).toBe(0);
-
-    useSettings.setState({ onboarded: true });
-    expect(s.car.count('dismissAlert')).toBe(1);
-    expect(
-      (s.car.last('configureMap')![1] as { leadingButtons: unknown[] }).leadingButtons,
-    ).toHaveLength(1);
-  });
-
   it('follows the car’s light and dark and its layout', async () => {
     const s = setup();
     stop = s.stop;
@@ -243,7 +240,218 @@ describe('connecting', () => {
   });
 });
 
+const titlesOf = (call: [string, ...unknown[]] | undefined) =>
+  (call![1] as { titleVariants: string[] }).titleVariants;
+
+async function pick(s: ReturnType<typeof setup>) {
+  s.car.emit('onSearchText', { text: 'library', requestId: 1 });
+  jest.advanceTimersByTime(300);
+  await flush();
+  s.car.emit('onSearchSelect', { id: 'hit:0' });
+  await flush();
+}
+
+describe('before setup on the phone', () => {
+  it('searches, offers routes and starts a trip on the default settings, and leaves setup undone', async () => {
+    useSettings.getState().resetAll();
+    expect(useSettings.getState().onboarded).toBe(false);
+    const s = setup();
+    stop = s.stop;
+    await flush();
+    const map = s.car.last('configureMap')![1] as {
+      leadingButtons: { id: string }[];
+      mapButtons: unknown[];
+    };
+    expect(map.leadingButtons.map((b) => b.id)).toEqual(['search']);
+    expect(map.mapButtons).toHaveLength(4);
+    // Nothing to read or dismiss first.
+    expect(s.car.count('presentAlert')).toBe(0);
+
+    await pick(s);
+    expect(s.planTrip).toHaveBeenCalledWith(
+      expect.objectContaining({ privacy: true, units: 'imperial', speedLimits: true }),
+    );
+    const trip = s.car.last('showTripPreviews')![1] as { id: string };
+    s.car.emit('onTripStart', { tripId: trip.id, choiceId: 'east' });
+    expect(useTripHub.getState().carTrip).not.toBeNull();
+    useTripHub
+      .getState()
+      .publish(viewOf('carplay', navOf({ route: s.route, destination: LIBRARY })));
+    expect(s.car.count('startNavigation')).toBe(1);
+    useTripHub
+      .getState()
+      .publish(
+        viewOf('carplay', navOf({ route: s.route, destination: LIBRARY, status: 'arrived' })),
+      );
+    expect(useSettings.getState().onboarded).toBe(false);
+  });
+
+  it('finishing setup on the phone changes nothing on the car’s display', async () => {
+    useSettings.setState({ onboarded: false });
+    const s = setup();
+    stop = s.stop;
+    await flush();
+    await pick(s);
+    const before = s.car.calls.length;
+    useSettings.setState({ onboarded: true });
+    await flush();
+    expect(s.car.calls).toHaveLength(before);
+  });
+});
+
+describe('location access', () => {
+  function withAccess(initial: LocationAccess, answered = false) {
+    const location = { access: initial };
+    const requestLocationAccess = jest.fn(
+      // By default the prompt is never answered, as when the phone is out of sight.
+      () => (answered ? Promise.resolve(true) : new Promise<boolean>(() => undefined)),
+    );
+    const planTrip = jest.fn(async (): Promise<PlanTripResult> =>
+      location.access === 'granted'
+        ? { data: planOf(eastRoute('east', 2000)), origin: { lat: 0, lon: 0 } }
+        : { error: 'no_location' },
+    );
+    const s = setup({
+      getLocationAccess: async () => location.access,
+      requestLocationAccess,
+      planTrip,
+    });
+    stop = s.stop;
+    return { ...s, location, requestLocationAccess };
+  }
+
+  it('not asked yet: asks once, says what is missing, and waits for no answer', async () => {
+    const s = withAccess('undetermined');
+    await flush();
+    expect(s.requestLocationAccess).toHaveBeenCalledTimes(1);
+    // The map and its buttons come first; the notice goes over them.
+    expect(s.car.names()).toEqual(['configureMap', 'presentAlert']);
+    expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/needs location access/);
+
+    s.car.emit('onAlertAction', { alertId: 'location', actionId: 'ok' });
+    jest.advanceTimersByTime(5000);
+    await flush();
+    jest.advanceTimersByTime(5000);
+    await flush();
+    expect(s.car.count('presentAlert')).toBe(1);
+    expect(s.requestLocationAccess).toHaveBeenCalledTimes(1);
+
+    s.car.emit('onBarButton', { id: 'search' });
+    expect(s.car.count('showSearch')).toBe(1);
+  });
+
+  it('takes the notice down and starts following once location is granted', async () => {
+    const s = withAccess('undetermined');
+    await flush();
+    expect(useCarPlayUi.getState().locationAccess).toBe('undetermined');
+    s.location.access = 'granted';
+    jest.advanceTimersByTime(5000);
+    await flush();
+    expect(s.car.count('dismissAlert')).toBe(1);
+    expect(useCarPlayUi.getState().locationAccess).toBe('granted');
+    expect(jest.getTimerCount()).toBe(0);
+    await pick(s);
+    expect(s.car.count('showTripPreviews')).toBe(1);
+  });
+
+  it('reads the answer as soon as the prompt is answered', async () => {
+    const s = withAccess('undetermined', true);
+    s.requestLocationAccess.mockImplementation(async () => {
+      s.location.access = 'granted';
+      return true;
+    });
+    await flush();
+    await flush();
+    expect(useCarPlayUi.getState().locationAccess).toBe('granted');
+  });
+
+  it('denied: never asks, says it is off once per run, and search still finds places', async () => {
+    const s = withAccess('denied');
+    await flush();
+    expect(s.requestLocationAccess).not.toHaveBeenCalled();
+    expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/^Location is off/);
+    s.car.emit('onAlertAction', { alertId: 'location', actionId: 'ok' });
+    s.car.emit('onDisconnect');
+    s.car.emit('onConnect', CAR);
+    await flush();
+    expect(s.car.count('presentAlert')).toBe(1);
+
+    await pick(s);
+    expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/route can’t be planned/);
+    expect(s.car.count('showTripPreviews')).toBe(0);
+    // The map shows the place picked instead; recenter lets go of it.
+    expect(useCarPlayUi.getState().place).toEqual({ lat: LIBRARY.lat, lon: LIBRARY.lon });
+    s.car.emit('onMapButton', { id: 'recenter' });
+    expect(useCarPlayUi.getState().place).toBeNull();
+  });
+
+  it('asks again when a place is picked and location was never answered', async () => {
+    const s = withAccess('undetermined');
+    await flush();
+    await pick(s);
+    expect(s.requestLocationAccess).toHaveBeenCalledTimes(2);
+    expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/needs location access/);
+  });
+
+  it('granted but no position: does not claim location is off', async () => {
+    const s = setup({
+      planTrip: jest.fn(async (): Promise<PlanTripResult> => ({ error: 'no_location' })),
+    });
+    stop = s.stop;
+    await flush();
+    await pick(s);
+    expect(titlesOf(s.car.last('presentAlert'))[0]).toMatch(/can’t get your location/);
+    expect(useCarPlayUi.getState().place).toBeNull();
+  });
+
+  it('a trip started on the phone clears the notice from the car’s display', async () => {
+    const s = withAccess('denied');
+    await flush();
+    useTripHub.getState().publish(viewOf('phone', navOf({ route: s.route, destination: LIBRARY })));
+    expect(s.car.count('dismissAlert')).toBe(1);
+    expect(s.car.count('startNavigation')).toBe(1);
+  });
+
+  it('stops looking when the car disconnects', async () => {
+    const s = withAccess('denied');
+    await flush();
+    expect(jest.getTimerCount()).toBe(1);
+    s.car.emit('onDisconnect');
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['English', carplayEn],
+    ['Spanish', carplayEs],
+  ])('never tells the driver to use the phone (%s)', (_name, words) => {
+    const texts = JSON.stringify([words.location, words.planning, words.trip]);
+    expect(texts).not.toMatch(/iphone|phone|tel[eé]fono|settings|ajustes|unlock|desbloque/i);
+  });
+});
+
 describe('map buttons', () => {
+  it('zooms from the whole country to a street when there is no position to center on', () => {
+    const ui = useCarPlayUi.getState();
+    ui.setOverview(true);
+    ui.zoomBy(-1);
+    expect(useCarPlayUi.getState().zoomOffset).toBe(0);
+    for (let i = 0; i < 20; i++) ui.zoomBy(1);
+    expect(useCarPlayUi.getState().zoomOffset).toBe(12);
+    // The first position arrives: back to the usual zoom around the car.
+    ui.setOverview(false);
+    expect(useCarPlayUi.getState().zoomOffset).toBe(0);
+
+    // A driver looking around keeps the view, and zooming never goes the wrong way.
+    ui.setOverview(true);
+    for (let i = 0; i < 8; i++) ui.zoomBy(1);
+    ui.pan('step', 1, 0);
+    ui.setOverview(false);
+    ui.zoomBy(1);
+    expect(useCarPlayUi.getState().zoomOffset).toBe(8);
+    ui.zoomBy(-1);
+    expect(useCarPlayUi.getState().zoomOffset).toBe(7);
+  });
+
   it('zooms, pans and recenters the map through the UI store', async () => {
     const s = setup();
     stop = s.stop;
@@ -336,14 +544,6 @@ describe('search and saved places', () => {
 });
 
 describe('route preview', () => {
-  async function pick(s: ReturnType<typeof setup>) {
-    s.car.emit('onSearchText', { text: 'library', requestId: 1 });
-    jest.advanceTimersByTime(300);
-    await flush();
-    s.car.emit('onSearchSelect', { id: 'hit:0' });
-    await flush();
-  }
-
   it('plans with the Privacy route and avoid settings of the shared store', async () => {
     useSettings.setState({
       privacyRouteDefault: false,
