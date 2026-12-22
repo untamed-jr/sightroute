@@ -67,16 +67,48 @@ xcrun simctl install "$udid" "$app"
 xcrun simctl privacy "$udid" grant location-always "$bundle_id"
 xcrun simctl location "$udid" set "$HOME_POINT"
 
-# iPhone Duo has two displays, and simctl must be told which one. simctl has no command to fold it:
-# for the outer display, the inner one is switched off.
+# iPhone Duo has two displays, and simctl must be told which one. It starts folded.
 display=()
 case "$set_name" in
   duo-inner) display=(--display=primary-1) ;;
-  duo-outer)
-    display=(--display=primary)
-    xcrun simctl io "$udid" screenConfig --display=primary-1 power off
-    ;;
+  duo-outer) display=(--display=primary) ;;
 esac
+
+# simctl has no command to unfold iPhone Duo; Apple's Device Hub has a button for it. Record its
+# window and controls next to the screenshots.
+unfold() {
+  local dir="$out/displays" apps
+  mkdir -p "$dir"
+  apps="$(xcode-select -p)/Applications"
+  ls "$apps" "$(dirname "$(xcode-select -p)")/Applications" 2>/dev/null || true
+  open -a DeviceHub --args -CurrentDeviceUDID "$udid" || open -a "Device Hub" || true
+  sleep 25
+  screencapture -x "$dir/device-hub.png" || true
+  osascript <<'APPLESCRIPT' > "$dir/device-hub.txt" 2>&1 || true
+with timeout of 60 seconds
+  tell application "System Events"
+    set names to name of every process whose background only is false
+    set out to (names as text) & linefeed
+    repeat with p in (every process whose name contains "Hub" or name contains "Simulator")
+      set out to out & "== " & (name of p) & linefeed
+      repeat with m in menu bar items of menu bar 1 of p
+        try
+          set out to out & (name of m) & ": " & ((name of every menu item of menu 1 of m) as text) & linefeed
+        end try
+      end repeat
+      repeat with w in windows of p
+        repeat with e in (entire contents of w)
+          try
+            set out to out & (role of e) & " | " & (name of e) & " | " & (description of e) & " | " & (help of e) & linefeed
+          end try
+        end repeat
+      end repeat
+    end repeat
+    return out
+  end tell
+end timeout
+APPLESCRIPT
+}
 
 # ---- Shots ------------------------------------------------------------------------------------
 # open_scene <scene> [extra query]: a fresh launch straight into the scene.
@@ -124,6 +156,7 @@ destination="&to=$(urlencode "$DESTINATION")&name=$(urlencode "$DESTINATION_NAME
 open_scene map
 sleep 40
 if [ "${#display[@]}" -gt 0 ]; then
+  if [ "$set_name" = duo-inner ]; then unfold; fi
   # Both displays, to see which one the app is on.
   mkdir -p "$out/displays"
   for d in primary primary-1; do

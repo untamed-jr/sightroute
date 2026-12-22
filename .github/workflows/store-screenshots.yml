@@ -153,7 +153,7 @@ jobs:
           APP: ${{ steps.app.outputs.path }}
         run: tools/store-screenshots/capture-ios.sh 6.3 "$APP" "$RAW_DIR"
 
-      - name: Capture on iPhone Duo's inner display
+      - name: Capture on iPhone Duo's outer display
         if: ${{ inputs.devices == 'duo' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
@@ -164,9 +164,9 @@ jobs:
           DRIVE_PATH: ${{ inputs.drive_path }}
           ONLY: ${{ inputs.only }}
           APP: ${{ steps.app.outputs.path }}
-        run: tools/store-screenshots/capture-ios.sh duo-inner "$APP" "$RAW_DIR"
+        run: tools/store-screenshots/capture-ios.sh duo-outer "$APP" "$RAW_DIR"
 
-      - name: Capture on iPhone Duo's outer display
+      - name: Capture on iPhone Duo's inner display
         if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.devices == 'duo' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
@@ -177,7 +177,7 @@ jobs:
           DRIVE_PATH: ${{ inputs.drive_path }}
           ONLY: ${{ inputs.only }}
           APP: ${{ steps.app.outputs.path }}
-        run: tools/store-screenshots/capture-ios.sh duo-outer "$APP" "$RAW_DIR"
+        run: tools/store-screenshots/capture-ios.sh duo-inner "$APP" "$RAW_DIR"
 
       - name: Frame with captions
         if: ${{ !cancelled() }}
