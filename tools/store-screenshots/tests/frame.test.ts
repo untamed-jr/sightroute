@@ -190,7 +190,7 @@ describe('frameAll', () => {
   it('frames what is there and lists what is missing', async () => {
     const run = await frameAll(join(dir, 'raw'), join(dir, 'framed'), 'es');
     expect(run.written).toEqual([join(dir, 'framed', '6.3', 'es', '01-map.png')]);
-    expect(run.missing).toHaveLength(SHOTS.length * 3 - 1);
+    expect(run.missing).toHaveLength(SHOTS.length * 4 - 1);
     const png = await readFile(run.written[0]!);
     expect(readPngInfo(png)).toMatchObject({ width: 1206, height: 2622, colorType: 2 });
   });

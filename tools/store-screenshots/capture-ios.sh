@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Captures the raw App Store screenshots on one iOS Simulator (macOS only).
 #
-#   capture-ios.sh <set: 6.9|6.3|duo-inner> <path to Sightroute.app> <out dir>
+#   capture-ios.sh <set: 6.9|6.3|duo-inner|duo-outer> <path to Sightroute.app> <out dir>
 #
 # The app must be a screenshot-mode build (EXPO_PUBLIC_SCREENSHOT_MODE=1, see
 # store/screenshots.md). Each shot launches the app afresh with the scene's
@@ -18,7 +18,7 @@
 #   ONLY              space-separated scenes to retake, such as "search" (default: all of them)
 set -euo pipefail
 
-set_name=${1:?set name (6.9, 6.3 or duo-inner)}
+set_name=${1:?set name (6.9, 6.3, duo-inner or duo-outer)}
 app=${2:?path to the .app}
 out=${3:?output dir}
 
@@ -67,13 +67,16 @@ xcrun simctl install "$udid" "$app"
 xcrun simctl privacy "$udid" grant location-always "$bundle_id"
 xcrun simctl location "$udid" set "$HOME_POINT"
 
-# iPhone Duo starts unfolded, and `simctl io screenshot` takes its inner display. simctl has no
-# command to fold it: log what this Xcode offers, for the outer display.
-if [ "$set_name" = duo-inner ]; then
-  xcrun simctl io "$udid" enumerate || true
-  xcrun simctl io "$udid" screenshot --help 2>&1 || true
-  xcrun simctl ui 2>&1 | head -n 60 || true
-fi
+# iPhone Duo has two displays, and simctl must be told which one. simctl has no command to fold it:
+# for the outer display, the inner one is switched off.
+display=()
+case "$set_name" in
+  duo-inner) display=(--display=primary-1) ;;
+  duo-outer)
+    display=(--display=primary)
+    xcrun simctl io "$udid" screenConfig --display=primary-1 power off
+    ;;
+esac
 
 # ---- Shots ------------------------------------------------------------------------------------
 # open_scene <scene> [extra query]: a fresh launch straight into the scene.
@@ -89,7 +92,7 @@ open_scene() {
 
 # capture <file name>
 capture() {
-  xcrun simctl io "$udid" screenshot --type=png "$out/$set_name/$1"
+  xcrun simctl io "$udid" screenshot --type=png ${display[@]+"${display[@]}"} "$out/$set_name/$1"
   log "Captured $1 ($(sips -g pixelWidth -g pixelHeight "$out/$set_name/$1" | awk '/pixel/ {printf "%s ", $2}'))"
   check_blank "$1"
 }
@@ -120,6 +123,18 @@ destination="&to=$(urlencode "$DESTINATION")&name=$(urlencode "$DESTINATION_NAME
 # Warm up: the first launch reads the camera data and fills the tile cache. Not kept.
 open_scene map
 sleep 40
+if [ "${#display[@]}" -gt 0 ]; then
+  # Both displays, to see which one the app is on.
+  mkdir -p "$out/displays"
+  for d in primary primary-1; do
+    xcrun simctl io "$udid" screenshot --type=png --display="$d" "$out/displays/$set_name-$d.png" || true
+  done
+  capture warm-up.png
+  if [ "$(stat -f %z "$out/$set_name/warm-up.png")" -lt "$BLANK_BYTES" ]; then
+    echo "::error::[$set_name] The app is not on this display."
+    exit 1
+  fi
+fi
 
 shot 01-map.png map
 shot 02-camera.png camera "" $((SETTLE + 5))

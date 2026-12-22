@@ -67,6 +67,8 @@ export const DISPLAY_SIZES = {
   '6.3': { width: 1206, height: 2622 },
   /** iPhone Duo, inner display. A landscape screenshot is framed 2853 × 2007 instead. */
   'duo-inner': { width: 2007, height: 2853 },
+  /** iPhone Duo, outer display. */
+  'duo-outer': { width: 1398, height: 2034 },
 } as const;
 export type DisplaySize = keyof typeof DISPLAY_SIZES;
 

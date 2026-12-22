@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       devices:
-        description: iPhones (the 6.9" and 6.3" sets) or iPhone Duo's inner display
+        description: iPhones (the 6.9" and 6.3" sets) or iPhone Duo's inner and outer displays
         type: choice
         options: [iphone, duo]
         default: iphone
@@ -165,6 +165,19 @@ jobs:
           ONLY: ${{ inputs.only }}
           APP: ${{ steps.app.outputs.path }}
         run: tools/store-screenshots/capture-ios.sh duo-inner "$APP" "$RAW_DIR"
+
+      - name: Capture on iPhone Duo's outer display
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.devices == 'duo' }}
+        env:
+          SHOT_LANG: ${{ inputs.language }}
+          HOME_POINT: ${{ inputs.home_point }}
+          DESTINATION: ${{ inputs.destination }}
+          DESTINATION_NAME: ${{ inputs.destination_name }}
+          SEARCH_QUERY: ${{ inputs.search_query }}
+          DRIVE_PATH: ${{ inputs.drive_path }}
+          ONLY: ${{ inputs.only }}
+          APP: ${{ steps.app.outputs.path }}
+        run: tools/store-screenshots/capture-ios.sh duo-outer "$APP" "$RAW_DIR"
 
       - name: Frame with captions
         if: ${{ !cancelled() }}

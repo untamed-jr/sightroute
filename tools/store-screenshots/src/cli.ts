@@ -18,7 +18,7 @@ import {
 export const USAGE = `Usage:
   npm run frame -w tools/store-screenshots -- --in <raw dir> --out <framed dir> [--lang en|es]
 
-<raw dir> holds one folder per display size (6.9, 6.3, duo-inner) of raw simulator screenshots named
+<raw dir> holds one folder per display size (6.9, 6.3, duo-inner, duo-outer) of raw simulator screenshots named
 01-map.png, 02-camera.png, ... (see src/shots.ts). Framed shots are written to
 <framed dir>/<size>/<lang>/ with the same names. Missing raw shots are reported and skipped.`;
 

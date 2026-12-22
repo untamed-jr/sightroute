@@ -22,18 +22,20 @@ export interface Runtime {
   supportedDeviceTypes?: { identifier: string }[];
 }
 
-const SET_NAMES = ['6.9', '6.3', 'duo-inner'] as const;
+const SET_NAMES = ['6.9', '6.3', 'duo-inner', 'duo-outer'] as const;
 export type SetName = (typeof SET_NAMES)[number];
 
 const PREFERRED: Record<SetName, string> = {
   '6.9': 'iPhone 18 Pro Max',
   '6.3': 'iPhone 18 Pro',
   'duo-inner': 'iPhone Duo',
+  'duo-outer': 'iPhone Duo',
 };
 const PATTERN: Record<SetName, RegExp> = {
   '6.9': /^iPhone (\d+) Pro Max$/,
   '6.3': /^iPhone (\d+) Pro$/,
   'duo-inner': /^iPhone Duo (\d+)$/,
+  'duo-outer': /^iPhone Duo (\d+)$/,
 };
 
 export function pickDeviceType(types: readonly DeviceType[], set: SetName): DeviceType | undefined {
@@ -72,12 +74,12 @@ export function pickRuntime(runtimes: readonly Runtime[], type: DeviceType): Run
     .sort((a, b) => compareVersions(b.version, a.version))[0];
 }
 
-/** CLI: `tsx src/simulators.ts <simctl list json> <6.9|6.3|duo-inner>` prints `<device type id> <runtime id> <name>`. */
+/** CLI: `tsx src/simulators.ts <simctl list json> <6.9|6.3|duo-inner|duo-outer>` prints `<device type id> <runtime id> <name>`. */
 function main(): void {
   const [file, name] = process.argv.slice(2);
   const set = SET_NAMES.find((s) => s === name);
   if (!file || !set) {
-    console.error('Usage: tsx src/simulators.ts <simctl-list.json> <6.9|6.3|duo-inner>');
+    console.error('Usage: tsx src/simulators.ts <simctl-list.json> <6.9|6.3|duo-inner|duo-outer>');
     process.exitCode = 2;
     return;
   }
