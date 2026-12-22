@@ -188,6 +188,21 @@ jobs:
           echo "== route"
           if call route POST /v1/route "$(route_body '[]')"; then check_route route; fi
 
+          echo "== typical rush-hour traffic"
+          # Across Los Angeles (Dodger Stadium to Santa Monica Pier), as if the roads were empty and
+          # as in rush hour. The relay picks one by local time when the app names none.
+          for model in free_flow approximated; do
+            body="$(jq -nc --arg m "$model" '{locations: [{lat: 34.0739, lon: -118.24, type: "break"},
+              {lat: 34.0101, lon: -118.4962, type: "break"}], costing: "auto", units: "miles", traffic: $m}')"
+            if call "traffic_$model" POST /v1/route "$body"; then
+              jq -r '"  minutes: \((.trip.summary.time / 60) | round), miles: \(.trip.summary.length)"' \
+                "$work/traffic_$model.json"
+            fi
+          done
+          jq -se '.[1].trip.summary.time > .[0].trip.summary.time' "$work/traffic_free_flow.json" \
+            "$work/traffic_approximated.json" >/dev/null \
+            || echo "::warning::traffic: rush-hour traffic is no slower than empty roads"
+
           echo "== route with exclude_locations"
           # Take two points that lie ON the first route (about 40% and 60% along its shape), so the
           # Privacy route must differ from it if Geoapify honours the avoid list.

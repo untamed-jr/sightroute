@@ -54,6 +54,7 @@ import {
   sanitizeRouteBody,
   sanitizeTrace,
 } from './sanitize';
+import { requestTimeZone, trafficModelAt } from './traffic';
 import {
   callUpstream,
   classifyUpstream,
@@ -238,7 +239,8 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
   const body = sanitizeRouteBody(await readBodyText(request));
   switch (provider(env)) {
     case 'geoapify': {
-      const { url } = geoapifyRouteUrl(env, body);
+      const traffic = body.traffic ?? trafficModelAt(Date.now(), requestTimeZone(request));
+      const { url } = geoapifyRouteUrl(env, { ...body, traffic });
       const id = typeof body.id === 'string' ? body.id : undefined;
       const key = env.ORS_API_KEY;
       const backup: Backup | null = key
@@ -258,8 +260,13 @@ async function handleRoute(request: Request, env: Env): Promise<Response> {
       return fromUpstream(result, undefined, detail);
     }
     case 'valhalla': {
-      // Sightroute's speed-limit and road-class flags are not Valhalla options.
-      const { speed_limits: _speedLimits, road_classes: _roadClasses, ...valhallaBody } = body;
+      // Sightroute's own flags are not Valhalla options.
+      const {
+        speed_limits: _speedLimits,
+        road_classes: _roadClasses,
+        traffic: _traffic,
+        ...valhallaBody
+      } = body;
       return fromUpstream(await callUpstream(routeUrl(env), JSON.stringify(valhallaBody)));
     }
     default:

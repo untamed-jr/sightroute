@@ -46,6 +46,8 @@ Successful responses are a Valhalla route (`{trip, id}`) or a Pelias-like GeoJSO
 | (always)                                    | `details=instruction_details`, `format=json`, `apiKey`                                            |
 | `speed_limits: true` (Sightroute's own)     | adds `route_details` to `details` (1 more credit per waypoint pair); never sent to Valhalla       |
 | `road_classes: true` (Sightroute's own)     | the same `route_details`: with both flags still 1 more credit; never sent to Valhalla             |
+| (weekdays 6 to 10 am and 3 to 7 pm, local)  | `traffic=approximated`: typical slowdowns, not live (`src/traffic.ts`); otherwise not sent        |
+| `traffic` (Sightroute's own, smoke test)    | `free_flow` or `approximated` instead of the relay's choice by time; never sent to Valhalla       |
 | `alternates`, `heading`, other point fields | not sent: Geoapify has no equivalent                                                              |
 
 Geoapify's JSON result becomes a Valhalla `trip`: one leg per Geoapify leg, one maneuver per step (`from_index`/`to_index` become the shape indexes, `instruction.text`, `streets`, `pre_transition_instruction` and `post_transition_instruction` become the instruction, street names and spoken text), a precision-6 encoded `shape` per leg, and a `summary`. Lengths are in miles when Geoapify answers in miles (`units: "miles"`) and in kilometers otherwise. Geoapify's maneuver names (`StartAt`, `Right`, `SlightLeft`, `DestinationReached`, ...) map to Valhalla's numbers; an unknown name becomes a start on a leg's first step, an arrival on its last and "none" in between.

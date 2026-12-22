@@ -364,6 +364,10 @@ export function sanitizeRouteBody(text: string): JsonObject {
   if (parsed.speed_limits === true) out.speed_limits = true;
   // Likewise: ask which stretches are on service roads (alleys, driveways, parking aisles).
   if (parsed.road_classes === true) out.road_classes = true;
+  // Likewise: a traffic model by name (the smoke test compares them). The relay picks one without.
+  if (parsed.traffic === 'free_flow' || parsed.traffic === 'approximated') {
+    out.traffic = parsed.traffic;
+  }
   return out;
 }
 

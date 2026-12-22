@@ -91,6 +91,7 @@ export const routingEs: Shape<typeof routingEn> = {
       'Sightroute necesita tu ubicación mientras usas la app para planificar desde donde estás.',
     turnOnLocation: 'Activar ubicación',
     retry: 'Intentar de nuevo',
+    noLiveTraffic: 'Los tiempos son estimados y no incluyen el tráfico en vivo.',
     fastest: 'Más rápida',
     recommendedPrivacy: 'Ruta privada',
     arrive: (clock: string) => `Llegada ${clock}`,

@@ -445,6 +445,12 @@ function RoutePreview({
             failed={compareFailed}
           />
         ) : null}
+        <Text
+          style={[typography.caption, { color: colors.textSecondary }]}
+          testID="route-no-live-traffic"
+        >
+          {t.noLiveTraffic}
+        </Text>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t.listLabel}

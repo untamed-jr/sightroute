@@ -94,6 +94,7 @@ export const routingEn = {
       'Sightroute needs your location while you use the app to plan from where you are.',
     turnOnLocation: 'Turn on location',
     retry: 'Try again',
+    noLiveTraffic: 'Times are estimates and don’t include live traffic.',
     fastest: 'Fastest',
     recommendedPrivacy: 'Privacy route',
     arrive: (clock: string) => `Arrive ${clock}`,

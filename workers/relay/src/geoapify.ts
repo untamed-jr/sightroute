@@ -195,7 +195,8 @@ export interface RouteUrlResult {
  * `location:lat,lon|...` from `exclude_locations`, joined with `|` as Geoapify's docs show
  * (`avoid=tolls:1|ferries|location:35.234045,-80.836392`). With the app's `speed_limits: true`
  * or `road_classes: true`, `details` also has `route_details` (road attributes), which costs
- * Geoapify one more credit per waypoint pair. A trip's stops (intermediate `break` locations)
+ * Geoapify one more credit per waypoint pair. `traffic: 'approximated'` asks for typical rush-hour
+ * speeds. A trip's stops (intermediate `break` locations)
  * keep Geoapify's default `stopover`, one leg each; every waypoint pair costs a credit, which is
  * why `sanitize.ts` caps the locations at `MAX_LOCATIONS`.
  *
@@ -230,6 +231,8 @@ export function geoapifyRouteUrl(
       ? 'instruction_details,route_details'
       : 'instruction_details',
   );
+  // Typical rush-hour speeds (`traffic.ts`). Geoapify's default is empty roads.
+  if (body.traffic === 'approximated') params.set('traffic', 'approximated');
   params.set('format', 'json');
   withKey(url, cfg);
 
