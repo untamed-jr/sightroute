@@ -113,14 +113,8 @@ describe('business category names', () => {
   });
 
   it('keeps every name short enough for one line of a search result', () => {
-    // Older names that are a little longer than the rest.
-    const longer = new Set([
-      'ev_charging_station',
-      'electric_vehicle_station',
-      'home_improvement_store',
-    ]);
     const tooLong = [businessCategoriesEn, businessCategoriesEs].flatMap((names) =>
-      Object.entries(names).filter(([key, name]) => name.length > 28 && !longer.has(key)),
+      Object.entries(names).filter(([, name]) => name.length > 28),
     );
     expect(tooLong).toEqual([]);
   });
