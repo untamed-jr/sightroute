@@ -35,9 +35,9 @@ describe('parsePeliasFeatures', () => {
         source,
       },
     });
-    const [overture, tomtom, other] = parsePeliasFeatures({
+    const [overture, other] = parsePeliasFeatures({
       type: 'FeatureCollection',
-      features: [feature('overture'), feature('tomtom'), feature('elsewhere')],
+      features: [feature('overture'), feature('elsewhere')],
     });
     expect(overture).toEqual({
       id: 'overture:abc',
@@ -49,7 +49,6 @@ describe('parsePeliasFeatures', () => {
       source: 'overture',
       address: '5 Market St, Wilmington, DE 19801',
     });
-    expect(tomtom?.source).toBe('tomtom');
     expect(other?.source).toBeUndefined();
   });
 

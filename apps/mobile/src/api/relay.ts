@@ -41,18 +41,11 @@ export interface RelayClient extends RouteProvider {
   placesByName(text: string, near: LatLng, signal?: AbortSignal): Promise<Place[]>;
   /**
    * Businesses whose name matches `text` around `near` (rounded to 0.01° like the search bias),
-   * from Sightroute's own Overture index; each carries `source`. With `fallback`, the relay may
-   * also ask TomTom when its index finds too little, so the app sets it only once typing pauses
-   * or on the search key. null when the relay is too old to know the endpoint, or runs without the
-   * index (404): the caller then uses `placesByName` as before. Nothing (not an error) when the
-   * relay rejects the request.
+   * from Sightroute's own Overture index; each carries `source`. null when the relay is too old to
+   * know the endpoint, or runs without the index (404): the caller then uses `placesByName` as
+   * before. Nothing (not an error) when the relay rejects the request.
    */
-  businesses(
-    text: string,
-    near: LatLng,
-    options?: { fallback?: boolean },
-    signal?: AbortSignal,
-  ): Promise<Place[] | null>;
+  businesses(text: string, near: LatLng, signal?: AbortSignal): Promise<Place[] | null>;
   /**
    * The posted limit on the road at the end of a short trace of recent fixes (oldest first), with
    * the stretch of road it holds for. Points go out rounded to 5 decimals, bearings to whole
@@ -351,23 +344,16 @@ export function createRelayClient(
       throw unavailable(result.status);
     },
 
-    async businesses(
-      text: string,
-      near: LatLng,
-      options: { fallback?: boolean } = {},
-      signal?: AbortSignal,
-    ): Promise<Place[] | null> {
+    async businesses(text: string, near: LatLng, signal?: AbortSignal): Promise<Place[] | null> {
       const clean = cleanText(text);
       if (!clean || !validPoint(near)) {
         if (signal?.aborted) throw abortError();
         return [];
       }
       const p = roundForPrivacy(near, 2);
-      const params: Record<string, string | number> = { text: clean, lat: p.lat, lon: p.lon };
-      if (options.fallback) params.fallback = 1;
       const result = await call(
         'business',
-        { method: 'GET', query: query(withLanguage(params)) },
+        { method: 'GET', query: query(withLanguage({ text: clean, lat: p.lat, lon: p.lon })) },
         signal,
       );
       if (result.kind === 'ok') return parse(result.body, parsePeliasFeatures);

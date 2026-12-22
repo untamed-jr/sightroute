@@ -135,9 +135,10 @@ searches in a national network for immigration-related reasons in 2025.
 
 - **No account, no ads, no analytics, no crash-reporting SDKs, nothing sold.**
 - **Your live location stays on your phone for alerts.** Camera alerts, off-route checks and
-  navigation progress are computed on the device. The one exception is the speed limit sign when
-  there is no route to read the limit from (Drive mode, or off route): it sends your last few
-  positions through the relay to look up the road's limit, at most every 20 seconds while
+  navigation progress are computed on the device. During a trip, also with the screen off, your
+  position is sent for two things: a new route when you leave the planned one, and the speed limit
+  sign when there is no route to read the limit from (Drive mode, or off route), which sends your
+  last few positions through the relay to look up the road's limit, at most every 20 seconds while
   moving. Turn the sign off in Settings to stop it. Location leaves the phone only for a feature
   that needs it, and we never store it, sell it or use it for anything else.
 - **What leaves the phone:** only the points of a route you request (start, destination and any

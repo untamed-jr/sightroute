@@ -17,11 +17,6 @@ export interface SearchPlacesOptions {
   full?: boolean;
   /** Bias toward this point (rounded to 0.01° by the client before it is sent). */
   near?: LatLng;
-  /**
-   * Whether a full search may let the relay ask its business-search fallback (TomTom). Default
-   * true. CarPlay turns it off: it has no room for the credit TomTom results need.
-   */
-  fallback?: boolean;
   /** Defaults to the app's relay client. */
   client?: SearchClient;
   signal?: AbortSignal;
@@ -39,10 +34,8 @@ export type SearchClient = Pick<RelayClient, 'autocomplete' | 'search'> &
  * CarPlay. Text shorter than 3 characters (after trimming) sends nothing and finds nothing.
  *
  * Near a known point, businesses by name (`businessSearch.ts`) are asked for beside the address
- * results and mixed in. A full search also allows the relay's fallback when they are few
- * (`withBusinessFallback`); suggestions while typing never do. With a relay that has no business
- * search, a full search that finds no business looks the text up as a place name instead, as
- * before.
+ * results and mixed in. A full search that finds no business also looks the text up as a place
+ * name (`withBusinessFallback`); suggestions while typing never do.
  */
 export function searchPlaces(text: string, options: SearchPlacesOptions = {}): Promise<Place[]> {
   const query = text.trim();
@@ -61,12 +54,7 @@ export function searchPlaces(text: string, options: SearchPlacesOptions = {}): P
   ]).then(([found, businesses]) => {
     const merged = businesses ? mergeBusinessResults(query, businesses, found) : found;
     if (!full) return merged;
-    return withBusinessFallback(query, merged, {
-      near,
-      client,
-      signal,
-      fallback: options.fallback !== false,
-    });
+    return withBusinessFallback(query, merged, { near, client, signal });
   });
 }
 

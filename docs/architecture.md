@@ -9,9 +9,11 @@ doc should be fixed.
 ## Principles that shape the design
 
 1. **Compute on the phone.** Camera matching, alerts, off-route detection and route scoring run
-   on the device, so the user's live location never has to leave it.
-2. **Send as little as possible.** Only route endpoints (with any Route options), search text, and
-   a search bias or category-search point rounded to 0.01° go out, through a relay that keeps
+   on the device, so none of them sends the user's live location anywhere.
+2. **Send as little as possible.** Only route endpoints (with any Route options; a new route after
+   leaving the planned one starts at the current position), search text, a search bias or
+   category-search point rounded to 0.01°, and, with the speed limit sign on and no route to read
+   the limit from, a short trace of recent positions go out, through a relay that keeps
    nothing about who asked (identical searches may be answered from its one-hour shared cache).
 3. **Keep working when the network doesn't.** The map's camera layer and alerts run from a
    bundled or cached dataset; only routing and search need the relay.

@@ -75,8 +75,8 @@ export interface Env extends UpstreamConfig, BackupConfig, BusinessConfig {
   /** Workers Rate Limiting binding: 180 requests per 60 s per client (see wrangler.toml). */
   RL: RateLimit;
   /**
-   * The tighter limit for requests that cost provider credits whatever the cache holds: routes,
-   * speed limits and the TomTom business fallback, each counted on its own (see wrangler.toml).
+   * The tighter limit for requests that cost provider credits whatever the cache holds: routes
+   * and speed limits, each counted on its own (see wrangler.toml).
    * Missing (a misconfigured deploy): those requests answer 503, like a failing limiter.
    */
   RL_COSTLY: RateLimit;
@@ -361,18 +361,13 @@ async function handlePlaceName(
 }
 
 /**
- * Businesses by name near a point, from Sightroute's own Overture index, with TomTom as a fallback
- * when the app allows it (`business.ts`). Works in either provider mode: neither Geoapify nor the
- * Valhalla server is asked. Without the `PLACES` binding: 404, as before the endpoint existed.
- * Never cached: the index is already Sightroute's, and TomTom answers may not be kept.
- *
- * TomTom is asked only within the client's costly limit (`RL_COSTLY`, scope `fallback`), counted
- * only when TomTom would really be asked. Over it, the index answer comes back on its own.
+ * Businesses by name near a point, from Sightroute's own Overture index and nothing else
+ * (`business.ts`). Works in either provider mode: neither Geoapify nor the Valhalla server is
+ * asked. Without the `PLACES` binding: 404, as before the endpoint existed. Never cached: the index
+ * is already Sightroute's.
  */
 async function handleBusiness(request: Request, env: Env): Promise<Response> {
-  const result = await searchBusinesses(env, new URL(request.url).searchParams, {
-    allowFallback: async () => (await checkRateLimit(env.RL_COSTLY, request, 'fallback')) === 'ok',
-  });
+  const result = await searchBusinesses(env, new URL(request.url).searchParams);
   switch (result.kind) {
     case 'ok':
       return json(result.body);

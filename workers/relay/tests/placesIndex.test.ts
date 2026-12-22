@@ -5,13 +5,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cellId } from '../src/placesFormat';
-import {
-  clearIndexCache,
-  HEADER_READ_BYTES,
-  needsFallback,
-  searchIndex,
-  textScore,
-} from '../src/placesIndex';
+import { clearIndexCache, HEADER_READ_BYTES, searchIndex, textScore } from '../src/placesIndex';
 import { cellFile, FakeBucket, place } from './placesFixtures';
 
 const HERE = { lat: 39.745, lon: -75.55 };
@@ -233,26 +227,5 @@ describe('searchIndex', () => {
     const many = Array.from({ length: 30 }, (_, i) => place(`p${i}`, `Joes ${i}`, 39.745, -75.55));
     bucket.put(`v1/${cellId(HERE.lat, HERE.lon)}.srp`, await cellFile(many));
     expect(await searchIndex(bucket, 'v1/', 'joes', HERE.lat, HERE.lon)).toHaveLength(10);
-  });
-});
-
-describe('needsFallback', () => {
-  it('asks for more when fewer than three good matches and no exact name', async () => {
-    bucket.put(
-      `v1/${cellId(HERE.lat, HERE.lon)}.srp`,
-      await cellFile([
-        place('a', 'Joes Pizza', 39.745, -75.55),
-        place('b', 'Joes Pasta', 39.745, -75.55),
-        place('c', 'Joes Grill', 39.745, -75.55),
-        place('d', 'Pizza Joes', 39.745, -75.55),
-      ]),
-    );
-    const three = await searchIndex(bucket, 'v1/', 'joes', HERE.lat, HERE.lon);
-    expect(needsFallback(three)).toBe(false);
-    const one = await searchIndex(bucket, 'v1/', 'joes gr', HERE.lat, HERE.lon);
-    expect(needsFallback(one)).toBe(true);
-    const exact = await searchIndex(bucket, 'v1/', 'joes grill', HERE.lat, HERE.lon);
-    expect(needsFallback(exact)).toBe(false);
-    expect(needsFallback([])).toBe(true);
   });
 });

@@ -163,16 +163,40 @@ export function PoweredByGeoapify() {
 }
 
 const OVERTURE_URL = 'https://overturemaps.org/';
-const TOMTOM_URL = 'https://www.tomtom.com/';
+/** LocationIQ's free plan asks for this link, worded "Search by LocationIQ.com". */
+const LOCATIONIQ_URL = 'https://locationiq.com';
+const OPENROUTESERVICE_URL = 'https://openrouteservice.org';
 
 /**
- * Credits for business search results: Overture Maps when any came from Sightroute's index, and
- * TomTom when any came from its fallback.
+ * The credits under a list of search results, which phones show without a map: Geoapify and the
+ * OpenStreetMap data it searches; with `locationiq`, the backup that answers when Geoapify is busy
+ * (the app can't tell which of the two did; category search has no backup); with `overture`, the
+ * businesses from Sightroute's Overture index.
  */
-export function BusinessCredits({ overture, tomtom }: { overture: boolean; tomtom: boolean }) {
-  if (!overture && !tomtom) return null;
+export function SearchCredits({
+  locationiq = false,
+  overture = false,
+}: {
+  locationiq?: boolean;
+  overture?: boolean;
+}) {
   return (
-    <View style={styles.businessCredits}>
+    <View style={styles.searchCredits}>
+      <PoweredByGeoapify />
+      {locationiq ? (
+        <CreditLink
+          url={LOCATIONIQ_URL}
+          label={mapStrings.searchByLocationiq}
+          hint={mapStrings.searchByLocationiqHint}
+          testID="locationiq-attribution"
+        />
+      ) : null}
+      <CreditLink
+        url={OSM_COPYRIGHT_URL}
+        label={mapStrings.osmData}
+        hint={mapStrings.attributionHint}
+        testID="osm-data-attribution"
+      />
       {overture ? (
         <CreditLink
           url={OVERTURE_URL}
@@ -181,23 +205,23 @@ export function BusinessCredits({ overture, tomtom }: { overture: boolean; tomto
           testID="overture-attribution"
         />
       ) : null}
-      {tomtom ? (
-        <CreditLink
-          url={TOMTOM_URL}
-          label={mapStrings.searchByTomtom}
-          hint={mapStrings.searchByTomtomHint}
-          testID="tomtom-attribution"
-        />
-      ) : null}
     </View>
   );
 }
 
 /**
  * Required OSM attribution, readable on both map themes. With `routing`, also the Geoapify
- * credit, for maps that show its routes or search results.
+ * credit, for maps that show its routes or search results. With `backupRouting`, also the
+ * openrouteservice credit, since it plans routes when Geoapify is busy and the app can't tell
+ * which did: for the route preview only, as the trip map keeps room for two lines of credits.
  */
-export function Attribution({ routing = false }: { routing?: boolean }) {
+export function Attribution({
+  routing = false,
+  backupRouting = false,
+}: {
+  routing?: boolean;
+  backupRouting?: boolean;
+}) {
   const osm = (
     <CreditLink
       url={OSM_COPYRIGHT_URL}
@@ -211,12 +235,20 @@ export function Attribution({ routing = false }: { routing?: boolean }) {
     <View pointerEvents="box-none" style={styles.credits}>
       {osm}
       <PoweredByGeoapify />
+      {backupRouting ? (
+        <CreditLink
+          url={OPENROUTESERVICE_URL}
+          label={mapStrings.openrouteservice}
+          hint={mapStrings.openrouteserviceHint}
+          testID="openrouteservice-attribution"
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  businessCredits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  searchCredits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center' },
   badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end' },

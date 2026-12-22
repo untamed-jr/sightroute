@@ -43,7 +43,7 @@ export const routingEs: Shape<typeof routingEn> = {
     removeTitle: (which: string) => `¿Quitar ${which}?`,
     remove: 'Quitar',
     privacyNote:
-      'Las búsquedas pasan por el relé de Sightroute, que no guarda nada sobre ti, así que Geoapify (o LocationIQ, cuando Geoapify está ocupado) ve las palabras pero no quién eres. Los nombres de negocios también se buscan en la copia propia de Sightroute de Overture Maps y, cuando no encuentra suficiente, en TomTom, que igualmente ve solo las palabras y una zona de alrededor de 1 km. Una búsqueda idéntica puede responderse desde una caché compartida durante una hora como máximo.',
+      'Las búsquedas pasan por el relé de Sightroute, que no guarda nada sobre ti, así que Geoapify (o LocationIQ, cuando Geoapify está ocupado) ve solo las palabras y una zona de alrededor de 1 km, no quién eres. Los nombres de negocios también se buscan en la copia propia de Sightroute de Overture Maps. Una búsqueda idéntica puede responderse desde una caché compartida durante una hora como máximo.',
     categoriesLabel: 'Buscar cerca',
     categories: {
       gas: 'Gasolina',

@@ -18,9 +18,9 @@ const ABOUT_LINKS = {
   geoapify: 'https://www.geoapify.com/',
   // The link-back LocationIQ's free plan asks for: "Search by LocationIQ.com", to this address.
   locationiq: 'https://locationiq.com',
-  openrouteservice: 'https://openrouteservice.org/',
+  // The credit openrouteservice's terms ask for links here.
+  openrouteservice: 'https://openrouteservice.org',
   overture: 'https://overturemaps.org/',
-  tomtom: 'https://www.tomtom.com/',
 } as const;
 
 function open(url: string) {
@@ -119,13 +119,6 @@ export default function AboutScreen() {
           kind="link"
           accessibilityHint={strings.common.opensInBrowser}
           onPress={() => open(ABOUT_LINKS.overture)}
-          divider
-        />
-        <ListRow
-          title={a.tomtom}
-          kind="link"
-          accessibilityHint={strings.common.opensInBrowser}
-          onPress={() => open(ABOUT_LINKS.tomtom)}
           divider
         />
         <ListRow

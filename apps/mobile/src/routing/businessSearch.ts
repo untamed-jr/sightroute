@@ -8,35 +8,20 @@ import { withNameMatches } from './nameMatches';
  * Business search (relay `/v1/business`): businesses by name from Sightroute's own Overture
  * index, shown with the address results like a navigation app's search.
  *
- * - While typing, each debounced query asks for businesses beside the address suggestions, with no
- *   fallback: the relay answers from its own index only.
- * - Once typing pauses ({@link NAME_SEARCH_PAUSE_MS} in `nameMatches.ts`), or on the search key, a
- *   thin answer (fewer than {@link FALLBACK_BELOW} businesses) is asked again with `fallback=1`,
- *   which lets the relay add TomTom results.
- * - A relay without the endpoint (older, or deployed without the index) answers 404; then search
- *   falls back to the place-name lookup it used before (`withNameMatches`).
+ * - Each debounced query asks for businesses beside the address suggestions.
+ * - Once typing pauses (`NAME_SEARCH_PAUSE_MS` in `nameMatches.ts`), or on the search key, a search
+ *   that found no business at all looks the text up as a place name through Geoapify or LocationIQ
+ *   (`withNameMatches`).
+ * - A relay without the endpoint (older, or deployed without the index) answers 404; then only that
+ *   place-name lookup finds businesses.
  *
- * Answers are kept in memory for this app session like other searches, except any answer holding a
- * TomTom place, which is never kept: TomTom's terms don't allow storing its results.
+ * Answers are kept in memory for this app session like other searches.
  */
-
-/** With fewer businesses than this, the paused or submitted query may ask the fallback. */
-export const FALLBACK_BELOW = 3;
 
 /** Two results with the same name this close together are the same place. */
 const SAME_PLACE_METERS = 150;
 
 export type BusinessClient = Partial<Pick<RelayClient, 'businesses' | 'placesByName'>>;
-
-/** Whether a place came from business search (it carries its source). */
-export function isBusinessResult(place: Place): boolean {
-  return place.source !== undefined;
-}
-
-/** Whether any result came from TomTom, which needs its credit shown. */
-export function hasTomtom(places: readonly Place[]): boolean {
-  return places.some((p) => p.source === 'tomtom');
-}
 
 /** Whether any result came from the Overture index, which needs its credit shown. */
 export function hasOverture(places: readonly Place[]): boolean {
@@ -83,7 +68,7 @@ function validPoint(p: LatLng | undefined): p is LatLng {
   return p !== undefined && Number.isFinite(p.lat) && Number.isFinite(p.lon);
 }
 
-/** Answers kept for this session, per client: never written to disk, never TomTom ones. */
+/** Answers kept for this session, per client: never written to disk. */
 export const BUSINESS_CACHE_SIZE = 30;
 export const BUSINESS_CACHE_TTL_MS = 10 * 60_000;
 const caches = new WeakMap<object, Map<string, { at: number; places: Place[] }>>();
@@ -104,11 +89,7 @@ export function forgetBusinessSearch(client: object): void {
 export async function findBusinesses(
   query: string,
   near: LatLng | undefined,
-  {
-    client,
-    fallback = false,
-    signal,
-  }: { client: BusinessClient; fallback?: boolean; signal?: AbortSignal },
+  { client, signal }: { client: BusinessClient; signal?: AbortSignal },
 ): Promise<Place[] | null> {
   if (!validPoint(near) || !client.businesses || unsupported.has(client)) return null;
   let cache = caches.get(client);
@@ -117,7 +98,7 @@ export async function findBusinesses(
     caches.set(client, cache);
   }
   const bias = roundForPrivacy(near, 2);
-  const key = `${fallback ? 'fallback' : 'index'}|${getLanguage()}|${bias.lat},${bias.lon}|${query.trim().toLowerCase()}`;
+  const key = `${getLanguage()}|${bias.lat},${bias.lon}|${query.trim().toLowerCase()}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at <= BUSINESS_CACHE_TTL_MS) {
     cache.delete(key);
@@ -127,7 +108,7 @@ export async function findBusinesses(
   cache.delete(key);
   let places: Place[] | null;
   try {
-    places = await client.businesses(query.trim(), near, { fallback }, signal);
+    places = await client.businesses(query.trim(), near, signal);
   } catch (err) {
     if (signal?.aborted) throw err;
     return [];
@@ -136,7 +117,7 @@ export async function findBusinesses(
     unsupported.add(client);
     return null;
   }
-  if (!signal?.aborted && !hasTomtom(places)) {
+  if (!signal?.aborted) {
     cache.set(key, { at: Date.now(), places });
     while (cache.size > BUSINESS_CACHE_SIZE) cache.delete(cache.keys().next().value!);
   }
@@ -144,30 +125,17 @@ export async function findBusinesses(
 }
 
 /**
- * The follow-up once typing pauses, or for a full search: when the results hold fewer than
- * {@link FALLBACK_BELOW} businesses, asks again allowing the fallback (unless `fallback` is false)
- * and merges what comes back. If there is still no business at all, or the relay has no business
- * search, the place-name lookup runs as before (`withNameMatches`).
+ * The follow-up once typing pauses, or for a full search: when the results hold no business at
+ * all, the text is looked up as a place name (`withNameMatches`: Geoapify, or LocationIQ when
+ * Geoapify is busy).
  */
 export async function withBusinessFallback(
   query: string,
   found: Place[],
-  {
-    near,
-    client,
-    signal,
-    fallback = true,
-  }: { near?: LatLng; client: BusinessClient; signal?: AbortSignal; fallback?: boolean },
+  { near, client, signal }: { near?: LatLng; client: BusinessClient; signal?: AbortSignal },
 ): Promise<Place[]> {
-  let results = found;
-  if (client.businesses && !unsupported.has(client) && validPoint(near)) {
-    if (results.filter(isBusinessResult).length >= FALLBACK_BELOW) return results;
-    // A street address that already found something doesn't need a business fallback.
-    if (looksLikeAddress(query) && results.length > 0) return results;
-    if (fallback) {
-      const more = await findBusinesses(query, near, { client, fallback: true, signal });
-      if (more !== null && more.length > 0) results = mergeBusinessResults(query, more, results);
-    }
-  }
-  return withNameMatches(query, results, { near, client, signal });
+  const searched = client.businesses && !unsupported.has(client) && validPoint(near);
+  // A street address that already found something doesn't need a business fallback.
+  if (searched && looksLikeAddress(query) && found.length > 0) return found;
+  return withNameMatches(query, found, { near, client, signal });
 }

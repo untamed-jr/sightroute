@@ -51,7 +51,7 @@ Mark these two types as collected. Leave every other type unchecked.
 
 | Question                            | Answer                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Collected / shared                  | Collected: Yes. Shared: **No** (the relay, Geoapify, TomTom for the business-search fallback and, when Geoapify is busy, openrouteservice and LocationIQ are service providers working on our instructions).                                                                                                                                                                                     |
+| Collected / shared                  | Collected: Yes. Shared: **No** (the relay, Geoapify and, when Geoapify is busy, openrouteservice and LocationIQ are service providers working on our instructions).                                                                                                                                                                                                                              |
 | Is this data processed ephemerally? | **No** (Geoapify generally keeps data for successful requests for up to 24 hours)                                                                                                                                                                                                                                                                                                                |
 | Is collection required or optional? | **Optional**: only sent when the user asks for a route, for nearby places or a business by name (then rounded to about 1 km), or, with the speed-limit sign on (it can be turned off), as a short trace of the last few positions during a trip with no route to read the limit from (Drive mode, off route), at most every 20 s while moving. The map, camera layer and alerts work without it. |
 | Why is it collected?                | **App functionality**                                                                                                                                                                                                                                                                                                                                                                            |
@@ -70,11 +70,13 @@ your app")
 
 - **Live GPS location used for alerts and guidance:** processed only on the device, so it is out
   of scope. This includes location updates the app receives in the background during a trip
-  (iOS `location` mode, Android location foreground service): they are never sent anywhere for
-  alerts or guidance. The one exception is the speed-limit trace (2026-12-21): with the sign on
+  (iOS `location` mode, Android location foreground service): they are not sent
+  anywhere for alerts or for following the route. There are two exceptions, and both can happen
+  with the screen off. Leaving the planned route asks for a new one that starts at the current
+  position, like any route request. And the speed-limit trace (2026-12-21): with the sign on
   and no route to read the limit from, the last 3 to 6 positions (about 1 m precision), headings
   and the seconds between them go through the relay to Geoapify's Map Matching to look up the
-  road's limit. That is already covered by **Precise location** above (collected, not shared,
+  road's limit. Both are already covered by **Precise location** above (collected, not shared,
   optional, App functionality, not ephemeral since Geoapify may keep it up to 24 hours), so no
   answer changes. Business-name search (sent only when a search found no business) is the same
   search text and rounded location, covered by the two types above. Offline speed-limit packs
@@ -142,10 +144,6 @@ search and speed limits have no backup. The encryption answer also covers them: 
 both over HTTPS.
 
 Business search (2026-12-21) changes no answer. Business names are looked up in our own copy of
-Overture Maps Places, hosted with the relay, so no third party sees most of them. When that copy
-finds too little, after typing pauses or on Search, the relay sends the search text, the point
-rounded to about 1 km, the US filter and the language to TomTom (TomTom International B.V.,
-Netherlands), without the user's IP address or any identifier, over HTTPS. TomTom processes it on
-our behalf only to answer that search, so it stays **not shared**; its answers are not kept by the
-relay or the app. Its retention could not be read yet (`TODO(owner)`), so "processed ephemerally"
-stays **No**.
+Overture Maps Places, hosted with the relay, so no third party sees that
+lookup. When it finds no business, the app looks the text up as a place name through Geoapify or
+LocationIQ, as described above.

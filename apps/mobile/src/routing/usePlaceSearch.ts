@@ -36,10 +36,8 @@ export interface PlaceSearchOptions {
  * 3 characters (after trimming) sends nothing.
  *
  * When typing stays paused for `NAME_SEARCH_PAUSE_MS` after the suggestions came back and they
- * hold few businesses, the relay is asked again allowing its business-search fallback (or, with a
- * relay without business search, the text is looked up as a place name when there is no business
- * at all), and those matches are mixed in (`withBusinessFallback`). The search key does the same
- * straight away (in `searchPlaces`).
+ * hold no business, the text is looked up as a place name and those matches are mixed in
+ * (`withBusinessFallback`). The search key does the same straight away (in `searchPlaces`).
  */
 export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): PlaceSearchState {
   const query = text.trim();

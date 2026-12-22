@@ -58,8 +58,6 @@ bucket_name = "sightroute-places"
 #
 # Optional: where in the bucket the index is (default "v1/").
 # PLACES_PREFIX goes under [vars] above.
-#
-# The TomTom fallback key is a secret: `wrangler secret put TOMTOM_API_KEY`. No fallback without it.
 
 # --- Rate limiting ------------------------------------------------------------------------------
 # Workers Rate Limiting binding (GA syntax, Wrangler >= 4.36). Counters are in memory per
@@ -78,8 +76,7 @@ limit = 180
 period = 60
 
 # A tighter limit, per client and per kind, for requests that spend provider credits on every call:
-# routes (`route`), speed-limit lookups (`speedlimit`) and the TomTom business fallback
-# (`fallback`, counted only when TomTom would be asked). Each kind has its own 60 a minute, so a
+# routes (`route`) and speed-limit lookups (`speedlimit`). Each kind has its own 60 a minute, so a
 # burst of route plans never blocks speed limits. One Privacy route plan is up to about 7 route
 # calls, so 60 still lets one phone (or a few behind one carrier IP) plan several times a minute;
 # the app asks for a speed limit at most 3 times a minute. A missing binding answers 503.

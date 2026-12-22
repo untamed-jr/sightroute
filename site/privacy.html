@@ -48,7 +48,7 @@
     <main id="main" class="page">
       <article class="wrap prose">
         <h1>Privacy policy</h1>
-        <p class="meta">Effective December 21, 2026</p>
+        <p class="meta">Effective December 22, 2026</p>
 
         <p>
           This policy explains how the Sightroute mobile app and this website (together, the
@@ -75,10 +75,8 @@
               cache for up to an hour.
             </li>
             <li>
-              Business names are looked up in our own copy of Overture Maps, so no one else sees
-              them. Only when that finds too little, after you stop typing or press Search, does the
-              relay ask TomTom, with the search text and your area rounded to about 1&nbsp;km.
-              TomTom&rsquo;s answers are never stored.
+              Business names are looked up in our own copy of Overture Maps, and that lookup goes to
+              no one else.
             </li>
             <li>
               With the speed limit sign on and no route to follow (Drive mode, or off route), the
@@ -324,13 +322,9 @@
           kept with the relay on Cloudflare. That lookup sends your search to no one else.
         </p>
         <p>
-          Only when our copy finds fewer than three good matches, and only after you stop typing or
-          press Search, the relay may ask <strong>TomTom</strong> (Netherlands, with servers in the
-          US and elsewhere): the search text, your area rounded to about 1&nbsp;km, the US filter
-          and the language. TomTom sees no IP address of yours, no device details and no token.
-          Neither the relay nor the app keeps TomTom&rsquo;s answers, and they are never added to
-          our copy. A TomTom place is stored on your phone only if you save it (Home, Work or your
-          recent searches).
+          When our copy has no match, and only after you stop typing or press Search, the app looks
+          the text up as a place name through Geoapify, or LocationIQ when Geoapify is busy, as
+          described above.
         </p>
 
         <h3 id="on-device">Information that stays on your phone</h3>
@@ -411,13 +405,7 @@
             >). Its policy says it records usage statistics, timestamps and the calling IP address
             (our relay&rsquo;s, not yours), and states no retention period.
           </li>
-          <li>
-            <strong>TomTom</strong> (TomTom International B.V., Netherlands), business search only
-            when our own copy of Overture Maps finds too little (<a
-              href="https://www.tomtom.com/privacy/"
-              >privacy policy</a
-            >). We have not yet confirmed how long it keeps requests.
-          </li>
+
           <li>
             <strong>Cloudflare</strong>, which hosts our relay and our copy of the Overture Maps
             places data (<a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>).

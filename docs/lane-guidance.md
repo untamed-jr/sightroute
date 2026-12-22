@@ -99,7 +99,7 @@ not depend on where the data comes from.
    `docs/architecture.md`. Not recommended.
 4. **Use `lane_count` only.** This could say "4 lanes" but cannot say which lanes to use. It is not
    lane guidance. Not recommended.
-5. **Another hosted provider.** Mapbox Directions and TomTom Routing return lane guidance. Using
+5. **Another hosted provider.** Mapbox Directions returns lane guidance. Using
    either means a new provider adapter, new terms and new pricing. Stadia Maps and other hosted
    Valhalla services may support `turn_lanes`; check their docs and terms before considering one.
 

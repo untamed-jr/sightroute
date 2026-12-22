@@ -162,7 +162,7 @@ export function RoutePreviewMap({
           },
         ]}
       >
-        <Attribution routing />
+        <Attribution routing backupRouting />
       </View>
     </View>
   );
