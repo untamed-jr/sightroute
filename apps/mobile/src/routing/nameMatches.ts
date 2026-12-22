@@ -53,6 +53,81 @@ export function hasBusiness(places: readonly Place[]): boolean {
   return places.some(isBusiness);
 }
 
+/**
+ * Farther than this from the user, a place is "far away": beyond a metro area, and twice as far
+ * as the business index looks.
+ */
+export const FAR_METERS = 80_000;
+
+export function isFar(place: Place, near: LatLng): boolean {
+  return haversineMeters(place, near) > FAR_METERS;
+}
+
+/** Lower-cased words without accents: "Café-Bar" is `cafe`, `bar`. */
+function words(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Towns, counties and states: people look these up from anywhere. */
+const AREAS = new Set([
+  'populated_place',
+  'administrative',
+  'locality',
+  'localadmin',
+  'borough',
+  'county',
+  'region',
+  'country',
+]);
+
+function isArea(place: Place): boolean {
+  return place.source === undefined && AREAS.has(place.category?.split('.')[0] ?? '');
+}
+
+/**
+ * Moves far-away places that merely share the typed name below the nearby ones: "library" in San
+ * Francisco lists the libraries there before one called "Library" in another state. Nothing is
+ * removed, and everything else keeps its order. Only results whose name holds every typed word
+ * are compared, so these stay where the search put them:
+ * - "Austin TX" or a full street address: the place's own name doesn't hold the whole text, or
+ *   nothing nearby does;
+ * - "Golden Gate Bridge" from New York: nothing nearby is called that;
+ * - "Austin": a town or state gives way only to a nearby place with exactly that name, or when
+ *   the text is a kind of place found nearby (there is a town called Library, too).
+ *
+ * Returns `places` itself when nothing moves.
+ */
+export function nearbyFirst(query: string, places: Place[], near: LatLng | undefined): Place[] {
+  const typed = words(query);
+  if (!validPoint(near) || typed.length === 0) return places;
+  const named = places.map((p) => {
+    const name = words(p.name);
+    return typed.every((w) => name.some((n) => n.startsWith(w)));
+  });
+  const far = places.map((p) => isFar(p, near));
+  const matches = places.filter((_, i) => named[i] && !far[i]);
+  if (matches.length === 0) return places;
+  const beatsAreas = matches.some((p) => {
+    const kind = words(p.category?.replace(/[._]/g, ' ') ?? '');
+    return words(p.name).join(' ') === typed.join(' ') || typed.every((w) => kind.includes(w));
+  });
+  const last = places.indexOf(matches[matches.length - 1]!);
+  const moved = places.filter(
+    (p, i) => i < last && named[i] && far[i] && (beatsAreas || !isArea(p)),
+  );
+  if (moved.length === 0) return places;
+  return [
+    ...places.slice(0, last + 1).filter((p) => !moved.includes(p)),
+    ...moved,
+    ...places.slice(last + 1),
+  ];
+}
+
 function samePlace(a: Place, b: Place): boolean {
   if (a.id === b.id) return true;
   return (
@@ -61,10 +136,10 @@ function samePlace(a: Place, b: Place): boolean {
   );
 }
 
-/** Name matches first (the search found no business, so they are likelier what was meant). */
-export function mergeNameMatches(named: readonly Place[], found: readonly Place[]): Place[] {
+/** Both lists as one, the first list's places first, without repeats. */
+export function mergeNameMatches(first: readonly Place[], then: readonly Place[]): Place[] {
   const out: Place[] = [];
-  for (const place of [...named, ...found]) {
+  for (const place of [...first, ...then]) {
     if (!out.some((kept) => samePlace(kept, place))) out.push(place);
   }
   return out;
@@ -95,7 +170,8 @@ function validPoint(p: LatLng | undefined): p is LatLng {
 }
 
 /**
- * `found` with places named `text` near the user added, when `found` holds no business. Asks the
+ * `found` with places named `text` near the user added, when `found` holds no business nearby (one
+ * in another state doesn't answer a search for something close). Asks the
  * relay at most once per text and area. Without a location, or when the lookup fails, `found` is
  * returned as it is: the extra lookup never turns a search into an error. An abort is rethrown.
  */
@@ -104,7 +180,8 @@ export async function withNameMatches(
   found: Place[],
   { near, client, signal }: NameMatchOptions,
 ): Promise<Place[]> {
-  if (hasBusiness(found) || !validPoint(near) || !client.placesByName) return found;
+  if (!validPoint(near) || !client.placesByName) return found;
+  if (hasBusiness(found.filter((p) => !isFar(p, near)))) return found;
   const key = cacheKey(text, near);
   let named = cache.get(key);
   if (!named) {
@@ -118,5 +195,10 @@ export async function withNameMatches(
     cache.set(key, named);
     while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   }
-  return named.length > 0 ? mergeNameMatches(named, found) : found;
+  if (named.length === 0) return found;
+  // A distant place the search did find stays first unless a nearby one has the typed name too.
+  const merged = hasBusiness(found)
+    ? mergeNameMatches(found, named)
+    : mergeNameMatches(named, found);
+  return nearbyFirst(text, merged, near);
 }

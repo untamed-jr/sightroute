@@ -46,6 +46,10 @@ describe('text follows the system text size', () => {
     expect(Object.keys(matches(/maxFontSizeMultiplier/)).sort()).toEqual(
       [
         'alerts/AlertCard.tsx',
+        // The credits, on the trip map only: grown without a limit they would push the speed
+        // sign and the camera alert off a small phone. NavMap passes the cap from guidanceSizes.
+        'map/overlays.tsx',
+        'nav/NavMap.tsx',
         'nav/ManeuverBanner.tsx',
         'nav/SpeedLimitSign.tsx',
         'nav/TripBar.tsx',

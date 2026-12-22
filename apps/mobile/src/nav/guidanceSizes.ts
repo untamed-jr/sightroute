@@ -57,6 +57,12 @@ export interface GuidanceSizes {
     /** How many numbers to show (arrival, time left, distance left), most important first. */
     maxStats: number;
   };
+  credits: {
+    /** There is room for the openrouteservice credit too, without giving up anything else. */
+    backupRouting: boolean;
+    /** How far the phone's text size may grow them. */
+    maxScale: number;
+  };
   /** Trims made so the guidance leaves `MIN_MAP` of map, in the order they were made. */
   trims: GuidanceTrim[];
 }
@@ -85,6 +91,8 @@ export interface GuidanceRoom {
   topInset?: number;
   /** The trip bar covers the bottom of the map pane (false when it is in a side panel). */
   barCovers?: boolean;
+  /** Width the map credits can't use: their margins and the buttons beside them. */
+  creditsInset?: number;
 }
 
 /**
@@ -137,11 +145,21 @@ export function guidanceSizes(large: boolean, room: GuidanceRoom = ROOMY): Guida
   const trims: GuidanceTrim[] = [];
   let sizes = untrimmed;
   for (const trim of TRIMS) {
-    if (guidanceHeights(sizes, room).freeWithAlert >= MIN_MAP) break;
+    if (hasRoom(sizes, room)) break;
     trims.push(trim);
     sizes = sizesFor(large, room, trims);
   }
-  return sizes;
+  // Nothing left to give up: the credits stay at their own size, so an alert card misses them.
+  if (!hasRoom(sizes, room)) sizes = { ...sizes, credits: { backupRouting: false, maxScale: 1 } };
+  // The openrouteservice credit only where it takes nothing from the map or the guidance.
+  const withBackup = { ...sizes, credits: { ...sizes.credits, backupRouting: true } };
+  return !sizes.speed.hideWithAlert && hasRoom(withBackup, room) ? withBackup : sizes;
+}
+
+/** Enough map is left while an alert shows, and the alert card stays clear of the credits. */
+function hasRoom(sizes: GuidanceSizes, room: GuidanceRoom): boolean {
+  const { freeWithAlert, credits } = guidanceHeights(sizes, room);
+  return freeWithAlert >= (sizes.speed.hideWithAlert ? Math.max(MIN_MAP, credits) : MIN_MAP);
 }
 
 function sizesFor(large: boolean, room: GuidanceRoom, trims: GuidanceTrim[]): GuidanceSizes {
@@ -200,6 +218,7 @@ function sizesFor(large: boolean, room: GuidanceRoom, trims: GuidanceTrim[]): Gu
       stacked: large || s >= STACK_FONT_SCALE || room.barWidth < ROW_MIN_WIDTH,
       maxStats: trims.includes('distanceLeft') ? 2 : 3,
     },
+    credits: { backupRouting: false, maxScale: CREDITS_MAX_SCALE },
     trims: [...trims],
   };
 }
@@ -208,7 +227,19 @@ function sizesFor(large: boolean, room: GuidanceRoom, trims: GuidanceTrim[]): Gu
 const PAD = 16;
 const GAP = 8;
 const END_BUTTON = 52;
-const CREDITS_CLEARANCE = 40;
+/** Left margin 8, right margin 16, the 56 pt buttons and 8 between them and the credits. */
+const CREDITS_INSET = 88;
+/** The trip map's credits grow with the phone's text size only this far, like the speed sign. */
+const CREDITS_MAX_SCALE = SIGN_SCALE;
+/** Text size, line height, padding and gap of the credits (`map/overlays.tsx`). */
+const CREDIT = { size: 11, lineHeight: 14, padX: 6, padY: 2, gap: 6 };
+/**
+ * Lengths, in characters, of the map, Geoapify and openrouteservice credits. They are the same in
+ * both languages; a test checks them against the strings.
+ */
+export const CREDIT_CHARS = { map: 59, geoapify: 19, openrouteservice: 54 };
+/** Average advance of the credits' text as a share of its size: measured 0.51, rounded up. */
+const CREDIT_CHAR_WIDTH = 0.52;
 /** Widest typical values in the trip bar, in characters: "12:45 PM", "1 h 20 min", "12.5 mi". */
 const STAT_CHARS = [8, 10, 7];
 /** Inter's average advance at these weights, as a share of the font size. */
@@ -219,13 +250,52 @@ export interface GuidanceHeights {
   banner: number;
   /** The camera alert card, at its tallest. */
   alert: number;
-  /** The speed sign and the space kept under it for the map credits. */
+  /** The map credits, with the space under them. */
+  credits: number;
+  /** The speed sign, with the space between it and the credits. */
   sign: number;
   /** The trip bar, when it covers the bottom of the map pane (the overlay arrangement). */
   bar: number;
-  /** Map left uncovered while an alert shows, and with none. */
+  /**
+   * Map left uncovered while an alert shows, and with none. With the sign hidden, the strip the
+   * credits lie in counts as map: they are see-through labels at its edge.
+   */
   freeWithAlert: number;
   freeWithoutAlert: number;
+}
+
+/** The map credits' height: each is a box that wraps its text, and the boxes wrap in rows. */
+export function creditsHeight(
+  { backupRouting, maxScale }: GuidanceSizes['credits'],
+  room: GuidanceRoom,
+): number {
+  const scale = Math.min(room.fontScale, maxScale);
+  const available = Math.max(1, room.mapWidth - (room.creditsInset ?? CREDITS_INSET));
+  const { map, geoapify, openrouteservice } = CREDIT_CHARS;
+  const boxes = [map, geoapify, ...(backupRouting ? [openrouteservice] : [])].map((chars) => {
+    const text = chars * CREDIT_CHAR_WIDTH * CREDIT.size * scale;
+    const inner = Math.max(1, available - CREDIT.padX * 2);
+    // Words don't fill a wrapped line exactly.
+    const lines = text <= inner ? 1 : Math.ceil(text / (inner * 0.9));
+    return {
+      width: Math.min(text + CREDIT.padX * 2, available),
+      height: lines * CREDIT.lineHeight * scale + CREDIT.padY * 2,
+    };
+  });
+  let total = 0;
+  let rowWidth = 0;
+  let rowHeight = 0;
+  for (const box of boxes) {
+    if (rowWidth > 0 && rowWidth + CREDIT.gap + box.width > available) {
+      total += rowHeight + CREDIT.gap;
+      rowWidth = box.width;
+      rowHeight = box.height;
+    } else {
+      rowWidth += (rowWidth > 0 ? CREDIT.gap : 0) + box.width;
+      rowHeight = Math.max(rowHeight, box.height);
+    }
+  }
+  return total + rowHeight;
 }
 
 /**
@@ -243,7 +313,8 @@ export function guidanceHeights(sizes: GuidanceSizes, room: GuidanceRoom): Guida
   const alert = Math.max(a.minHeight, PAD * 2 + lh(a.distance) + lh(a.name) * a.nameLines);
   const sp = sizes.speed;
   const signBox = 4 + 2 + 5 + lh(sp.signWord) * 2 + lh(sp.signNumber);
-  const sign = Math.max(signBox, sp.boxMin, lh(sp.number) + lh(sp.unit)) + GAP + CREDITS_CLEARANCE;
+  const sign = Math.max(signBox, sp.boxMin, lh(sp.number) + lh(sp.unit)) + GAP;
+  const credits = creditsHeight(sizes.credits, room) + GAP;
 
   let bar = 0;
   if (barCovers) {
@@ -266,10 +337,10 @@ export function guidanceHeights(sizes: GuidanceSizes, room: GuidanceRoom): Guida
       : PAD * 2 + Math.max(statHeight, END_BUTTON);
   }
   const top = topInset + GAP + banner + GAP;
-  const freeWithoutAlert = room.mapHeight - top - bar - sign;
+  const freeWithoutAlert = room.mapHeight - top - bar - sign - credits;
   const freeWithAlert =
-    room.mapHeight - top - alert - GAP - bar - (sizes.speed.hideWithAlert ? 0 : sign);
-  return { banner, alert, sign, bar, freeWithAlert, freeWithoutAlert };
+    room.mapHeight - top - alert - GAP - bar - (sizes.speed.hideWithAlert ? 0 : sign + credits);
+  return { banner, alert, credits, sign, bar, freeWithAlert, freeWithoutAlert };
 }
 
 /** The normal sizes, for components shown outside a trip screen. */

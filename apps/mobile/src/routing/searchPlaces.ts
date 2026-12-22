@@ -3,6 +3,7 @@ import { roundForPrivacy, type LatLng, type Place } from '@sightroute/core';
 import { getRelayClient, type RelayClient } from '../api/relay';
 import { getLanguage } from '../i18n/language';
 import { findBusinesses, mergeBusinessResults, withBusinessFallback } from './businessSearch';
+import { nearbyFirst } from './nameMatches';
 
 /** Shorter text isn't sent at all. */
 export const MIN_QUERY_LENGTH = 3;
@@ -35,7 +36,8 @@ export type SearchClient = Pick<RelayClient, 'autocomplete' | 'search'> &
  *
  * Near a known point, businesses by name (`businessSearch.ts`) are asked for beside the address
  * results and mixed in. A full search that finds no business also looks the text up as a place
- * name (`withBusinessFallback`); suggestions while typing never do.
+ * name (`withBusinessFallback`); suggestions while typing never do. Places in another part of the
+ * country that only share the typed name are listed after the nearby ones (`nearbyFirst`).
  */
 export function searchPlaces(text: string, options: SearchPlacesOptions = {}): Promise<Place[]> {
   const query = text.trim();
@@ -52,7 +54,9 @@ export function searchPlaces(text: string, options: SearchPlacesOptions = {}): P
     remembered(client, full ? 'search' : 'autocomplete', query, near, signal),
     findBusinesses(query, near, { client, signal }),
   ]).then(([found, businesses]) => {
-    const merged = businesses ? mergeBusinessResults(query, businesses, found) : found;
+    const merged = businesses
+      ? mergeBusinessResults(query, businesses, found, near)
+      : nearbyFirst(query, found, near);
     if (!full) return merged;
     return withBusinessFallback(query, merged, { near, client, signal });
   });

@@ -12,7 +12,7 @@ import {
   type LngLatBounds,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 
 import { CameraLayer } from '../map/CameraLayer';
@@ -58,6 +58,15 @@ export interface NavMapProps {
    * area on the left and of floating buttons on the right. Default 8 on both sides.
    */
   attributionInsets?: { left: number; right: number };
+  /** Also credit openrouteservice, which plans a reroute when Geoapify is busy. */
+  creditBackupRouting?: boolean;
+  /** How far the phone's text size may grow the credits; without it, no limit. */
+  creditsMaxScale?: number;
+  /**
+   * Drawn just above the credits, at the left (the speed limit sign). It shares a column with
+   * them, so it moves up however many lines they take and never covers them. Not touchable.
+   */
+  aboveCredits?: ReactNode;
   /** Camera types to show; defaults to the types of `cameras`. */
   visibleTypes?: readonly CameraType[];
   /** The trip's stops still ahead, in order, drawn numbered from `firstStopNumber`. */
@@ -106,6 +115,9 @@ export const NavMap = memo(function NavMap({
   onUserPan,
   padding,
   attributionInsets = DEFAULT_ATTRIBUTION_INSETS,
+  creditBackupRouting = false,
+  creditsMaxScale,
+  aboveCredits,
   visibleTypes,
   stops,
   firstStopNumber,
@@ -181,7 +193,7 @@ export const NavMap = memo(function NavMap({
         <PuckLayer id="trip-puck" position={position} heading={heading} puckStyle={puckStyle} />
       </Map>
 
-      {/* Map data and tiles credit, above the trip bar. */}
+      {/* Map data and tiles credit, above the trip bar, with the speed limit sign on top. */}
       <View
         pointerEvents="box-none"
         style={[
@@ -192,8 +204,18 @@ export const NavMap = memo(function NavMap({
             bottom: (padding?.bottom ?? 0) + 8,
           },
         ]}
+        testID="credits-column"
       >
-        <Attribution routing />
+        {aboveCredits ? (
+          <View pointerEvents="none" style={styles.aboveCredits} testID="above-credits">
+            {aboveCredits}
+          </View>
+        ) : null}
+        <Attribution
+          routing
+          backupRouting={creditBackupRouting}
+          maxFontSizeMultiplier={creditsMaxScale}
+        />
       </View>
     </View>
   );
@@ -201,5 +223,6 @@ export const NavMap = memo(function NavMap({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  attribution: { position: 'absolute' },
+  attribution: { position: 'absolute', gap: 8 },
+  aboveCredits: { alignSelf: 'flex-start' },
 });

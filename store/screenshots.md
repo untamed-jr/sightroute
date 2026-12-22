@@ -44,7 +44,7 @@ in `tools/store-screenshots/src/shots.ts`; each scene is set up by the app's scr
 | #   | Scene      | Screen                                                                  | Caption                                           | Look     |
 | --- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------- | -------- |
 | 1   | `map`      | Home map of a downtown with the camera layer and the nearby-count badge | **Know where mapped cameras are**                 | Daylight |
-| 2   | `camera`   | Camera detail sheet: type, direction, source OpenStreetMap              | **Every camera, from open map data**              | Daylight |
+| 2   | `camera`   | Camera detail sheet: type, direction, source OpenStreetMap              | **Camera details from open map data**             | Daylight |
 | 3   | `search`   | Place and business search with results near you                         | **Find any place or business**                    | Daylight |
 | 4   | `route`    | Route preview, Privacy route on, route comparison and route cards       | **Privacy routes with fewer plate readers**       | Daylight |
 | 5   | `navigate` | Turn-by-turn: maneuver banner and trip bar                              | **Clear turn-by-turn guidance**                   | Night    |
@@ -86,8 +86,9 @@ What it does:
    signal, grants location ("Always") and puts the phone at the `home_point` input.
 3. For each scene, launches the app fresh with `sightroute://screenshot/<scene>` as a launch argument and takes the
    screenshot with `xcrun simctl io <device> screenshot`. The Drive shot starts a simulated drive
-   along `drive_path` (default: southwest on Market Street toward a plate reader at Van Ness) and
-   keeps three frames: `06-drive.png` and the spares `drive-a.png` and `drive-c.png`.
+   along `drive_path` (default: south on Van Ness Avenue toward a plate reader near Market Street) and
+   keeps five frames, 45 to 90 seconds in: `06-drive.png` and the spares `drive-a.png` to
+   `drive-d.png`. The speed limit sign needs the simulated car on a road with a known limit.
 4. Frames each shot with `tools/store-screenshots` at **1320 × 2868** (6.9") and **1206 × 2622**
    (6.3"): caption at the top in Inter ExtraBold and the app's Night drive colors, the screenshot
    scaled below with rounded corners. PNG, RGB, no alpha.
@@ -102,7 +103,7 @@ Where the files land (the run's artifacts, kept 30 days):
 Inputs: `language` (`en`, or `es` for the Spanish app and captions), `home_point`, `destination`
 and `destination_name` (a public place), `search_query` and `drive_path`. Look at every shot
 before uploading: if the Privacy route doesn't avoid much, pick another destination; if the
-Drive frames miss the alert, pick a spare or change `drive_path`.
+Drive frame misses the alert or the speed limit sign, pick a spare or change `drive_path`.
 
 ### Screenshot mode
 

@@ -126,11 +126,13 @@ function CreditLink({
   label,
   hint,
   testID,
+  maxFontSizeMultiplier,
 }: {
   url: string;
   label: string;
   hint: string;
   testID: string;
+  maxFontSizeMultiplier?: number;
 }) {
   const { colors, typography } = useTheme();
   return (
@@ -143,7 +145,10 @@ function CreditLink({
       testID={testID}
       style={[styles.attribution, { backgroundColor: colors.surface }]}
     >
-      <Text style={[typography.caption, styles.attributionText, { color: colors.textSecondary }]}>
+      <Text
+        style={[typography.caption, styles.attributionText, { color: colors.textSecondary }]}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+      >
         {label}
       </Text>
     </Pressable>
@@ -151,13 +156,14 @@ function CreditLink({
 }
 
 /** "Powered by Geoapify", linked, for screens that show its routes or search results. */
-export function PoweredByGeoapify() {
+export function PoweredByGeoapify({ maxFontSizeMultiplier }: { maxFontSizeMultiplier?: number }) {
   return (
     <CreditLink
       url={GEOAPIFY_URL}
       label={mapStrings.poweredBy}
       hint={mapStrings.poweredByHint}
       testID="routing-attribution"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
     />
   );
 }
@@ -213,14 +219,18 @@ export function SearchCredits({
  * Required OSM attribution, readable on both map themes. With `routing`, also the Geoapify
  * credit, for maps that show its routes or search results. With `backupRouting`, also the
  * openrouteservice credit, since it plans routes when Geoapify is busy and the app can't tell
- * which did: for the route preview only, as the trip map keeps room for two lines of credits.
+ * which did: always on the route preview, and on the trip map where there is room for it
+ * (`credits.backupRouting` in `nav/guidanceSizes.ts`). `maxFontSizeMultiplier` limits how far the
+ * phone's text size grows the credits, on the trip map only.
  */
 export function Attribution({
   routing = false,
   backupRouting = false,
+  maxFontSizeMultiplier,
 }: {
   routing?: boolean;
   backupRouting?: boolean;
+  maxFontSizeMultiplier?: number;
 }) {
   const osm = (
     <CreditLink
@@ -228,19 +238,21 @@ export function Attribution({
       label={mapStrings.attribution}
       hint={mapStrings.attributionHint}
       testID="map-attribution"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
     />
   );
   if (!routing) return osm;
   return (
     <View pointerEvents="box-none" style={styles.credits}>
       {osm}
-      <PoweredByGeoapify />
+      <PoweredByGeoapify maxFontSizeMultiplier={maxFontSizeMultiplier} />
       {backupRouting ? (
         <CreditLink
           url={OPENROUTESERVICE_URL}
           label={mapStrings.openrouteservice}
           hint={mapStrings.openrouteserviceHint}
           testID="openrouteservice-attribution"
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
         />
       ) : null}
     </View>
