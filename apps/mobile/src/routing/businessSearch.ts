@@ -127,8 +127,10 @@ export async function findBusinesses(
 }
 
 /**
- * The follow-up once typing pauses, or for a full search: when the results hold no business at
- * all, the text is looked up as a place name (`withNameMatches`: Geoapify, or LocationIQ when
+ * The follow-up once typing pauses, or for a full search. When the results hold no business at
+ * all, businesses are asked for again: the phone's position may have arrived after the first
+ * request (which then couldn't ask), or that request failed. An answer already given comes from
+ * the session cache. If there is still none, the text is looked up as a place name (`withNameMatches`: Geoapify, or LocationIQ when
  * Geoapify is busy).
  */
 export async function withBusinessFallback(
@@ -139,5 +141,12 @@ export async function withBusinessFallback(
   const searched = client.businesses && !unsupported.has(client) && validPoint(near);
   // A street address that already found something doesn't need a business fallback.
   if (searched && looksLikeAddress(query) && found.length > 0) return found;
-  return withNameMatches(query, found, { near, client, signal });
+  let results = found;
+  if (searched && !found.some((p) => p.source !== undefined)) {
+    const businesses = await findBusinesses(query, near, { client, signal });
+    if (businesses && businesses.length > 0) {
+      results = mergeBusinessResults(query, businesses, found, near);
+    }
+  }
+  return withNameMatches(query, results, { near, client, signal });
 }

@@ -215,6 +215,49 @@ describe('usePlaceSearch with business search', () => {
     });
   }
 
+  it('finds businesses when the position arrives after the first answer', async () => {
+    const { client, businesses, placesByName } = fakeClient([STREET]);
+    const { result, rerender } = await renderHook(
+      ({ near }: { near: LatLng | undefined }) => usePlaceSearch('wawa', { client, near }),
+      { initialProps: { near: undefined as LatLng | undefined } },
+    );
+    await advance(SEARCH_DEBOUNCE_MS);
+    expect(result.current.results).toEqual([STREET]);
+    expect(businesses).not.toHaveBeenCalled();
+    await rerender({ near: NEAR });
+    await advance(NAME_SEARCH_PAUSE_MS);
+    expect(businesses).toHaveBeenCalledTimes(1);
+    expect(result.current.results).toEqual([WAWA, STREET]);
+    expect(placesByName).not.toHaveBeenCalled();
+  });
+
+  it('finds businesses when the position arrives long after typing stopped', async () => {
+    const { client, businesses, placesByName } = fakeClient([STREET]);
+    const { result, rerender } = await renderHook(
+      ({ near }: { near: LatLng | undefined }) => usePlaceSearch('wawa', { client, near }),
+      { initialProps: { near: undefined as LatLng | undefined } },
+    );
+    await advance(SEARCH_DEBOUNCE_MS + NAME_SEARCH_PAUSE_MS);
+    expect(result.current.results).toEqual([STREET]);
+    expect(businesses).not.toHaveBeenCalled();
+    await rerender({ near: NEAR });
+    await advance(0);
+    expect(businesses).toHaveBeenCalledTimes(1);
+    expect(result.current.results).toEqual([WAWA, STREET]);
+    expect(placesByName).not.toHaveBeenCalled();
+  });
+
+  it('asks again once when the first business search failed', async () => {
+    const { client, businesses } = fakeClient([STREET]);
+    businesses.mockRejectedValueOnce(new RelayUnavailableError(undefined, 502));
+    const { result } = await renderHook(() => usePlaceSearch('wawa', { client, near: NEAR }));
+    await advance(SEARCH_DEBOUNCE_MS);
+    expect(result.current.results).toEqual([STREET]);
+    await advance(NAME_SEARCH_PAUSE_MS);
+    expect(businesses).toHaveBeenCalledTimes(2);
+    expect(result.current.results).toEqual([WAWA, STREET]);
+  });
+
   it('looks up a place name only once typing pauses, never per keystroke', async () => {
     const { client, businesses, placesByName } = fakeClient([STREET], []);
     const { result, rerender } = await renderHook(

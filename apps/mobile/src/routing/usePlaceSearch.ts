@@ -37,7 +37,8 @@ export interface PlaceSearchOptions {
  *
  * When typing stays paused for `NAME_SEARCH_PAUSE_MS` after the suggestions came back and they
  * hold no business, the text is looked up as a place name and those matches are mixed in
- * (`withBusinessFallback`). The search key does the same straight away (in `searchPlaces`).
+ * (`withBusinessFallback`). If the phone's position arrives only after that, nearby businesses are
+ * looked up then. The search key does the same straight away (in `searchPlaces`).
  */
 export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): PlaceSearchState {
   const query = text.trim();
@@ -51,8 +52,11 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
   // must not trigger a request of its own.
   const opts = useRef(options);
   opts.current = options;
+  /** The follow-up of the current results, kept when it had to run without a position. */
+  const waitingForNear = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    waitingForNear.current = null;
     if (query.length < MIN_QUERY_LENGTH) {
       setResults([]);
       setStatus('idle');
@@ -73,7 +77,7 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
           setResults(places);
           setStatus('ready');
           if (full) return;
-          nameTimer = setTimeout(() => {
+          const followUp = () => {
             let lookup: SearchClient;
             try {
               lookup = client ?? getRelayClient();
@@ -81,13 +85,16 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
               return;
             }
             const near = opts.current.near;
+            // No position yet: nearby places can only be asked for once it is known.
+            if (!near) waitingForNear.current = followUp;
             withBusinessFallback(query, places, { near, client: lookup, signal }).then(
               (merged) => {
                 if (!signal.aborted && merged !== places) setResults(merged);
               },
               () => undefined,
             );
-          }, NAME_SEARCH_PAUSE_MS);
+          };
+          nameTimer = setTimeout(followUp, NAME_SEARCH_PAUSE_MS);
         },
         () => {
           if (signal.aborted) return;
@@ -102,6 +109,14 @@ export function usePlaceSearch(text: string, options: PlaceSearchOptions = {}): 
       controller.abort();
     };
   }, [query, attempt]);
+
+  const located = options.near !== undefined;
+  useEffect(() => {
+    if (!located) return;
+    const followUp = waitingForNear.current;
+    waitingForNear.current = null;
+    followUp?.();
+  }, [located]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const submit = useCallback(() => {
