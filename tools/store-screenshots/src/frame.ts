@@ -75,23 +75,27 @@ export function layoutFrame(
   shotWidth: number,
   shotHeight: number,
 ): FrameLayout {
-  const side = Math.round(width * 0.07);
+  // Sizes follow the short side. A landscape canvas has room for one line of caption, not two.
+  const base = Math.min(width, height);
+  const maxLines = width > height ? 1 : 2;
+  const side = Math.round(base * 0.07);
   const textWidth = width - 2 * side;
-  let fontSize = Math.round(width * 0.066);
+  let fontSize = Math.round(base * 0.066);
   let lines = wrapCaption(caption, Math.floor(textWidth / (fontSize * AVERAGE_ADVANCE)));
-  // At most two lines, so every caption sits the same way: shrink the type until it fits.
-  while (lines.length > 2 && fontSize > width * 0.04) {
+  // So every caption sits the same way: shrink the type until it fits.
+  while (lines.length > maxLines && fontSize > base * 0.04) {
     fontSize = Math.round(fontSize * 0.92);
     lines = wrapCaption(caption, Math.floor(textWidth / (fontSize * AVERAGE_ADVANCE)));
   }
   const lineHeight = Math.round(fontSize * 1.18);
-  const top = Math.round(width * 0.08);
+  const top = Math.round(base * (maxLines === 1 ? 0.05 : 0.08));
   const barY = top;
-  const captionY = barY + Math.round(width * 0.045) + fontSize;
-  // The caption block is always two lines tall, so the screenshots line up across the set.
-  const captionBottom = captionY + lineHeight * (Math.max(lines.length, 2) - 1) + fontSize * 0.3;
-  const shotTop = Math.round(captionBottom + width * 0.06);
-  const bottom = Math.round(width * 0.06);
+  const captionY = barY + Math.round(base * 0.045) + fontSize;
+  // The caption block is always as tall as it can get, so the screenshots line up across the set.
+  const captionBottom =
+    captionY + lineHeight * (Math.max(lines.length, maxLines) - 1) + fontSize * 0.3;
+  const shotTop = Math.round(captionBottom + base * 0.06);
+  const bottom = Math.round(base * 0.06);
   const scale = Math.min((width - 2 * side) / shotWidth, (height - shotTop - bottom) / shotHeight);
   const w = Math.round(shotWidth * scale);
   const h = Math.round(shotHeight * scale);
@@ -106,8 +110,8 @@ export function layoutFrame(
       y: shotTop,
       width: w,
       height: h,
-      // About the corner of an iPhone screen at this size.
-      radius: Math.round(w * 0.1),
+      // About the corner of an iPhone screen at this size; iPhone Duo's wide one is squarer.
+      radius: Math.round(Math.min(w, h) * (Math.max(w, h) < Math.min(w, h) * 1.6 ? 0.05 : 0.1)),
     },
   };
 }
@@ -133,9 +137,10 @@ export function frameSvg(options: FrameOptions, layout: FrameLayout, theme: Them
   const { width, height } = options;
   const { shot } = layout;
   const image = Buffer.from(options.screenshot).toString('base64');
-  const barWidth = Math.round(width * 0.09);
-  const barHeight = Math.max(4, Math.round(width * 0.008));
-  const stroke = Math.max(2, Math.round(width * 0.003));
+  const base = Math.min(width, height);
+  const barWidth = Math.round(base * 0.09);
+  const barHeight = Math.max(4, Math.round(base * 0.008));
+  const stroke = Math.max(2, Math.round(base * 0.003));
   const text = layout.lines
     .map(
       (line, i) =>

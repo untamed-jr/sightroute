@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 /**
  * Picks the simulator device types and runtime for the screenshot sets, from
  * `xcrun simctl list devicetypes runtimes -j`. The store sets are named after the iPhone 18 Pro
- * Max (6.9") and iPhone 18 Pro (6.3"); an Xcode without them falls back to the newest Pro Max
+ * Max (6.9"), iPhone 18 Pro (6.3") and iPhone Duo; an Xcode without them falls back to the newest Pro Max
  * or Pro it has, which has the same screen size class.
  */
 export interface DeviceType {
@@ -22,15 +22,18 @@ export interface Runtime {
   supportedDeviceTypes?: { identifier: string }[];
 }
 
-export type SetName = '6.9' | '6.3';
+const SET_NAMES = ['6.9', '6.3', 'duo-inner'] as const;
+export type SetName = (typeof SET_NAMES)[number];
 
 const PREFERRED: Record<SetName, string> = {
   '6.9': 'iPhone 18 Pro Max',
   '6.3': 'iPhone 18 Pro',
+  'duo-inner': 'iPhone Duo',
 };
 const PATTERN: Record<SetName, RegExp> = {
   '6.9': /^iPhone (\d+) Pro Max$/,
   '6.3': /^iPhone (\d+) Pro$/,
+  'duo-inner': /^iPhone Duo (\d+)$/,
 };
 
 export function pickDeviceType(types: readonly DeviceType[], set: SetName): DeviceType | undefined {
@@ -69,11 +72,12 @@ export function pickRuntime(runtimes: readonly Runtime[], type: DeviceType): Run
     .sort((a, b) => compareVersions(b.version, a.version))[0];
 }
 
-/** CLI: `tsx src/simulators.ts <simctl list json> <6.9|6.3>` prints `<device type id> <runtime id> <name>`. */
+/** CLI: `tsx src/simulators.ts <simctl list json> <6.9|6.3|duo-inner>` prints `<device type id> <runtime id> <name>`. */
 function main(): void {
-  const [file, set] = process.argv.slice(2);
-  if (!file || (set !== '6.9' && set !== '6.3')) {
-    console.error('Usage: tsx src/simulators.ts <simctl-list.json> <6.9|6.3>');
+  const [file, name] = process.argv.slice(2);
+  const set = SET_NAMES.find((s) => s === name);
+  if (!file || !set) {
+    console.error('Usage: tsx src/simulators.ts <simctl-list.json> <6.9|6.3|duo-inner>');
     process.exitCode = 2;
     return;
   }
@@ -84,7 +88,7 @@ function main(): void {
   const type = pickDeviceType(list.devicetypes ?? [], set);
   const runtime = type ? pickRuntime(list.runtimes ?? [], type) : undefined;
   if (!type || !runtime) {
-    console.error(`No simulator for the ${set}" set.`);
+    console.error(`No simulator for the ${set} set.`);
     process.exitCode = 1;
     return;
   }

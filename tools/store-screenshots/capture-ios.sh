@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Captures the raw App Store screenshots on one iOS Simulator (macOS only).
 #
-#   capture-ios.sh <set: 6.9|6.3> <path to Sightroute.app> <out dir>
+#   capture-ios.sh <set: 6.9|6.3|duo-inner> <path to Sightroute.app> <out dir>
 #
 # The app must be a screenshot-mode build (EXPO_PUBLIC_SCREENSHOT_MODE=1, see
 # store/screenshots.md). Each shot launches the app afresh with the scene's
@@ -18,7 +18,7 @@
 #   ONLY              space-separated scenes to retake, such as "search" (default: all of them)
 set -euo pipefail
 
-set_name=${1:?set name (6.9 or 6.3)}
+set_name=${1:?set name (6.9, 6.3 or duo-inner)}
 app=${2:?path to the .app}
 out=${3:?output dir}
 
@@ -66,6 +66,14 @@ xcrun simctl install "$udid" "$app"
 # Before the first launch, so no permission prompt covers a shot.
 xcrun simctl privacy "$udid" grant location-always "$bundle_id"
 xcrun simctl location "$udid" set "$HOME_POINT"
+
+# iPhone Duo starts unfolded, and `simctl io screenshot` takes its inner display. simctl has no
+# command to fold it: log what this Xcode offers, for the outer display.
+if [ "$set_name" = duo-inner ]; then
+  xcrun simctl io "$udid" enumerate || true
+  xcrun simctl io "$udid" screenshot --help 2>&1 || true
+  xcrun simctl ui 2>&1 | head -n 60 || true
+fi
 
 # ---- Shots ------------------------------------------------------------------------------------
 # open_scene <scene> [extra query]: a fresh launch straight into the scene.

@@ -20,6 +20,7 @@ describe('pickDeviceType', () => {
   it('takes the iPhone 18 Pro Max and Pro', () => {
     expect(pickDeviceType(types, '6.9')?.name).toBe('iPhone 18 Pro Max');
     expect(pickDeviceType(types, '6.3')?.name).toBe('iPhone 18 Pro');
+    expect(pickDeviceType(types, 'duo-inner')?.name).toBe('iPhone Duo');
   });
 
   it('falls back to the newest Pro Max or Pro', () => {

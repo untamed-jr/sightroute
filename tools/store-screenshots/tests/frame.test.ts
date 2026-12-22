@@ -123,6 +123,18 @@ describe('frameScreenshot', () => {
     }
   });
 
+  it('frames a landscape iPhone Duo shot with the caption on one line', () => {
+    for (const shot of SHOTS) {
+      for (const caption of Object.values(shot.caption)) {
+        const layout = layoutFrame(caption, 2853, 2007, 2853, 2007);
+        expect(layout.lines).toHaveLength(1);
+        expect(layout.shot.y).toBeGreaterThan(layout.captionY);
+        expect(layout.shot.y + layout.shot.height).toBeLessThan(2007);
+        expect(layout.shot.width).toBeGreaterThan(2853 * 0.65);
+      }
+    }
+  });
+
   it('rejects a file that is not a PNG', () => {
     expect(() =>
       frameScreenshot({ screenshot: Buffer.from('nope'), caption: 'x', width: 10, height: 10 }),
@@ -178,7 +190,7 @@ describe('frameAll', () => {
   it('frames what is there and lists what is missing', async () => {
     const run = await frameAll(join(dir, 'raw'), join(dir, 'framed'), 'es');
     expect(run.written).toEqual([join(dir, 'framed', '6.3', 'es', '01-map.png')]);
-    expect(run.missing).toHaveLength(SHOTS.length * 2 - 1);
+    expect(run.missing).toHaveLength(SHOTS.length * 3 - 1);
     const png = await readFile(run.written[0]!);
     expect(readPngInfo(png)).toMatchObject({ width: 1206, height: 2622, colorType: 2 });
   });

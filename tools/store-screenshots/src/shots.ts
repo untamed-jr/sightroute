@@ -65,6 +65,8 @@ export const DISPLAY_SIZES = {
   '6.9': { width: 1320, height: 2868 },
   /** Dynamic Island, medium display ("6.3-inch"): iPhone 18 Pro. Required by Apple. */
   '6.3': { width: 1206, height: 2622 },
+  /** iPhone Duo, inner display. A landscape screenshot is framed 2853 × 2007 instead. */
+  'duo-inner': { width: 2007, height: 2853 },
 } as const;
 export type DisplaySize = keyof typeof DISPLAY_SIZES;
 

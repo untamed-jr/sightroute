@@ -18,7 +18,7 @@ import {
 export const USAGE = `Usage:
   npm run frame -w tools/store-screenshots -- --in <raw dir> --out <framed dir> [--lang en|es]
 
-<raw dir> holds one folder per display size (6.9, 6.3) of raw simulator screenshots named
+<raw dir> holds one folder per display size (6.9, 6.3, duo-inner) of raw simulator screenshots named
 01-map.png, 02-camera.png, ... (see src/shots.ts). Framed shots are written to
 <framed dir>/<size>/<lang>/ with the same names. Missing raw shots are reported and skipped.`;
 
@@ -35,7 +35,7 @@ export async function frameAll(
   const written: string[] = [];
   const missing: string[] = [];
   for (const size of Object.keys(DISPLAY_SIZES) as DisplaySize[]) {
-    const { width, height } = DISPLAY_SIZES[size];
+    const portrait = DISPLAY_SIZES[size];
     const target = join(outDir, size, language);
     for (const [i, shot] of SHOTS.entries()) {
       const name = shotFileName(i, shot.scene);
@@ -45,6 +45,11 @@ export async function frameAll(
         continue;
       }
       const screenshot = await readFile(source);
+      const raw = readPngInfo(screenshot);
+      const [width, height] =
+        raw.width > raw.height
+          ? [portrait.height, portrait.width]
+          : [portrait.width, portrait.height];
       const png = frameScreenshot({ screenshot, caption: shot.caption[language], width, height });
       await mkdir(target, { recursive: true });
       const file = join(target, name);
