@@ -115,11 +115,17 @@ const SAME_ON_PURPOSE = new Set([
   'S',
   // Kinds of business with the same name in Spanish (businessCategories).
   'Bar',
+  'Boutique',
   'Café',
+  'Casino',
+  'Ferry',
   'Hospital',
   'Hotel',
   'Motel',
+  'Poke',
   'Pub',
+  'Ramen',
+  'Spa',
   'Sushi',
 ]);
 

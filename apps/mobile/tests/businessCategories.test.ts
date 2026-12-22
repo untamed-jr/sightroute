@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import { businessCategoriesEs } from '../src/i18n/es/businessCategories';
@@ -91,6 +94,45 @@ describe('business category names', () => {
   it('keys every name by the form it is looked up in', () => {
     for (const key of Object.keys(businessCategoriesEn)) {
       expect(businessCategoryKey(key)).toBe(key);
+    }
+  });
+
+  it('names kinds that used to show in English', () => {
+    const examples = {
+      bookstore: ['Bookstore', 'Librería'],
+      cocktail_bar: ['Cocktail bar', 'Coctelería'],
+      travel_service: ['Travel service', 'Servicios de viaje'],
+      specialty_school: ['Specialty school', 'Escuela especializada'],
+    } as const;
+    for (const [id, [english, spanish]] of Object.entries(examples)) {
+      setLanguagePreference('en');
+      expect(businessCategoryName(id)).toBe(english);
+      setLanguagePreference('es');
+      expect(businessCategoryName(id)).toBe(spanish);
+    }
+  });
+
+  it('keeps every name short enough for one line of a search result', () => {
+    // Older names that are a little longer than the rest.
+    const longer = new Set([
+      'ev_charging_station',
+      'electric_vehicle_station',
+      'home_improvement_store',
+    ]);
+    const tooLong = [businessCategoriesEn, businessCategoriesEs].flatMap((names) =>
+      Object.entries(names).filter(([key, name]) => name.length > 28 && !longer.has(key)),
+    );
+    expect(tooLong).toEqual([]);
+  });
+
+  it('writes no key twice', () => {
+    // An object keeps only the last of two equal keys, so this reads the source.
+    for (const file of ['businessCategories.ts', 'es/businessCategories.ts']) {
+      const source = readFileSync(join(__dirname, '../src/i18n', file), 'utf8');
+      const table = source.slice(source.indexOf('= {'), source.indexOf('\n}'));
+      const keys = [...table.matchAll(/^ {2}'?(\w+)'?:/gm)].map((match) => match[1]);
+      expect(keys).toHaveLength(Object.keys(businessCategoriesEn).length);
+      expect(new Set(keys).size).toBe(keys.length);
     }
   });
 });
