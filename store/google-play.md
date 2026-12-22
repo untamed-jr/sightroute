@@ -97,9 +97,9 @@ Count: 2,957 / 4,000.
 | Field          | Value                                                       |
 | -------------- | ----------------------------------------------------------- |
 | Email address  | `support@sightroute.app` (receives mail, tested 2026-12-21) |
-| Website        | `https://untamed-jr.github.io/sightroute/`                  |
+| Website        | `https://sightroute.app/`                                   |
 | Phone          | Leave empty (optional)                                      |
-| Privacy policy | `https://untamed-jr.github.io/sightroute/privacy.html`      |
+| Privacy policy | `https://sightroute.app/privacy.html`                       |
 | Countries      | United States only                                          |
 
 ## Graphics

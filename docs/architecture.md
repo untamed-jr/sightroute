@@ -142,7 +142,7 @@ flowchart LR
    still decodes, just without an operator. The app shows the operator on a camera's detail sheet
    when there is one.
 3. The same `pages.yml` run publishes `site/` and the data to GitHub Pages at
-   `https://untamed-jr.github.io/sightroute/data/cameras.v1.json` and `manifest.json`. It refuses to
+   `https://sightroute.app/data/cameras.v1.json` and `manifest.json`. It refuses to
    publish a freshly built dataset with fewer than 50,000 cameras. If every Overpass attempt
    fails (or the result is below that floor), the workflow republishes the snapshot bundled with
    the app instead, after checking that its bytes match its manifest, so the site and the data

@@ -33,7 +33,7 @@ describe('about screen', () => {
     await fireEvent.press(screen.getByRole('link', { name: a.privacyPolicy }));
     await fireEvent.press(screen.getByRole('link', { name: a.sourceCode }));
     expect(openURL.mock.calls.map((c) => c[0])).toEqual([
-      'https://untamed-jr.github.io/sightroute/privacy.html',
+      'https://sightroute.app/privacy.html',
       'https://github.com/untamed-jr/sightroute',
     ]);
   });

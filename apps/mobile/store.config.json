@@ -20,9 +20,9 @@
           "map"
         ],
         "promoText": "Camera alerts, Privacy routes, trips with stops, speed limits and CarPlay. Know what's on your road, in English or Spanish. No account, no ads, no tracking.",
-        "marketingUrl": "https://untamed-jr.github.io/sightroute/",
-        "supportUrl": "https://untamed-jr.github.io/sightroute/support.html",
-        "privacyPolicyUrl": "https://untamed-jr.github.io/sightroute/privacy.html"
+        "marketingUrl": "https://sightroute.app/",
+        "supportUrl": "https://sightroute.app/support.html",
+        "privacyPolicyUrl": "https://sightroute.app/privacy.html"
       },
       "es-MX": {
         "title": "Sightroute",
@@ -41,9 +41,9 @@
           "mapa"
         ],
         "promoText": "Avisos de cámaras, Rutas privadas, paradas, límites de velocidad y CarPlay. Sabe qué hay en tu camino, en español o inglés. Sin cuenta, anuncios ni rastreo.",
-        "marketingUrl": "https://untamed-jr.github.io/sightroute/",
-        "supportUrl": "https://untamed-jr.github.io/sightroute/support.html",
-        "privacyPolicyUrl": "https://untamed-jr.github.io/sightroute/es/privacidad.html"
+        "marketingUrl": "https://sightroute.app/",
+        "supportUrl": "https://sightroute.app/support.html",
+        "privacyPolicyUrl": "https://sightroute.app/es/privacidad.html"
       }
     },
     "categories": ["NAVIGATION", "TRAVEL"]

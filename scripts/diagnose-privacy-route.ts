@@ -24,7 +24,7 @@ import {
 
 const RELAY = (process.env.RELAY_URL ?? '').replace(/\/+$/, '');
 const TOKEN = process.env.RELAY_TOKEN ?? '';
-const DATA = 'https://untamed-jr.github.io/sightroute/data/cameras.v1.json';
+const DATA = 'https://sightroute.app/data/cameras.v1.json';
 
 /** Public landmarks only. */
 const TRIPS: { name: string; from: LatLng; to: LatLng }[] = [

@@ -18,7 +18,7 @@ export interface LoadedCameras {
 }
 
 /** Published dataset location, as a fallback when `extra.dataBaseUrl` is missing. */
-const DEFAULT_DATA_BASE_URL = 'https://untamed-jr.github.io/sightroute/data';
+const DEFAULT_DATA_BASE_URL = 'https://sightroute.app/data';
 const DATASET_FILE = 'cameras.v1.json';
 const MANIFEST_FILE = 'manifest.json';
 const DOWNLOAD_FILE = 'cameras.v1.json.download';

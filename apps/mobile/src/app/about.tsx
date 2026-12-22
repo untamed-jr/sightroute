@@ -11,9 +11,9 @@ import { useLanguage } from '../i18n/language';
 
 /** External pages. Shown by label only; never display these URLs in the UI. */
 const ABOUT_LINKS = {
-  privacyPolicy: 'https://untamed-jr.github.io/sightroute/privacy.html',
+  privacyPolicy: 'https://sightroute.app/privacy.html',
   sourceCode: 'https://github.com/untamed-jr/sightroute',
-  website: 'https://untamed-jr.github.io/sightroute/',
+  website: 'https://sightroute.app/',
   osmCopyright: 'https://www.openstreetmap.org/copyright',
   geoapify: 'https://www.geoapify.com/',
   // The link-back LocationIQ's free plan asks for: "Search by LocationIQ.com", to this address.

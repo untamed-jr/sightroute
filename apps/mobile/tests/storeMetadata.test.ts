@@ -39,7 +39,7 @@ describe('store.config.json', () => {
     // Apple has no What's New on an app's first version.
     expect(info).not.toHaveProperty('releaseNotes');
     for (const url of [info.marketingUrl, info.supportUrl, info.privacyPolicyUrl]) {
-      expect(url).toMatch(/^https:\/\/untamed-jr\.github\.io\/sightroute\//);
+      expect(url).toMatch(/^https:\/\/sightroute\.app\//);
       expect(url.length).toBeLessThanOrEqual(255);
     }
   });

@@ -46,16 +46,15 @@ ship a claim the build can't keep.
 | Price              | Free                                                                                                       |               |
 | Availability       | United States only (the camera dataset and routing are US-only)                                            |               |
 | Age rating         | 4+ (answers below)                                                                                         |               |
-| Privacy policy URL | `https://untamed-jr.github.io/sightroute/privacy.html`                                                     |               |
-| Support URL        | `https://untamed-jr.github.io/sightroute/support.html`                                                     |               |
-| Marketing URL      | `https://untamed-jr.github.io/sightroute/`                                                                 |               |
+| Privacy policy URL | `https://sightroute.app/privacy.html`                                                                      |               |
+| Support URL        | `https://sightroute.app/support.html`                                                                      |               |
+| Marketing URL      | `https://sightroute.app/`                                                                                  |               |
 | Copyright          | `2026 [LLC legal name]`                                                                                    |               |
 
 Apple says the support URL "must lead to actual contact information". The support page uses
 `support@sightroute.app`, which forwards to the owner's inbox (Cloudflare Email Routing, tested
-2026-12-21). The `github.io/sightroute` URLs carry the repository's name. Store URLs can be
-changed later, so move them to the project's own domain once it exists (see
-`docs/owner-setup.md`, step 1).
+2026-12-21). The site is
+GitHub Pages on the project's own domain, `sightroute.app` (registered and with DNS at Cloudflare).
 
 Navigation is a real App Store category: "Apps that provide information to help a user travel to
 a physical location" ([App Store categories](https://developer.apple.com/app-store/categories/)).

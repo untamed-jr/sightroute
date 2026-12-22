@@ -21,7 +21,7 @@
   <a href="https://github.com/untamed-jr/sightroute/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/untamed-jr/sightroute?include_prereleases&sort=semver&label=release&style=flat-square"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
   <img alt="Platforms: iOS and Android" src="https://img.shields.io/badge/platforms-iOS%20%7C%20Android-lightgrey?style=flat-square">
-  <a href="https://untamed-jr.github.io/sightroute/data/manifest.json"><img alt="Cameras mapped" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Funtamed-jr.github.io%2Fsightroute%2Fdata%2Fmanifest.json&query=%24.count&label=cameras%20mapped&color=1F8A70&style=flat-square"></a>
+  <a href="https://sightroute.app/data/manifest.json"><img alt="Cameras mapped" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsightroute.app%2Fdata%2Fmanifest.json&query=%24.count&label=cameras%20mapped&color=1F8A70&style=flat-square"></a>
   <a href="docs/privacy-data-flows.md"><img alt="No tracking" src="https://img.shields.io/badge/tracking-none-1F8A70?style=flat-square"></a>
 </p>
 
@@ -164,7 +164,7 @@ searches in a national network for immigration-related reasons in 2025.
   once to show that notification.
 
 The full list of data flows is in [docs/privacy-data-flows.md](docs/privacy-data-flows.md), and
-the privacy policy is on the [website](https://untamed-jr.github.io/sightroute/privacy.html).
+the privacy policy is on the [website](https://sightroute.app/privacy.html).
 
 ## How it works
 
@@ -251,7 +251,7 @@ Android Studio. Routing and search need a relay URL and token in `EXPO_PUBLIC_RE
   © OpenStreetMap contributors, available under the
   [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The
   Sightroute camera dataset is a derived database and is published under the ODbL too, at
-  `https://untamed-jr.github.io/sightroute/data/cameras.v1.json` with a `manifest.json`. See
+  `https://sightroute.app/data/cameras.v1.json` with a `manifest.json`. See
   [NOTICE](NOTICE).
 - **What's mapped:** automated license plate readers, such as those sold by Flock Safety, tagged
   `man_made=surveillance` + `surveillance:type=ALPR`; speed cameras (`highway=speed_camera` and
@@ -272,13 +272,7 @@ Android Studio. Routing and search need a relay URL and token in `EXPO_PUBLIC_RE
 ## Support the project
 
 Sightroute is free, with no ads, no in-app purchases and no data sales, and it will stay that way.
-If you'd like to help cover developer-account and routing costs, a donation link will appear here
-and on the [website](https://untamed-jr.github.io/sightroute/) soon. Giving is entirely optional and
-unlocks nothing.
-
-<!-- TODO(owner): add the donation link once the platform is chosen. -->
-
-You can also help by mapping cameras on OpenStreetMap, testing on a foldable, or contributing
+The best ways to help are mapping cameras on OpenStreetMap, testing on a foldable, or contributing
 code.
 
 ## Contributing

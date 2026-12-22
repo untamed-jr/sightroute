@@ -8,8 +8,7 @@ export const APP_STORE_VERSION = '1.0.0';
 // guessed one would send searches and route endpoints to whoever owns that name. Without a URL
 // the app has no search or routing and says so; the map and alerts still work.
 const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? '';
-const DATA_BASE_URL =
-  process.env.EXPO_PUBLIC_DATA_BASE_URL ?? 'https://untamed-jr.github.io/sightroute/data';
+const DATA_BASE_URL = process.env.EXPO_PUBLIC_DATA_BASE_URL ?? 'https://sightroute.app/data';
 
 // The location permission prompt. The Spanish one is in locales/es.json.
 const LOCATION_PURPOSE =

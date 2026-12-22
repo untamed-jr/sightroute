@@ -17,8 +17,8 @@ Done:
 - ✅ **App ID registered.** The identifier `app.sightroute` exists in Certificates, Identifiers &
   Profiles.
 - ✅ **App record created** in App Store Connect (step 10, iOS half).
-- ✅ **GitHub Pages enabled** (step 3.2). The site is live at `https://untamed-jr.github.io/sightroute/`
-  and the privacy page at `https://untamed-jr.github.io/sightroute/privacy.html`.
+- ✅ **GitHub Pages enabled** (step 3.2). The site is live at `https://sightroute.app/`
+  and the privacy page at `https://sightroute.app/privacy.html`.
 - ✅ **Default branch is `main`**, and **head branches are deleted automatically** after a pull
   request is merged (step 3.1).
 - ✅ **Google Play Console organization account created.**
@@ -111,8 +111,10 @@ Apple's organization enrollment requires
   not accepted.
 - "Your work email address needs to [be] associated with your organization's domain name."
 
-**This collides with the plan to buy a domain only after testing.** A `github.io` address is not
-the LLC's own domain. Pick one:
+> ✅ **Domain bought 2026-12-21:** `sightroute.app`, at Cloudflare. It serves the website through
+> GitHub Pages and forwards support@ mail.
+
+A `github.io` address is not the LLC's own domain. Pick one:
 
 - **If the LLC already has a website and email on its own domain**, use those. Nothing to buy.
 - **If not**, buy a domain for the LLC now (it doesn't have to be the app's name), set up email
@@ -153,7 +155,7 @@ write down exactly what D&B has on file.
    branches clean themselves up.
 2. ✅ **Pages from GitHub Actions. Done.** Settings → Pages → Build and deployment → Source → **GitHub
    Actions** ([GitHub docs](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)).
-   The site and camera dataset publish at `https://untamed-jr.github.io/sightroute/`.
+   The site and camera dataset publish at `https://sightroute.app/`.
 3. **Let Actions open the release PR.** Settings → Actions → General → Workflow permissions →
    tick **Allow GitHub Actions to create and approve pull requests** → Save. release-please's
    docs say this may be needed.
@@ -163,7 +165,7 @@ write down exactly what D&B has on file.
    `SECURITY.md` points reporters here.
 5. **Description and topics.** On the repository home page, click the gear next to **About**.
    - Description: `Free, privacy-first navigation that shows license plate reader, speed and red-light cameras from OpenStreetMap and plans Privacy routes. No accounts, no tracking.`
-   - Website: `https://untamed-jr.github.io/sightroute/`
+   - Website: `https://sightroute.app/`
    - Topics: `navigation`, `privacy`, `alpr`, `license-plate-reader`, `surveillance`,
      `speed-camera`, `red-light-camera`, `openstreetmap`, `maplibre`, `expo`, `react-native`,
      `typescript`, `ios`, `android`, `foldable`, `cloudflare-workers`, `valhalla`, `open-data`.
