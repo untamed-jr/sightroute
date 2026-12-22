@@ -55,7 +55,8 @@ in `tools/store-screenshots/src/shots.ts`; each scene is set up by the app's scr
 Not in the automated set: **multi-stop trips** (add a stop on the route preview by hand if you
 want a shot of it), **CarPlay** and the **widgets** (the Simulator's CarPlay window and the Home
 Screen can't be driven from a link; take them by hand from the CarPlay simulator window and the
-widget gallery if wanted). `devices: duo` takes the two **iPhone Duo** sets instead of the iPhone ones.
+widget gallery if wanted). `devices: duo-outer` and
+`devices: duo-inner` take the two **iPhone Duo** sets instead of the iPhone ones.
 
 Rules for every shot:
 

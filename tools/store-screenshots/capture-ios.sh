@@ -74,40 +74,67 @@ case "$set_name" in
   duo-outer) display=(--display=primary) ;;
 esac
 
-# simctl has no command to unfold iPhone Duo; Apple's Device Hub has a button for it. Record its
-# window and controls next to the screenshots.
+# shows_app <display>: whether anything is drawn on it (a PNG this small is one flat color).
+BLANK_BYTES=120000
+shows_app() {
+  local probe="$out/displays/$set_name-$1.png"
+  mkdir -p "$out/displays"
+  xcrun simctl io "$udid" screenshot --type=png --display="$1" "$probe" >/dev/null || return 1
+  [ "$(stat -f %z "$probe")" -ge "$BLANK_BYTES" ]
+}
+
+# simctl has no command to unfold iPhone Duo, so press the button in Apple's Device Hub: the last
+# of the three folded / partly open / open buttons, at the bottom of its window. The window fills
+# the runner's 1024 x 768 screen. What it showed is kept next to the screenshots.
 unfold() {
-  local dir="$out/displays" apps
+  local dir="$out/displays" try
   mkdir -p "$dir"
-  apps="$(xcode-select -p)/Applications"
-  ls "$apps" "$(dirname "$(xcode-select -p)")/Applications" 2>/dev/null || true
-  open -a DeviceHub --args -CurrentDeviceUDID "$udid" || open -a "Device Hub" || true
+  open -a "$(xcode-select -p)/../Applications/DeviceHub.app" --args -CurrentDeviceUDID "$udid"
   sleep 25
-  screencapture -x "$dir/device-hub.png" || true
   osascript <<'APPLESCRIPT' > "$dir/device-hub.txt" 2>&1 || true
 with timeout of 60 seconds
-  tell application "System Events"
-    set names to name of every process whose background only is false
-    set out to (names as text) & linefeed
-    repeat with p in (every process whose name contains "Hub" or name contains "Simulator")
-      set out to out & "== " & (name of p) & linefeed
-      repeat with m in menu bar items of menu bar 1 of p
-        try
-          set out to out & (name of m) & ": " & ((name of every menu item of menu 1 of m) as text) & linefeed
-        end try
-      end repeat
-      repeat with w in windows of p
-        repeat with e in (entire contents of w)
-          try
-            set out to out & (role of e) & " | " & (name of e) & " | " & (description of e) & " | " & (help of e) & linefeed
-          end try
+  tell application "System Events" to tell process "DeviceHub"
+    set out to ""
+    repeat with m in menu bar items of menu bar 1
+      try
+        set out to out & (name of m) & ": "
+        repeat with i in menu items of menu 1 of m
+          set out to out & (name of i) & ", "
         end repeat
-      end repeat
+      end try
+      set out to out & linefeed
+    end repeat
+    repeat with e in (entire contents of window 1)
+      try
+        set out to out & (role of e) & " | " & (description of e) & " | " & (help of e) & " | " & (item 1 of (position of e as list)) & "," & (item 2 of (position of e as list)) & linefeed
+      end try
     end repeat
     return out
   end tell
 end timeout
 APPLESCRIPT
+  for try in 1 2 3; do
+    if [ "$try" = 1 ]; then
+      osascript -e 'tell application "System Events" to tell process "DeviceHub"' \
+        -e 'set frontmost to true' -e 'delay 1' -e 'click at {743, 679}' -e 'end tell' || true
+    else
+      swift - <<'SWIFT' || true
+import CoreGraphics
+import Foundation
+let point = CGPoint(x: 743, y: 679)
+for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+  CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
+    .post(tap: .cghidEventTap)
+  usleep(150_000)
+}
+SWIFT
+    fi
+    sleep 12
+    screencapture -x "$dir/device-hub-$try.png" || true
+    if shows_app primary-1; then log "Unfolded (try $try)."; return 0; fi
+  done
+  echo "::error::[$set_name] Could not unfold the simulator."
+  return 1
 }
 
 # ---- Shots ------------------------------------------------------------------------------------
@@ -129,8 +156,7 @@ capture() {
   check_blank "$1"
 }
 
-# A PNG this small is one flat color: the app is stuck. Record what it is doing, for the artifact.
-BLANK_BYTES=120000
+# A blank shot: the app is stuck. Record what it is doing, for the artifact.
 check_blank() {
   local file="$out/$set_name/$1" pid
   [ "$(stat -f %z "$file")" -lt "$BLANK_BYTES" ] || return 0
@@ -155,19 +181,7 @@ destination="&to=$(urlencode "$DESTINATION")&name=$(urlencode "$DESTINATION_NAME
 # Warm up: the first launch reads the camera data and fills the tile cache. Not kept.
 open_scene map
 sleep 40
-if [ "${#display[@]}" -gt 0 ]; then
-  if [ "$set_name" = duo-inner ]; then unfold; fi
-  # Both displays, to see which one the app is on.
-  mkdir -p "$out/displays"
-  for d in primary primary-1; do
-    xcrun simctl io "$udid" screenshot --type=png --display="$d" "$out/displays/$set_name-$d.png" || true
-  done
-  capture warm-up.png
-  if [ "$(stat -f %z "$out/$set_name/warm-up.png")" -lt "$BLANK_BYTES" ]; then
-    echo "::error::[$set_name] The app is not on this display."
-    exit 1
-  fi
-fi
+if [ "$set_name" = duo-inner ]; then unfold; fi
 
 shot 01-map.png map
 shot 02-camera.png camera "" $((SETTLE + 5))
@@ -185,6 +199,8 @@ if wanted drive; then
   xcrun simctl location "$udid" set "${drive_points[0]}"
   open_scene drive
   sleep 12
+  # Not kept: on a busy machine the first screenshot of a moving map can take over a minute.
+  xcrun simctl io "$udid" screenshot --type=png ${display[@]+"${display[@]}"} "$(mktemp -d)/x.png"
   xcrun simctl location "$udid" start --speed="$DRIVE_SPEED" --interval=1 "${drive_points[@]}"
   drive_started=$SECONDS
   # drive_frame <seconds into the drive> <file name>
@@ -193,6 +209,7 @@ if wanted drive; then
     if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
     capture "$2"
   }
+  drive_frame 35 drive-0.png
   drive_frame 45 drive-a.png
   drive_frame 55 drive-b.png
   drive_frame 65 06-drive.png

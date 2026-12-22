@@ -10,7 +10,7 @@ on:
       devices:
         description: iPhones (the 6.9" and 6.3" sets) or iPhone Duo's inner and outer displays
         type: choice
-        options: [iphone, duo]
+        options: [iphone, duo-outer, duo-inner]
         default: iphone
       language:
         description: Caption and app language
@@ -127,7 +127,7 @@ jobs:
           echo "path=$app" >> "$GITHUB_OUTPUT"
 
       - name: Capture on the 6.9-inch simulator (iPhone 18 Pro Max)
-        if: ${{ inputs.devices != 'duo' }}
+        if: ${{ inputs.devices == 'iphone' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
           HOME_POINT: ${{ inputs.home_point }}
@@ -141,7 +141,7 @@ jobs:
 
       - name: Capture on the 6.3-inch simulator (iPhone 18 Pro)
         # The 6.3-inch set is the one Apple requires, so it runs even if the 6.9-inch one failed.
-        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.devices != 'duo' }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.devices == 'iphone' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
           HOME_POINT: ${{ inputs.home_point }}
@@ -154,7 +154,7 @@ jobs:
         run: tools/store-screenshots/capture-ios.sh 6.3 "$APP" "$RAW_DIR"
 
       - name: Capture on iPhone Duo's outer display
-        if: ${{ inputs.devices == 'duo' }}
+        if: ${{ inputs.devices == 'duo-outer' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
           HOME_POINT: ${{ inputs.home_point }}
@@ -167,7 +167,7 @@ jobs:
         run: tools/store-screenshots/capture-ios.sh duo-outer "$APP" "$RAW_DIR"
 
       - name: Capture on iPhone Duo's inner display
-        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.devices == 'duo' }}
+        if: ${{ inputs.devices == 'duo-inner' }}
         env:
           SHOT_LANG: ${{ inputs.language }}
           HOME_POINT: ${{ inputs.home_point }}

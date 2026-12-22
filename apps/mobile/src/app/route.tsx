@@ -40,6 +40,9 @@ const t = routingStrings.route;
 
 /** The tallest the bottom panel gets on a phone, as a share of the window. */
 const OVERLAY_MAX_SHARE = 0.62;
+/** On a short screen (iPhone Duo folded, iPhone SE) that would cut off the route comparison. */
+const SHORT_WINDOW = 720;
+const OVERLAY_MAX_SHARE_SHORT = 0.74;
 const NO_ROUTES: ScoredRoute[] = [];
 
 function goBack() {
@@ -497,7 +500,9 @@ function RoutePreview({
         },
         overlay
           ? {
-              maxHeight: window.height * OVERLAY_MAX_SHARE,
+              maxHeight:
+                window.height *
+                (window.height < SHORT_WINDOW ? OVERLAY_MAX_SHARE_SHORT : OVERLAY_MAX_SHARE),
               paddingTop: spacing.sm,
               borderTopLeftRadius: radius.md + 6,
               borderTopRightRadius: radius.md + 6,
